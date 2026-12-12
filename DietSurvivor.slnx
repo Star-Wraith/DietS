@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="DietSurvivor/DietSurvivor.vcxproj" />
+  <Project Path="DietSurvivor/DietSurvivor.vcxproj" Id="061f4c2f-5df7-4774-be9b-f41828871a32" />
 </Solution>
