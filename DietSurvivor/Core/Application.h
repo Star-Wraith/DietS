@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Input.h"
 #include "Window.h"
 #include "Timer.h"
 
@@ -11,9 +12,10 @@
  * Application 클래스
  *
  * DietSurvivor의 전체 실행 흐름과
- * 게임 시스템 초기화를 관리하는 클래스.
+ * 게임 시스템 초기화를 관리한다.
  *
  * 주요 역할
+ * - 키보드 입력 시스템 관리
  * - 윈도우 생성 및 메시지 처리
  * - DirectX 및 SpriteRenderer 초기화
  * - 게임 리소스 로딩
@@ -37,8 +39,11 @@ private:
     void Render();
 
 private:
-    // 윈도우 관리
-    Window window;
+    // 키보드 입력 상태 관리
+    Input input;
+
+    // 입력 시스템을 전달받는 윈도우
+    Window window{ input };
 
     // DirectX 기본 렌더링 시스템
     Renderer renderer;

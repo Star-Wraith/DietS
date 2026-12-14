@@ -88,6 +88,9 @@ int Application::Run(
     // 7. 게임 루프
     while (true)
     {
+        // 이전 프레임의 일회성 입력 상태 초기화
+        input.BeginFrame();
+
         // Windows 메시지 처리
         while (PeekMessage(
             &msg,
@@ -246,10 +249,75 @@ HRESULT Application::LoadTestTexture()
 // 게임 로직 업데이트
 void Application::Update(float deltaTime)
 {
-    // 추후 플레이어, 적, 충돌 등의 로직 구현
-
-    // 아직 사용하지 않는 매개변수
+    // 아직 이동 로직을 구현하지 않았으므로 미사용
     (void)deltaTime;
+
+    // W키 입력 확인
+    if (input.IsKeyPressed('W'))
+    {
+        OutputDebugStringW(
+            L"[Input] W키 누름\n"
+        );
+    }
+
+    // W키 해제 확인
+    if (input.IsKeyReleased('W'))
+    {
+        OutputDebugStringW(
+            L"[Input] W키 해제\n"
+        );
+    }
+
+    // A키 입력 확인
+    if (input.IsKeyPressed('A'))
+    {
+        OutputDebugStringW(
+            L"[Input] A키 누름\n"
+        );
+    }
+
+    // S키 입력 확인
+    if (input.IsKeyPressed('S'))
+    {
+        OutputDebugStringW(
+            L"[Input] S키 누름\n"
+        );
+    }
+
+    // D키 입력 확인
+    if (input.IsKeyPressed('D'))
+    {
+        OutputDebugStringW(
+            L"[Input] D키 누름\n"
+        );
+    }
+
+    // 스페이스바 입력 확인
+    if (input.IsKeyPressed(VK_SPACE))
+    {
+        OutputDebugStringW(
+            L"[Input] 스페이스바 누름\n"
+        );
+    }
+
+    // 스페이스바 해제 확인
+    if (input.IsKeyReleased(VK_SPACE))
+    {
+        OutputDebugStringW(
+            L"[Input] 스페이스바 해제\n"
+        );
+    }
+
+    // ESC 키 입력 시 종료 요청
+    if (input.IsKeyPressed(VK_ESCAPE))
+    {
+        PostMessageW(
+            window.GetHandle(),
+            WM_CLOSE,
+            0,
+            0
+        );
+    }
 }
 
 // 게임 오브젝트 렌더링
