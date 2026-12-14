@@ -165,6 +165,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClInclude Include="Core\Window.h" />
     <ClInclude Include="Graphics\ColorShader.h" />
     <ClInclude Include="Graphics\Renderer.h" />
+    <ClInclude Include="Graphics\SpriteRenderer.h" />
     <ClInclude Include="Graphics\Texture.h" />
   </ItemGroup>
   <ItemGroup>
@@ -173,6 +174,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClCompile Include="Core\Window.cpp" />
     <ClCompile Include="Graphics\ColorShader.cpp" />
     <ClCompile Include="Graphics\Renderer.cpp" />
+    <ClCompile Include="Graphics\SpriteRenderer.cpp" />
     <ClCompile Include="Graphics\Texture.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>

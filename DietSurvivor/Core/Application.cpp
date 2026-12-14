@@ -1,6 +1,7 @@
 #include "Application.h"
 
 #include <cwchar>
+#include <filesystem>
 
 namespace
 {
@@ -27,7 +28,9 @@ namespace
 }
 
 // 프로그램 초기화 및 메인 루프 실행
-int Application::Run(HINSTANCE hInstance, int nCmdShow)
+int Application::Run(
+    HINSTANCE hInstance,
+    int nCmdShow)
 {
     constexpr int ScreenWidth = 1280;
     constexpr int ScreenHeight = 720;
@@ -52,10 +55,29 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
         return ShowGraphicsError(hr);
     }
 
-    // 3. 윈도우 표시
+    // 3. SpriteRenderer 초기화
+    hr = spriteRenderer.Initialize(
+        renderer.GetDevice(),
+        renderer.GetDeviceContext()
+    );
+
+    if (FAILED(hr))
+    {
+        return ShowGraphicsError(hr);
+    }
+
+    // 4. 테스트 이미지 로드
+    hr = LoadTestTexture();
+
+    if (FAILED(hr))
+    {
+        return ShowGraphicsError(hr);
+    }
+
+    // 5. 윈도우 표시
     window.Show(nCmdShow);
 
-    // 4. 게임 타이머 초기화
+    // 6. 게임 타이머 초기화
     timer.Reset();
 
     // 창 제목 갱신을 위한 누적 시간
@@ -63,7 +85,7 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
 
     MSG msg = {};
 
-    // 5. 게임 루프
+    // 7. 게임 루프
     while (true)
     {
         // Windows 메시지 처리
@@ -128,21 +150,21 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
             return ShowGraphicsError(hr);
         }
 
-        // 6. 프레임 시간 갱신
+        // 8. 프레임 시간 갱신
         timer.Tick();
 
         const float deltaTime = timer.GetDeltaTime();
 
-        // 7. 게임 로직 업데이트
+        // 9. 게임 로직 업데이트
         Update(deltaTime);
 
-        // 8. 렌더링 시작
+        // 10. 렌더링 시작
         renderer.BeginFrame();
 
-        // 9. 게임 오브젝트 렌더링
+        // 11. 게임 오브젝트 렌더링
         Render();
 
-        // 10. 렌더링 결과 출력
+        // 12. 렌더링 결과 출력
         hr = renderer.EndFrame();
 
         if (FAILED(hr))
@@ -150,7 +172,7 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
             return ShowGraphicsError(hr);
         }
 
-        // 11. 약 1초마다 윈도우 제목 갱신
+        // 13. 약 1초마다 윈도우 제목 갱신
         titleElapsedTime += timer.GetRawDeltaTime();
 
         if (titleElapsedTime >= 1.0)
@@ -176,6 +198,51 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
     }
 }
 
+// 테스트용 텍스처 로드
+HRESULT Application::LoadTestTexture()
+{
+    wchar_t executablePath[MAX_PATH] = {};
+
+    // 실행 파일 경로 획득
+    const DWORD length = GetModuleFileNameW(
+        nullptr,
+        executablePath,
+        MAX_PATH
+    );
+
+    if (length == 0)
+    {
+        return HRESULT_FROM_WIN32(
+            GetLastError()
+        );
+    }
+
+    if (length >= MAX_PATH)
+    {
+        return HRESULT_FROM_WIN32(
+            ERROR_INSUFFICIENT_BUFFER
+        );
+    }
+
+    // 실행 파일 디렉터리 획득
+    const std::filesystem::path directory =
+        std::filesystem::path(executablePath)
+        .parent_path();
+
+    // 텍스처 경로 생성
+    const auto texturePath =
+        directory /
+        L"Assets" /
+        L"Textures" /
+        L"Test.png";
+
+    // PNG 이미지 로드
+    return testTexture.LoadFromFile(
+        renderer.GetDevice(),
+        texturePath.c_str()
+    );
+}
+
 // 게임 로직 업데이트
 void Application::Update(float deltaTime)
 {
@@ -188,6 +255,25 @@ void Application::Update(float deltaTime)
 // 게임 오브젝트 렌더링
 void Application::Render()
 {
-    // 인덱스 버퍼 기반 사각형 렌더링
-    renderer.DrawQuad();
+    // 현재 화면 크기 획득
+    const float screenWidth =
+        renderer.GetWidth();
+
+    const float screenHeight =
+        renderer.GetHeight();
+
+    // 스프라이트 공통 렌더링 상태 설정
+    spriteRenderer.Begin(
+        screenWidth,
+        screenHeight
+    );
+
+    // 화면 중앙에 원본 이미지 크기로 출력
+    spriteRenderer.Draw(
+        testTexture,
+        screenWidth * 0.5f,
+        screenHeight * 0.5f,
+        static_cast<float>(testTexture.GetWidth()),
+        static_cast<float>(testTexture.GetHeight())
+    );
 }

@@ -1,9 +1,17 @@
 /**
  * Color Vertex Shader
  *
- * 정점의 위치, 색상, UV 좌표를 입력받아
- * 다음 그래픽스 파이프라인 단계에 전달한다.
+ * 정점의 로컬 위치를 변환 행렬을 이용하여
+ * 클립 공간 좌표로 변환한다.
+ *
+ * 정점 색상과 UV 좌표를 다음 단계로 전달한다.
  */
+
+// CPU에서 전달받는 변환 행렬
+cbuffer TransformBuffer : register(b0)
+{
+    row_major float4x4 transform;
+};
 
 // 정점 셰이더 입력
 struct VS_INPUT
@@ -26,10 +34,16 @@ VS_OUTPUT main(VS_INPUT input)
 {
     VS_OUTPUT output;
 
-    // 클립 공간 위치 전달
-    output.position = float4(
+    // 로컬 정점 좌표
+    float4 localPosition = float4(
         input.position,
         1.0f
+    );
+
+    // 변환 행렬을 적용하여 클립 공간으로 이동
+    output.position = mul(
+        localPosition,
+        transform
     );
 
     // 정점 색상 전달
