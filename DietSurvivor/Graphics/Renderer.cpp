@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <iterator>
+#include <filesystem>
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -11,7 +12,6 @@ using Microsoft::WRL::ComPtr;
 // DirectX 전체 초기화
 HRESULT Renderer::Initialize(HWND hWnd)
 {
-    // 1. Device 생성
     HRESULT hr = CreateDevice();
 
     if (FAILED(hr))
@@ -19,7 +19,6 @@ HRESULT Renderer::Initialize(HWND hWnd)
         return hr;
     }
 
-    // 2. SwapChain 생성
     hr = CreateSwapChain(hWnd);
 
     if (FAILED(hr))
@@ -27,7 +26,6 @@ HRESULT Renderer::Initialize(HWND hWnd)
         return hr;
     }
 
-    // 3. 렌더링 대상 생성
     hr = CreateRenderTarget();
 
     if (FAILED(hr))
@@ -35,7 +33,6 @@ HRESULT Renderer::Initialize(HWND hWnd)
         return hr;
     }
 
-    // 4. 기본 색상 셰이더 초기화
     hr = colorShader.Initialize(device.Get());
 
     if (FAILED(hr))
@@ -43,8 +40,31 @@ HRESULT Renderer::Initialize(HWND hWnd)
         return hr;
     }
 
-    // 5. 사각형 정점 및 인덱스 버퍼 생성
     hr = CreateQuadBuffers();
+
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
+    // 테스트 이미지 로드
+    hr = LoadTestTexture();
+
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
+    // 샘플러 생성
+    hr = CreateSamplerState();
+
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
+    // 알파 블렌딩 생성
+    hr = CreateBlendState();
 
     if (FAILED(hr))
     {
@@ -287,31 +307,36 @@ HRESULT Renderer::CreateQuadBuffers()
     // ========================================
     // 1. 정점 데이터 정의
     // ========================================
-
+   
+    // 사각형 정점 데이터
     const ColorVertex vertices[] =
     {
-        // V0 : 왼쪽 위 - 빨간색
+        // V0 : 왼쪽 위
         {
             { -0.5f, 0.5f, 0.0f },
-            { 1.0f, 0.0f, 0.0f, 1.0f }
+            { 1.0f, 1.0f, 1.0f, 1.0f },
+            { 0.0f, 0.0f }
         },
 
-        // V1 : 오른쪽 위 - 초록색
+        // V1 : 오른쪽 위
         {
             { 0.5f, 0.5f, 0.0f },
-            { 0.0f, 1.0f, 0.0f, 1.0f }
+            { 1.0f, 1.0f, 1.0f, 1.0f },
+            { 1.0f, 0.0f }
         },
 
-        // V2 : 오른쪽 아래 - 파란색
+        // V2 : 오른쪽 아래
         {
             { 0.5f, -0.5f, 0.0f },
-            { 0.0f, 0.0f, 1.0f, 1.0f }
+            { 1.0f, 1.0f, 1.0f, 1.0f },
+            { 1.0f, 1.0f }
         },
 
-        // V3 : 왼쪽 아래 - 노란색
+        // V3 : 왼쪽 아래
         {
             { -0.5f, -0.5f, 0.0f },
-            { 1.0f, 1.0f, 0.0f, 1.0f }
+            { 1.0f, 1.0f, 1.0f, 1.0f },
+            { 0.0f, 1.0f }
         }
     };
 
@@ -409,19 +434,17 @@ HRESULT Renderer::CreateQuadBuffers()
     return S_OK;
 }
 
-// 인덱스 버퍼를 사용한 사각형 렌더링
+// 텍스처가 적용된 사각형 렌더링
 void Renderer::DrawQuad()
 {
     // 1. 셰이더 및 Input Layout 연결
     colorShader.Bind(deviceContext.Get());
 
-    // 2. 정점 하나의 크기
+    // 2. 정점 버퍼 설정
     const UINT stride = sizeof(ColorVertex);
 
-    // 3. 정점 버퍼 시작 위치
     const UINT offset = 0;
 
-    // 4. 정점 버퍼 연결
     deviceContext->IASetVertexBuffers(
         0,
         1,
@@ -430,22 +453,173 @@ void Renderer::DrawQuad()
         &offset
     );
 
-    // 5. 인덱스 버퍼 연결
+    // 3. 인덱스 버퍼 연결
     deviceContext->IASetIndexBuffer(
         quadIndexBuffer.Get(),
         DXGI_FORMAT_R16_UINT,
         0
     );
 
-    // 6. 삼각형 목록으로 도형 구성
+    // 4. 도형 구성 방식 설정
     deviceContext->IASetPrimitiveTopology(
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST
     );
 
-    // 7. 인덱스를 이용하여 사각형 렌더링
+    // 5. 테스트 텍스처의 SRV 획득
+    ID3D11ShaderResourceView* srv =
+        testTexture.GetSRV();
+
+    // 6. Pixel Shader의 t0 슬롯에 텍스처 연결
+    deviceContext->PSSetShaderResources(
+        0,
+        1,
+        &srv
+    );
+
+    // 7. Pixel Shader의 s0 슬롯에 샘플러 연결
+    deviceContext->PSSetSamplers(
+        0,
+        1,
+        samplerState.GetAddressOf()
+    );
+
+    // 8. 알파 블렌딩 연결
+    deviceContext->OMSetBlendState(
+        blendState.Get(),
+        nullptr,
+        0xFFFFFFFF
+    );
+
+    // 9. 인덱스 기반 사각형 렌더링
     deviceContext->DrawIndexed(
         quadIndexCount,
         0,
         0
+    );
+}
+
+// 실행 파일 위치를 기준으로 테스트 이미지 로드
+HRESULT Renderer::LoadTestTexture()
+{
+    // 실행 파일 경로 획득
+    wchar_t executablePath[MAX_PATH] = {};
+
+    const DWORD length = GetModuleFileNameW(
+        nullptr,
+        executablePath,
+        MAX_PATH
+    );
+
+    if (length == 0)
+    {
+        return HRESULT_FROM_WIN32(
+            GetLastError()
+        );
+    }
+
+    if (length >= MAX_PATH)
+    {
+        return HRESULT_FROM_WIN32(
+            ERROR_INSUFFICIENT_BUFFER
+        );
+    }
+
+    // 실행 파일이 존재하는 디렉터리
+    const std::filesystem::path directory =
+        std::filesystem::path(executablePath)
+        .parent_path();
+
+    // 이미지 파일 경로 생성
+    const auto texturePath =
+        directory /
+        L"Assets" /
+        L"Textures" /
+        L"Test.png";
+
+    // 테스트 텍스처 생성
+    return testTexture.LoadFromFile(
+        device.Get(),
+        texturePath.c_str()
+    );
+}
+
+// 텍스처 샘플링 상태 생성
+HRESULT Renderer::CreateSamplerState()
+{
+    D3D11_SAMPLER_DESC desc = {};
+
+    // 이미지 확대 및 축소 시 선형 보간
+    desc.Filter =
+        D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+
+    // UV 좌표가 범위를 벗어나면 가장자리 유지
+    desc.AddressU =
+        D3D11_TEXTURE_ADDRESS_CLAMP;
+
+    desc.AddressV =
+        D3D11_TEXTURE_ADDRESS_CLAMP;
+
+    desc.AddressW =
+        D3D11_TEXTURE_ADDRESS_CLAMP;
+
+    // 비등방성 필터링 미사용
+    desc.MaxAnisotropy = 1;
+
+    // 깊이 비교 샘플링 미사용
+    desc.ComparisonFunc =
+        D3D11_COMPARISON_NEVER;
+
+    // 사용할 Mipmap 범위
+    desc.MinLOD = 0.0f;
+    desc.MaxLOD = D3D11_FLOAT32_MAX;
+
+    // 샘플러 생성
+    return device->CreateSamplerState(
+        &desc,
+        samplerState.GetAddressOf()
+    );
+}
+
+// PNG 투명도 처리를 위한 알파 블렌딩 생성
+HRESULT Renderer::CreateBlendState()
+{
+    D3D11_BLEND_DESC desc = {};
+
+    // 첫 번째 렌더 타깃의 블렌딩 설정
+    auto& target = desc.RenderTarget[0];
+
+    // 블렌딩 활성화
+    target.BlendEnable = TRUE;
+
+    // 원본 이미지의 RGB에 Alpha 적용
+    target.SrcBlend =
+        D3D11_BLEND_SRC_ALPHA;
+
+    // 기존 화면의 RGB에 1 - Alpha 적용
+    target.DestBlend =
+        D3D11_BLEND_INV_SRC_ALPHA;
+
+    // 두 색상을 더함
+    target.BlendOp =
+        D3D11_BLEND_OP_ADD;
+
+    // 알파 채널 혼합 설정
+    target.SrcBlendAlpha =
+        D3D11_BLEND_ONE;
+
+    target.DestBlendAlpha =
+        D3D11_BLEND_INV_SRC_ALPHA;
+
+    target.BlendOpAlpha =
+        D3D11_BLEND_OP_ADD;
+
+    // RGBA 모든 채널에 출력 허용
+    target.RenderTargetWriteMask =
+        D3D11_COLOR_WRITE_ENABLE_ALL;
+
+    // 블렌딩 상태 생성
+    return device->CreateBlendState(
+        &desc,
+        blendState.GetAddressOf()
     );
 }

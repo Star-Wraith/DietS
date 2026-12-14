@@ -114,6 +114,7 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
     // 8. 정점 데이터의 메모리 구성 설정
     const D3D11_INPUT_ELEMENT_DESC layout[] =
     {
+        // 정점 위치
         {
             "POSITION",
             0,
@@ -126,6 +127,7 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
             0
         },
 
+        // 정점 색상
         {
             "COLOR",
             0,
@@ -133,6 +135,19 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
             0,
             static_cast<UINT>(
                 offsetof(ColorVertex, color)
+            ),
+            D3D11_INPUT_PER_VERTEX_DATA,
+            0
+        },
+
+        // 텍스처 좌표
+        {
+            "TEXCOORD",
+            0,
+            DXGI_FORMAT_R32G32_FLOAT,
+            0,
+            static_cast<UINT>(
+                offsetof(ColorVertex, uv)
             ),
             D3D11_INPUT_PER_VERTEX_DATA,
             0
