@@ -26,6 +26,7 @@ namespace
     }
 }
 
+// 프로그램 초기화 및 메인 루프 실행
 int Application::Run(HINSTANCE hInstance, int nCmdShow)
 {
     constexpr int ScreenWidth = 1280;
@@ -54,9 +55,15 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
     // 3. 윈도우 표시
     window.Show(nCmdShow);
 
+    // 4. 게임 타이머 초기화
+    timer.Reset();
+
+    // 창 제목 갱신을 위한 누적 시간
+    double titleElapsedTime = 0.0;
+
     MSG msg = {};
 
-    // 4. 게임 루프
+    // 5. 게임 루프
     while (true)
     {
         // Windows 메시지 처리
@@ -76,10 +83,13 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
             DispatchMessage(&msg);
         }
 
-        // 최소화 상태에서는 렌더링 대기
+        // 최소화 상태에서는 게임 및 렌더링 대기
         if (IsIconic(window.GetHandle()))
         {
             WaitMessage();
+
+            timer.ResetFrameTime();
+
             continue;
         }
 
@@ -104,10 +114,13 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
         if (width == 0 || height == 0)
         {
             WaitMessage();
+
+            timer.ResetFrameTime();
+
             continue;
         }
 
-        // 크기 변경 시 렌더링 대상 갱신
+        // 렌더링 대상 크기 변경
         hr = renderer.Resize(width, height);
 
         if (FAILED(hr))
@@ -115,21 +128,65 @@ int Application::Run(HINSTANCE hInstance, int nCmdShow)
             return ShowGraphicsError(hr);
         }
 
-        // 추후 게임 로직 업데이트
-        // Update();
+        // 6. 프레임 시간 갱신
+        timer.Tick();
 
-        // 렌더링 시작
+        const float deltaTime = timer.GetDeltaTime();
+
+        // 7. 게임 로직 업데이트
+        Update(deltaTime);
+
+        // 8. 렌더링 시작
         renderer.BeginFrame();
 
-        // 추후 게임 오브젝트 렌더링
-        // Render();
+        // 9. 게임 오브젝트 렌더링
+        Render();
 
-        // 완성된 화면 출력
+        // 10. 렌더링 결과 출력
         hr = renderer.EndFrame();
 
         if (FAILED(hr))
         {
             return ShowGraphicsError(hr);
         }
+
+        // 11. 약 1초마다 윈도우 제목 갱신
+        titleElapsedTime += timer.GetRawDeltaTime();
+
+        if (titleElapsedTime >= 1.0)
+        {
+            wchar_t title[256] = {};
+
+            swprintf_s(
+                title,
+                L"DietSurvivor | FPS : %.1f | "
+                L"Frame : %.2f ms | Time : %.1f s",
+                timer.GetFPS(),
+                timer.GetRawDeltaTime() * 1000.0f,
+                timer.GetTotalTime()
+            );
+
+            SetWindowTextW(
+                window.GetHandle(),
+                title
+            );
+
+            titleElapsedTime = 0.0;
+        }
     }
+}
+
+// 게임 로직 업데이트
+void Application::Update(float deltaTime)
+{
+    // 추후 플레이어, 적, 충돌 등의 로직 구현
+
+    // 아직 사용하지 않는 매개변수
+    (void)deltaTime;
+}
+
+// 게임 오브젝트 렌더링
+void Application::Render()
+{
+    // 추후 맵, 플레이어, 적, UI 렌더링 구현
 }
