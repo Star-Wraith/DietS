@@ -1,5 +1,8 @@
 #include "Renderer.h"
 
+#include <cstdint>
+#include <iterator>
+
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 
@@ -40,8 +43,8 @@ HRESULT Renderer::Initialize(HWND hWnd)
         return hr;
     }
 
-    // 5. 삼각형 정점 버퍼 생성
-    hr = CreateTriangleBuffer();
+    // 5. 사각형 정점 및 인덱스 버퍼 생성
+    hr = CreateQuadBuffers();
 
     if (FAILED(hr))
     {
@@ -278,90 +281,171 @@ HRESULT Renderer::Resize(UINT width, UINT height)
 }
 
 
-// 테스트 삼각형 정점 버퍼 생성
-HRESULT Renderer::CreateTriangleBuffer()
+// 사각형 정점 버퍼 및 인덱스 버퍼 생성
+HRESULT Renderer::CreateQuadBuffers()
 {
-    // 삼각형을 구성하는 정점 3개
+    // ========================================
+    // 1. 정점 데이터 정의
+    // ========================================
+
     const ColorVertex vertices[] =
     {
-        // 위쪽 정점 - 빨간색
+        // V0 : 왼쪽 위 - 빨간색
         {
-            { 0.0f, 0.5f, 0.0f },
+            { -0.5f, 0.5f, 0.0f },
             { 1.0f, 0.0f, 0.0f, 1.0f }
         },
 
-        // 오른쪽 아래 정점 - 초록색
+        // V1 : 오른쪽 위 - 초록색
         {
-            { 0.5f, -0.5f, 0.0f },
+            { 0.5f, 0.5f, 0.0f },
             { 0.0f, 1.0f, 0.0f, 1.0f }
         },
 
-        // 왼쪽 아래 정점 - 파란색
+        // V2 : 오른쪽 아래 - 파란색
+        {
+            { 0.5f, -0.5f, 0.0f },
+            { 0.0f, 0.0f, 1.0f, 1.0f }
+        },
+
+        // V3 : 왼쪽 아래 - 노란색
         {
             { -0.5f, -0.5f, 0.0f },
-            { 0.0f, 0.0f, 1.0f, 1.0f }
+            { 1.0f, 1.0f, 0.0f, 1.0f }
         }
     };
 
-    // 정점 버퍼 설정
-    D3D11_BUFFER_DESC bufferDesc = {};
+    // ========================================
+    // 2. 정점 버퍼 생성
+    // ========================================
 
-    // 생성 이후 데이터 변경 없음
-    bufferDesc.Usage = D3D11_USAGE_IMMUTABLE;
+    D3D11_BUFFER_DESC vertexBufferDesc = {};
 
-    // 정점 데이터 전체 크기
-    bufferDesc.ByteWidth =
+    // 생성 이후 정점 데이터 변경 없음
+    vertexBufferDesc.Usage =
+        D3D11_USAGE_IMMUTABLE;
+
+    // 정점 배열 전체 바이트 크기
+    vertexBufferDesc.ByteWidth =
         static_cast<UINT>(sizeof(vertices));
 
-    // 정점 버퍼로 사용
-    bufferDesc.BindFlags =
+    // 정점 버퍼 용도로 지정
+    vertexBufferDesc.BindFlags =
         D3D11_BIND_VERTEX_BUFFER;
 
     // CPU 직접 접근 불필요
-    bufferDesc.CPUAccessFlags = 0;
+    vertexBufferDesc.CPUAccessFlags = 0;
 
     // 초기 정점 데이터 설정
-    D3D11_SUBRESOURCE_DATA initialData = {};
+    D3D11_SUBRESOURCE_DATA vertexData = {};
 
-    initialData.pSysMem = vertices;
+    vertexData.pSysMem = vertices;
 
-    // GPU에서 사용할 정점 버퍼 생성
+    // 정점 버퍼 생성
     HRESULT hr = device->CreateBuffer(
-        &bufferDesc,
-        &initialData,
-        triangleVertexBuffer.GetAddressOf()
+        &vertexBufferDesc,
+        &vertexData,
+        quadVertexBuffer.GetAddressOf()
     );
 
-    return hr;
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
+    // ========================================
+    // 3. 인덱스 데이터 정의
+    // ========================================
+
+    const std::uint16_t indices[] =
+    {
+        0, 1, 2,  // 첫 번째 삼각형
+        0, 2, 3   // 두 번째 삼각형
+    };
+
+    // 인덱스 개수 저장
+    quadIndexCount = static_cast<UINT>(
+        std::size(indices)
+        );
+
+    // ========================================
+    // 4. 인덱스 버퍼 생성
+    // ========================================
+
+    D3D11_BUFFER_DESC indexBufferDesc = {};
+
+    // 생성 이후 인덱스 데이터 변경 없음
+    indexBufferDesc.Usage =
+        D3D11_USAGE_IMMUTABLE;
+
+    // 인덱스 배열 전체 바이트 크기
+    indexBufferDesc.ByteWidth =
+        static_cast<UINT>(sizeof(indices));
+
+    // 인덱스 버퍼 용도로 지정
+    indexBufferDesc.BindFlags =
+        D3D11_BIND_INDEX_BUFFER;
+
+    // CPU 직접 접근 불필요
+    indexBufferDesc.CPUAccessFlags = 0;
+
+    // 초기 인덱스 데이터 설정
+    D3D11_SUBRESOURCE_DATA indexData = {};
+
+    indexData.pSysMem = indices;
+
+    // 인덱스 버퍼 생성
+    hr = device->CreateBuffer(
+        &indexBufferDesc,
+        &indexData,
+        quadIndexBuffer.GetAddressOf()
+    );
+
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
+    return S_OK;
 }
 
-
-// 테스트 삼각형 렌더링
-void Renderer::DrawTriangle()
+// 인덱스 버퍼를 사용한 사각형 렌더링
+void Renderer::DrawQuad()
 {
-    // 셰이더 및 Input Layout 연결
+    // 1. 셰이더 및 Input Layout 연결
     colorShader.Bind(deviceContext.Get());
 
-    // 정점 하나의 바이트 크기
+    // 2. 정점 하나의 크기
     const UINT stride = sizeof(ColorVertex);
 
-    // 버퍼 시작 위치
+    // 3. 정점 버퍼 시작 위치
     const UINT offset = 0;
 
-    // 정점 버퍼 연결
+    // 4. 정점 버퍼 연결
     deviceContext->IASetVertexBuffers(
         0,
         1,
-        triangleVertexBuffer.GetAddressOf(),
+        quadVertexBuffer.GetAddressOf(),
         &stride,
         &offset
     );
 
-    // 정점 3개를 하나의 삼각형으로 구성
+    // 5. 인덱스 버퍼 연결
+    deviceContext->IASetIndexBuffer(
+        quadIndexBuffer.Get(),
+        DXGI_FORMAT_R16_UINT,
+        0
+    );
+
+    // 6. 삼각형 목록으로 도형 구성
     deviceContext->IASetPrimitiveTopology(
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST
     );
 
-    // 정점 3개를 사용하여 렌더링
-    deviceContext->Draw(3, 0);
+    // 7. 인덱스를 이용하여 사각형 렌더링
+    deviceContext->DrawIndexed(
+        quadIndexCount,
+        0,
+        0
+    );
 }

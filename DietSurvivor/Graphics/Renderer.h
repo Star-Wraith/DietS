@@ -17,6 +17,7 @@
  * - SwapChain 및 RenderTargetView 관리
  * - Viewport 및 화면 크기 변경 처리
  * - 그래픽 리소스 및 셰이더 초기화
+ * - Vertex Buffer 및 Index Buffer 관리
  * - 프레임 렌더링 및 화면 출력
  */
 class Renderer
@@ -25,6 +26,7 @@ public:
     Renderer() = default;
     ~Renderer() = default;
 
+    // 그래픽 리소스 관리 객체의 복사 방지
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
 
@@ -34,8 +36,8 @@ public:
     // 프레임 렌더링 시작
     void BeginFrame();
 
-    // 테스트 삼각형 렌더링
-    void DrawTriangle();
+    // 테스트 사각형 렌더링
+    void DrawQuad();
 
     // 프레임 렌더링 종료
     HRESULT EndFrame();
@@ -53,8 +55,8 @@ private:
     // 렌더링 대상 생성
     HRESULT CreateRenderTarget();
 
-    // 테스트 삼각형 정점 버퍼 생성
-    HRESULT CreateTriangleBuffer();
+    // 사각형 정점 버퍼 및 인덱스 버퍼 생성
+    HRESULT CreateQuadBuffers();
 
 private:
     // 그래픽 리소스 생성
@@ -78,7 +80,14 @@ private:
     // 기본 색상 셰이더
     ColorShader colorShader;
 
-    // 테스트 삼각형 정점 버퍼
+    // 사각형 정점 버퍼
     Microsoft::WRL::ComPtr<ID3D11Buffer>
-        triangleVertexBuffer;
+        quadVertexBuffer;
+
+    // 사각형 인덱스 버퍼
+    Microsoft::WRL::ComPtr<ID3D11Buffer>
+        quadIndexBuffer;
+
+    // 사각형을 구성하는 인덱스 개수
+    UINT quadIndexCount = 0;
 };

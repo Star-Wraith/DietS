@@ -188,6 +188,6 @@ void Application::Update(float deltaTime)
 // 게임 오브젝트 렌더링
 void Application::Render()
 {
-    // 기본 색상 셰이더 테스트
-    renderer.DrawTriangle();
+    // 인덱스 버퍼 기반 사각형 렌더링
+    renderer.DrawQuad();
 }
