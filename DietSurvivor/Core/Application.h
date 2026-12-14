@@ -7,6 +7,7 @@
 #include "../Graphics/Renderer.h"
 #include "../Graphics/SpriteRenderer.h"
 #include "../Graphics/Texture.h"
+#include "../Game/Player.h"
 
 /**
  * Application 클래스
@@ -21,6 +22,7 @@
  * - 게임 리소스 로딩
  * - 프레임 시간 관리
  * - 게임 로직 업데이트 및 렌더링 제어
+ * - 플레이어 상태 관리 및 업데이트
  */
 class Application
 {
@@ -56,4 +58,7 @@ private:
 
     // 스프라이트 출력 테스트용 텍스처
     Texture testTexture;
+    
+    // 플레이어 객체
+    Player player;
 };

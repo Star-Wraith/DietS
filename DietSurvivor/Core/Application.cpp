@@ -74,6 +74,21 @@ int Application::Run(
         return ShowGraphicsError(hr);
     }
 
+    // 플레이어 이미지 출력 비율
+    constexpr float PlayerScale = 0.25f;
+
+    // 플레이어 초기화
+    player.Initialize(
+        renderer.GetWidth() * 0.5f,
+        renderer.GetHeight() * 0.5f,
+        static_cast<float>(
+            testTexture.GetWidth()
+            ) * PlayerScale,
+        static_cast<float>(
+            testTexture.GetHeight()
+            ) * PlayerScale
+    );
+
     // 5. 윈도우 표시
     window.Show(nCmdShow);
 
@@ -249,65 +264,6 @@ HRESULT Application::LoadTestTexture()
 // 게임 로직 업데이트
 void Application::Update(float deltaTime)
 {
-    // 아직 이동 로직을 구현하지 않았으므로 미사용
-    (void)deltaTime;
-
-    // W키 입력 확인
-    if (input.IsKeyPressed('W'))
-    {
-        OutputDebugStringW(
-            L"[Input] W키 누름\n"
-        );
-    }
-
-    // W키 해제 확인
-    if (input.IsKeyReleased('W'))
-    {
-        OutputDebugStringW(
-            L"[Input] W키 해제\n"
-        );
-    }
-
-    // A키 입력 확인
-    if (input.IsKeyPressed('A'))
-    {
-        OutputDebugStringW(
-            L"[Input] A키 누름\n"
-        );
-    }
-
-    // S키 입력 확인
-    if (input.IsKeyPressed('S'))
-    {
-        OutputDebugStringW(
-            L"[Input] S키 누름\n"
-        );
-    }
-
-    // D키 입력 확인
-    if (input.IsKeyPressed('D'))
-    {
-        OutputDebugStringW(
-            L"[Input] D키 누름\n"
-        );
-    }
-
-    // 스페이스바 입력 확인
-    if (input.IsKeyPressed(VK_SPACE))
-    {
-        OutputDebugStringW(
-            L"[Input] 스페이스바 누름\n"
-        );
-    }
-
-    // 스페이스바 해제 확인
-    if (input.IsKeyReleased(VK_SPACE))
-    {
-        OutputDebugStringW(
-            L"[Input] 스페이스바 해제\n"
-        );
-    }
-
     // ESC 키 입력 시 종료 요청
     if (input.IsKeyPressed(VK_ESCAPE))
     {
@@ -317,7 +273,17 @@ void Application::Update(float deltaTime)
             0,
             0
         );
+
+        return;
     }
+
+    // 플레이어 상태 업데이트
+    player.Update(
+        deltaTime,
+        input,
+        renderer.GetWidth(),
+        renderer.GetHeight()
+    );
 }
 
 // 게임 오브젝트 렌더링
@@ -336,12 +302,12 @@ void Application::Render()
         screenHeight
     );
 
-    // 화면 중앙에 원본 이미지 크기로 출력
+    // 플레이어 렌더링
     spriteRenderer.Draw(
         testTexture,
-        screenWidth * 0.5f,
-        screenHeight * 0.5f,
-        static_cast<float>(testTexture.GetWidth()),
-        static_cast<float>(testTexture.GetHeight())
+        player.GetX(),
+        player.GetY(),
+        player.GetWidth(),
+        player.GetHeight()
     );
 }

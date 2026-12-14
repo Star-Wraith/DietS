@@ -19,6 +19,9 @@
     <Filter Include="Graphics">
       <UniqueIdentifier>{e4dd7029-49e6-4d73-bfb5-a4d2bc953bf2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game">
+      <UniqueIdentifier>{aa8ce3c8-2ea0-4dae-b434-a5b0a239d84e}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Core\Application.h">
@@ -44,6 +47,9 @@
     </ClInclude>
     <ClInclude Include="Core\Input.h">
       <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Player.h">
+      <Filter>Game</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -73,6 +79,9 @@
     </ClCompile>
     <ClCompile Include="Core\Input.cpp">
       <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Player.cpp">
+      <Filter>Game</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
