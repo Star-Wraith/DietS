@@ -8,6 +8,7 @@ using Microsoft::WRL::ComPtr;
 // DirectX 전체 초기화
 HRESULT Renderer::Initialize(HWND hWnd)
 {
+    // 1. Device 생성
     HRESULT hr = CreateDevice();
 
     if (FAILED(hr))
@@ -15,6 +16,7 @@ HRESULT Renderer::Initialize(HWND hWnd)
         return hr;
     }
 
+    // 2. SwapChain 생성
     hr = CreateSwapChain(hWnd);
 
     if (FAILED(hr))
@@ -22,7 +24,24 @@ HRESULT Renderer::Initialize(HWND hWnd)
         return hr;
     }
 
+    // 3. 렌더링 대상 생성
     hr = CreateRenderTarget();
+
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
+    // 4. 기본 색상 셰이더 초기화
+    hr = colorShader.Initialize(device.Get());
+
+    if (FAILED(hr))
+    {
+        return hr;
+    }
+
+    // 5. 삼각형 정점 버퍼 생성
+    hr = CreateTriangleBuffer();
 
     if (FAILED(hr))
     {
@@ -256,4 +275,93 @@ HRESULT Renderer::Resize(UINT width, UINT height)
 
     // 새로운 BackBuffer에 맞춰 RTV 재생성
     return CreateRenderTarget();
+}
+
+
+// 테스트 삼각형 정점 버퍼 생성
+HRESULT Renderer::CreateTriangleBuffer()
+{
+    // 삼각형을 구성하는 정점 3개
+    const ColorVertex vertices[] =
+    {
+        // 위쪽 정점 - 빨간색
+        {
+            { 0.0f, 0.5f, 0.0f },
+            { 1.0f, 0.0f, 0.0f, 1.0f }
+        },
+
+        // 오른쪽 아래 정점 - 초록색
+        {
+            { 0.5f, -0.5f, 0.0f },
+            { 0.0f, 1.0f, 0.0f, 1.0f }
+        },
+
+        // 왼쪽 아래 정점 - 파란색
+        {
+            { -0.5f, -0.5f, 0.0f },
+            { 0.0f, 0.0f, 1.0f, 1.0f }
+        }
+    };
+
+    // 정점 버퍼 설정
+    D3D11_BUFFER_DESC bufferDesc = {};
+
+    // 생성 이후 데이터 변경 없음
+    bufferDesc.Usage = D3D11_USAGE_IMMUTABLE;
+
+    // 정점 데이터 전체 크기
+    bufferDesc.ByteWidth =
+        static_cast<UINT>(sizeof(vertices));
+
+    // 정점 버퍼로 사용
+    bufferDesc.BindFlags =
+        D3D11_BIND_VERTEX_BUFFER;
+
+    // CPU 직접 접근 불필요
+    bufferDesc.CPUAccessFlags = 0;
+
+    // 초기 정점 데이터 설정
+    D3D11_SUBRESOURCE_DATA initialData = {};
+
+    initialData.pSysMem = vertices;
+
+    // GPU에서 사용할 정점 버퍼 생성
+    HRESULT hr = device->CreateBuffer(
+        &bufferDesc,
+        &initialData,
+        triangleVertexBuffer.GetAddressOf()
+    );
+
+    return hr;
+}
+
+
+// 테스트 삼각형 렌더링
+void Renderer::DrawTriangle()
+{
+    // 셰이더 및 Input Layout 연결
+    colorShader.Bind(deviceContext.Get());
+
+    // 정점 하나의 바이트 크기
+    const UINT stride = sizeof(ColorVertex);
+
+    // 버퍼 시작 위치
+    const UINT offset = 0;
+
+    // 정점 버퍼 연결
+    deviceContext->IASetVertexBuffers(
+        0,
+        1,
+        triangleVertexBuffer.GetAddressOf(),
+        &stride,
+        &offset
+    );
+
+    // 정점 3개를 하나의 삼각형으로 구성
+    deviceContext->IASetPrimitiveTopology(
+        D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST
+    );
+
+    // 정점 3개를 사용하여 렌더링
+    deviceContext->Draw(3, 0);
 }

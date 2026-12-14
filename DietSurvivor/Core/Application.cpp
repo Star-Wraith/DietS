@@ -188,5 +188,6 @@ void Application::Update(float deltaTime)
 // 게임 오브젝트 렌더링
 void Application::Render()
 {
-    // 추후 맵, 플레이어, 적, UI 렌더링 구현
+    // 기본 색상 셰이더 테스트
+    renderer.DrawTriangle();
 }
