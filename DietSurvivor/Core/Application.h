@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Window.h"
+#include "../Graphics/Renderer.h"
+
 
 class Application
 {
@@ -9,4 +11,5 @@ public:
 
 private:
     Window window;
+    Renderer renderer;
 };
