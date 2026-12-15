@@ -1,5 +1,7 @@
 #include "Enemy.h"
 
+#include <cmath>
+
 // 적 생성 및 상태 초기화
 void Enemy::Spawn(
     float StartX,
@@ -32,4 +34,68 @@ void Enemy::Spawn(
 void Enemy::Despawn()
 {
     bIsActive = false;
+}
+
+// 적 상태 업데이트
+void Enemy::Update(
+    float DeltaTime,
+    float TargetX,
+    float TargetY)
+{
+    // 비활성화된 적은 업데이트하지 않는다.
+    if (!bIsActive)
+    {
+        return;
+    }
+
+    // 목표 위치 추적
+    MoveTowardsTarget(
+        DeltaTime,
+        TargetX,
+        TargetY
+    );
+}
+
+// 목표 위치를 향한 이동 처리
+void Enemy::MoveTowardsTarget(
+    float DeltaTime,
+    float TargetX,
+    float TargetY)
+{
+    // 적에서 목표 위치를 향하는 방향 벡터 계산
+    float DirectionX = TargetX - X;
+    float DirectionY = TargetY - Y;
+
+    // 목표까지의 거리 계산
+    const float Distance = std::sqrt(
+        DirectionX * DirectionX +
+        DirectionY * DirectionY
+    );
+
+    // 목표와 현재 위치가 동일한 경우
+    if (Distance <= 0.0f)
+    {
+        return;
+    }
+
+    // 현재 프레임의 이동 거리 계산
+    const float MoveDistance =
+        MoveSpeed * DeltaTime;
+
+    // 목표 위치를 지나치는 현상 방지
+    if (MoveDistance >= Distance)
+    {
+        X = TargetX;
+        Y = TargetY;
+
+        return;
+    }
+
+    // 방향 벡터 정규화
+    DirectionX /= Distance;
+    DirectionY /= Distance;
+
+    // 적 위치 갱신
+    X += DirectionX * MoveDistance;
+    Y += DirectionY * MoveDistance;
 }

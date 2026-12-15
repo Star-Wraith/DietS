@@ -301,6 +301,13 @@ void Application::Update(float DeltaTime)
         GraphicsRenderer.GetWidth(),
         GraphicsRenderer.GetHeight()
     );
+
+    // 적 상태 업데이트 및 플레이어 추적
+    TestEnemy.Update(
+        DeltaTime,
+        MainPlayer.GetX(),
+        MainPlayer.GetY()
+    );
 }
 
 // 게임 오브젝트 렌더링

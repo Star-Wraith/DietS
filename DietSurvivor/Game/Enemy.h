@@ -10,6 +10,9 @@
  * - 적의 위치 및 크기 관리
  * - 이동 속도 및 체력 관리
  * - 오브젝트 풀링을 고려한 상태 초기화
+ * - 플레이어 위치 기반 실시간 추적
+ * - 방향 벡터 정규화를 이용한 이동
+ * - DeltaTime 기반 이동 처리
  */
 class Enemy
 {
@@ -26,6 +29,13 @@ public:
 
     // 적 비활성화
     void Despawn();
+
+    // 적 상태 업데이트
+    void Update(
+        float DeltaTime,
+        float TargetX,
+        float TargetY
+    );
 
     // 활성화 상태 반환
     bool IsActive() const
@@ -74,6 +84,13 @@ public:
     }
 
 private:
+    // 목표 위치를 향한 이동 처리
+    void MoveTowardsTarget(
+        float DeltaTime,
+        float TargetX,
+        float TargetY
+    );
+
     // 활성화 상태
     bool bIsActive = false;
 
