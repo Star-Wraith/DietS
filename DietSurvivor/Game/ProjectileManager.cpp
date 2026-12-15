@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <optional>
 #include <cassert>
+#include <cmath>
 
 // 투사체 관리 시스템 초기화
 void ProjectileManager::Initialize()
@@ -21,49 +22,7 @@ void ProjectileManager::Initialize()
     // 공격 관련 데이터 초기화
     AttackInterval = 0.5f;
     AttackCooldownTimer = 0.0f;
-}
 
-// 전체 투사체 및 자동 공격 업데이트
-void ProjectileManager::Update(
-    float DeltaTime,
-    float PlayerX,
-    float PlayerY,
-    const EnemyManager& EnemySystem)
-{
-    // 기존 투사체 상태 업데이트
-    for (Projectile& CurrentProjectile : Projectiles)
-    {
-        // 이미 비활성화된 투사체는 제외
-        if (!CurrentProjectile.IsActive())
-        {
-            continue;
-        }
-
-        // 이동 전 충돌 영역 저장
-        const FCircle StartCircle =
-            CurrentProjectile.GetCollisionCircle();
-
-        // 투사체 이동 및 수명 갱신
-        CurrentProjectile.Update(DeltaTime);
-
-        // 이동 경로 기반 충돌 검사
-        CheckProjectileCollision(
-            CurrentProjectile,
-            StartCircle,
-            EnemySystem
-        );
-    }
-
-    // 수명 종료 및 충돌한 투사체 제거
-    RemoveInactiveProjectiles();
-
-    // 플레이어 자동 공격 처리
-    UpdateAutoAttack(
-        DeltaTime,
-        PlayerX,
-        PlayerY,
-        EnemySystem
-    );
 
 #ifdef _DEBUG
 
@@ -116,12 +75,56 @@ void ProjectileManager::Update(
 
 }
 
+// 전체 투사체 및 자동 공격 업데이트
+void ProjectileManager::Update(
+    float DeltaTime,
+    float PlayerX,
+    float PlayerY,
+    EnemyManager& EnemySystem)
+{
+    // 기존 투사체 상태 업데이트
+    for (Projectile& CurrentProjectile : Projectiles)
+    {
+        // 이미 비활성화된 투사체는 제외
+        if (!CurrentProjectile.IsActive())
+        {
+            continue;
+        }
+
+        // 이동 전 충돌 영역 저장
+        const FCircle StartCircle =
+            CurrentProjectile.GetCollisionCircle();
+
+        // 투사체 이동 및 수명 갱신
+        CurrentProjectile.Update(DeltaTime);
+
+        // 이동 경로 기반 충돌 검사
+        CheckProjectileCollision(
+            CurrentProjectile,
+            StartCircle,
+            EnemySystem
+        );
+    }
+
+    // 수명 종료 및 충돌한 투사체 제거
+    RemoveInactiveProjectiles();
+
+    // 플레이어 자동 공격 처리
+    UpdateAutoAttack(
+        DeltaTime,
+        PlayerX,
+        PlayerY,
+        EnemySystem
+    );
+
+}
+
 // 자동 공격 및 공격 쿨타임 관리
 void ProjectileManager::UpdateAutoAttack(
     float DeltaTime,
     float PlayerX,
     float PlayerY,
-    const EnemyManager& EnemySystem)
+    EnemyManager& EnemySystem)
 {
     // 공격 쿨타임 감소
     AttackCooldownTimer -= DeltaTime;
@@ -134,13 +137,6 @@ void ProjectileManager::UpdateAutoAttack(
 
     // 최대 투사체 개수 확인
     if (Projectiles.size() >= MaxProjectileCount)
-    {
-        AttackCooldownTimer = 0.0f;
-        return;
-    }
-
-    // 적이 존재하지 않는 경우
-    if (EnemySystem.GetEnemyCount() == 0)
     {
         AttackCooldownTimer = 0.0f;
         return;
@@ -253,57 +249,26 @@ bool ProjectileManager::SpawnProjectile(
     return true;
 }
 
-// 투사체 이동 경로와 적의 충돌 검사
+// 투사체와 적의 충돌 및 데미지 처리
 bool ProjectileManager::CheckProjectileCollision(
     Projectile& CurrentProjectile,
     const FCircle& StartCircle,
-    const EnemyManager& EnemySystem)
+    EnemyManager& EnemySystem)
 {
     // 투사체의 이동 종료 위치
     const FCircle EndCircle =
         CurrentProjectile.GetCollisionCircle();
 
-    // 현재까지 발견한 가장 빠른 충돌 시점
-    std::optional<float> EarliestHitTime;
+    // 최초 충돌한 적에게 데미지 적용
+    const bool bHit =
+        EnemySystem.ApplyProjectileDamage(
+            StartCircle,
+            EndCircle,
+            CurrentProjectile.GetDamage()
+        );
 
-    // 전체 적 목록 순회
-    for (const Enemy& CurrentEnemy :
-        EnemySystem.GetEnemies())
-    {
-        // 비활성화된 적은 제외
-        if (!CurrentEnemy.IsActive())
-        {
-            continue;
-        }
-
-        // 적 충돌 영역 획득
-        const FCircle EnemyCircle =
-            CurrentEnemy.GetCollisionCircle();
-
-        // 이동 경로 기반 충돌 검사
-        const auto HitTime =
-            Collision::SweepCircle(
-                StartCircle,
-                EndCircle,
-                EnemyCircle
-            );
-
-        // 충돌하지 않은 경우
-        if (!HitTime.has_value())
-        {
-            continue;
-        }
-
-        // 가장 먼저 발생한 충돌 시점 저장
-        if (!EarliestHitTime.has_value() ||
-            *HitTime < *EarliestHitTime)
-        {
-            EarliestHitTime = HitTime;
-        }
-    }
-
-    // 충돌한 적이 없는 경우
-    if (!EarliestHitTime.has_value())
+    // 충돌하지 않은 경우
+    if (!bHit)
     {
         return false;
     }
@@ -314,7 +279,7 @@ bool ProjectileManager::CheckProjectileCollision(
 #ifdef _DEBUG
 
     OutputDebugStringW(
-        L"[Collision] 투사체와 적 충돌\n"
+        L"[Collision] 투사체 명중 및 데미지 적용\n"
     );
 
 #endif

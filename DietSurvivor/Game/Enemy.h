@@ -16,6 +16,8 @@
  * - 방향 벡터 정규화를 이용한 이동
  * - DeltaTime 기반 이동 처리
  * - 원형 충돌 영역 관리
+ * - 적의 피격 및 체력 감소 처리
+ * - 체력 소진 시 사망 및 비활성화 처리
  */
 class Enemy
 {
@@ -39,6 +41,16 @@ public:
         float TargetX,
         float TargetY
     );
+
+    // 적 데미지 처리
+    // 실제 데미지가 적용되면 true 반환
+    bool TakeDamage(int Damage);
+
+    // 적 사망 여부 확인
+    bool IsDead() const
+    {
+        return HP <= 0;
+    }
 
     // 활성화 상태 반환
     bool IsActive() const

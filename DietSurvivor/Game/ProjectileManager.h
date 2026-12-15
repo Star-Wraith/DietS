@@ -21,7 +21,7 @@ class EnemyManager;
  * - 최대 투사체 개수 제한
  * - 투사체 기본 능력치 관리
  * - 투사체 이동 경로 기반 충돌 판정
- * - 최초 충돌 대상 탐색
+ * - EnemyManager를 통한 충돌 및 데미지 처리 요청
  * - 충돌한 투사체 비활성화
  */
 class ProjectileManager
@@ -35,7 +35,7 @@ public:
         float DeltaTime,
         float PlayerX,
         float PlayerY,
-        const EnemyManager& EnemySystem
+        EnemyManager& EnemySystem
     );
 
     // 투사체 목록 반환
@@ -62,7 +62,7 @@ private:
         float DeltaTime,
         float PlayerX,
         float PlayerY,
-        const EnemyManager& EnemySystem
+        EnemyManager& EnemySystem
     );
 
     // 투사체 생성 및 발사
@@ -77,7 +77,7 @@ private:
     bool CheckProjectileCollision(
         Projectile& CurrentProjectile,
         const FCircle& StartCircle,
-        const EnemyManager& EnemySystem
+        EnemyManager& EnemySystem
     );
 
     // 비활성화된 투사체 제거

@@ -217,6 +217,7 @@ int Application::Run(
                 Title,
                 L"DietSurvivor | "
                 L"HP : %d / %d | "
+                L"Kill : %zu | "
                 L"Enemy : %zu | "
                 L"Projectile : %zu | "
                 L"FPS : %.1f | "
@@ -226,6 +227,7 @@ int Application::Run(
 
                 MainPlayer.GetHP(),
                 MainPlayer.GetMaxHP(),
+                EnemySystem.GetKillCount(),
                 EnemySystem.GetEnemyCount(),
                 ProjectileSystem.GetProjectileCount(),
                 FrameTimer.GetFPS(),

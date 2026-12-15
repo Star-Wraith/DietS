@@ -1,5 +1,6 @@
 #include "Enemy.h"
 
+#include <algorithm>
 #include <cmath>
 
 // 적 생성 및 상태 초기화
@@ -54,6 +55,42 @@ void Enemy::Update(
         TargetX,
         TargetY
     );
+}
+
+// 적 데미지 처리
+bool Enemy::TakeDamage(int Damage)
+{
+    // 비활성화 상태 검사
+    if (!bIsActive)
+    {
+        return false;
+    }
+
+    // 이미 사망한 적 검사
+    if (IsDead())
+    {
+        return false;
+    }
+
+    // 유효하지 않은 데미지 검사
+    if (Damage <= 0)
+    {
+        return false;
+    }
+
+    // 적 체력 감소
+    HP = (std::max)(
+        0,
+        HP - Damage
+        );
+
+    // 체력이 소진되면 비활성화
+    if (IsDead())
+    {
+        Despawn();
+    }
+
+    return true;
 }
 
 // 목표 위치를 향한 이동 처리

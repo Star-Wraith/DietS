@@ -19,6 +19,9 @@ void EnemyManager::Initialize(
 
     // 생성 타이머 초기화
     SpawnTimer = 0.0f;
+
+    // 누적 적 처치 수 초기화
+    KillCount = 0;
 }
 
 // 전체 적 상태 업데이트
@@ -138,6 +141,86 @@ std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
     return NearestTarget;
 }
 
+// 투사체 이동 경로에서 최초 충돌한 적에게 데미지 적용
+bool EnemyManager::ApplyProjectileDamage(
+    const FCircle& StartCircle,
+    const FCircle& EndCircle,
+    int Damage)
+{
+    // 최초 충돌 대상
+    Enemy* HitEnemy = nullptr;
+
+    // 현재까지 발견한 최초 충돌 시점
+    float EarliestHitTime = 1.0f;
+
+    // 전체 적 순회
+    for (Enemy& CurrentEnemy : Enemies)
+    {
+        // 비활성화된 적 제외
+        if (!CurrentEnemy.IsActive())
+        {
+            continue;
+        }
+
+        // 적 충돌 영역 획득
+        const FCircle EnemyCircle =
+            CurrentEnemy.GetCollisionCircle();
+
+        // 이동 경로 기반 충돌 검사
+        const auto HitTime =
+            Collision::SweepCircle(
+                StartCircle,
+                EndCircle,
+                EnemyCircle
+            );
+
+        // 충돌하지 않은 경우
+        if (!HitTime.has_value())
+        {
+            continue;
+        }
+
+        // 최초 충돌 대상 갱신
+        if (HitEnemy == nullptr ||
+            *HitTime < EarliestHitTime)
+        {
+            EarliestHitTime = *HitTime;
+            HitEnemy = &CurrentEnemy;
+        }
+
+        // 시작 위치부터 충돌했다면
+        // 더 빠른 충돌 시점은 존재하지 않는다.
+        if (EarliestHitTime == 0.0f)
+        {
+            break;
+        }
+    }
+
+    // 충돌 대상이 없는 경우
+    if (HitEnemy == nullptr)
+    {
+        return false;
+    }
+
+    // 적에게 데미지 적용
+    const bool bDamageApplied =
+        HitEnemy->TakeDamage(Damage);
+
+    // 데미지 적용 실패
+    if (!bDamageApplied)
+    {
+        return false;
+    }
+
+    // 이번 공격으로 적이 사망한 경우
+    if (HitEnemy->IsDead())
+    {
+        ++KillCount;
+    }
+
+    return true;
+}
+
 // 화면 외부 랜덤 위치에 적 생성
 void EnemyManager::SpawnEnemy(
     float ScreenWidth,
@@ -218,4 +301,19 @@ void EnemyManager::RemoveInactiveEnemies()
             return !CurrentEnemy.IsActive();
         }
     );
+}
+
+// 현재 활성화된 적 개수 반환
+std::size_t EnemyManager::GetEnemyCount() const
+{
+    return static_cast<std::size_t>(
+        std::count_if(
+            Enemies.begin(),
+            Enemies.end(),
+            [](const Enemy& CurrentEnemy)
+            {
+                return CurrentEnemy.IsActive();
+            }
+        )
+        );
 }

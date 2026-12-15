@@ -43,6 +43,9 @@ struct FTargetInfo
  * - 활성화된 적과 외부 충돌 영역의 충돌 검사
  * - 가장 가까운 활성 적 탐색
  * - 자동 공격 대상 정보 제공
+ * - 투사체 이동 경로 기반 최초 충돌 대상 탐색
+ * - 적 데미지 전달 및 사망 처리 관리
+ * - 누적 적 처치 수 관리
  */
 class EnemyManager
 {
@@ -73,17 +76,27 @@ public:
         float OriginY
     ) const;
 
+    // 투사체 이동 경로에서 최초 충돌한 적에게 데미지 적용
+    bool ApplyProjectileDamage(
+        const FCircle& StartCircle,
+        const FCircle& EndCircle,
+        int Damage
+    );
+
+    // 누적 적 처치 수 반환
+    std::size_t GetKillCount() const
+    {
+        return KillCount;
+    }
+
     // 적 목록 반환
     const std::vector<Enemy>& GetEnemies() const
     {
         return Enemies;
     }
 
-    // 현재 관리 중인 적 개수 반환
-    std::size_t GetEnemyCount() const
-    {
-        return Enemies.size();
-    }
+    // 현재 활성화된 적 개수 반환
+    std::size_t GetEnemyCount() const;
 
 private:
     // 화면 외부에 적 생성
@@ -121,4 +134,7 @@ private:
 
     // 적 생성 누적 시간
     float SpawnTimer = 0.0f;
+
+    // 누적 적 처치 수
+    std::size_t KillCount = 0;
 };
