@@ -422,4 +422,39 @@ void Application::Render()
         MainPlayer.GetWidth(),
         MainPlayer.GetHeight()
     );
+
+#ifdef _DEBUG
+
+    // 플레이어 생존 상태에서만 공격 대상 표시
+    if (!MainPlayer.IsDead())
+    {
+        // 가장 가까운 적 탐색
+        const auto NearestTarget =
+            EnemySystem.FindNearestEnemy(
+                MainPlayer.GetX(),
+                MainPlayer.GetY()
+            );
+
+        // 공격 대상이 존재하는 경우
+        if (NearestTarget.has_value())
+        {
+            // 목표 표시 이미지 크기
+            constexpr float MarkerWidth = 16.0f;
+            constexpr float MarkerHeight = 12.0f;
+
+            // 목표 이미지 위쪽 표시 간격
+            constexpr float MarkerOffsetY = 35.0f;
+
+            // 선택된 적 위에 디버그 마커 출력
+            SpriteDrawer.Draw(
+                TestTexture,
+                NearestTarget->X,
+                NearestTarget->Y - MarkerOffsetY,
+                MarkerWidth,
+                MarkerHeight
+            );
+        }
+    }
+
+#endif
 }

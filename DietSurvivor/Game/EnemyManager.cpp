@@ -93,6 +93,51 @@ bool EnemyManager::OverlapsAnyEnemy(
     return false;
 }
 
+// 지정한 위치에서 가장 가까운 활성 적 탐색
+std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
+    float OriginX,
+    float OriginY) const
+{
+    // 현재까지 발견한 가장 가까운 적 정보
+    std::optional<FTargetInfo> NearestTarget;
+
+    // 전체 적 순회
+    for (const Enemy& CurrentEnemy : Enemies)
+    {
+        // 비활성화된 적은 탐색 제외
+        if (!CurrentEnemy.IsActive())
+        {
+            continue;
+        }
+
+        // 탐색 기준 위치에서 적을 향하는 벡터 계산
+        const float DX =
+            CurrentEnemy.GetX() - OriginX;
+
+        const float DY =
+            CurrentEnemy.GetY() - OriginY;
+
+        // 거리 제곱 계산
+        const float DistanceSquared =
+            DX * DX + DY * DY;
+
+        // 첫 번째 유효한 적이거나
+        // 기존 목표보다 가까운 적인 경우 갱신
+        if (!NearestTarget.has_value() ||
+            DistanceSquared < NearestTarget->DistanceSquared)
+        {
+            NearestTarget = FTargetInfo{
+                CurrentEnemy.GetX(),
+                CurrentEnemy.GetY(),
+                DistanceSquared
+            };
+        }
+    }
+
+    // 탐색 결과 반환
+    return NearestTarget;
+}
+
 // 화면 외부 랜덤 위치에 적 생성
 void EnemyManager::SpawnEnemy(
     float ScreenWidth,

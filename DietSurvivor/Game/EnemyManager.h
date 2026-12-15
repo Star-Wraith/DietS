@@ -6,6 +6,27 @@
 #include <vector>
 #include <random>
 #include <cstddef>
+#include <optional>
+
+/**
+ * FTargetInfo 구조체
+ *
+ * 자동 공격 대상의 위치와 거리 정보를 저장한다.
+ *
+ * Enemy 객체의 주소를 보관하지 않고
+ * 탐색 시점에 필요한 데이터만 복사하여 전달한다.
+ */
+struct FTargetInfo
+{
+    // 목표 X 좌표
+    float X = 0.0f;
+
+    // 목표 Y 좌표
+    float Y = 0.0f;
+
+    // 탐색 시작 위치로부터의 거리 제곱
+    float DistanceSquared = 0.0f;
+};
 
 /**
  * EnemyManager 클래스
@@ -20,6 +41,8 @@
  * - 비활성화된 적 제거
  * - 최대 적 생성 개수 제한
  * - 활성화된 적과 외부 충돌 영역의 충돌 검사
+ * - 가장 가까운 활성 적 탐색
+ * - 자동 공격 대상 정보 제공
  */
 class EnemyManager
 {
@@ -42,6 +65,12 @@ public:
     // 전달받은 원형 충돌 영역과 적의 충돌 여부 검사
     bool OverlapsAnyEnemy(
         const FCircle& Circle
+    ) const;
+
+    // 지정한 위치에서 가장 가까운 활성 적 탐색
+    std::optional<FTargetInfo> FindNearestEnemy(
+        float OriginX,
+        float OriginY
     ) const;
 
     // 적 목록 반환
