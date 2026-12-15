@@ -17,6 +17,18 @@ void Player::Initialize(
 
     this->width = width;
     this->height = height;
+
+    // 이동 상태 초기화
+    movementState = MovementState::Normal;
+
+    // 이동 방향 초기화
+    lastDirection = { 0.0f, 1.0f };
+    rollDirection = {};
+
+    // 구르기 관련 타이머 초기화
+    rollTimer = 0.0f;
+    rollCooldownTimer = 0.0f;
+    invincibleTimer = 0.0f;
 }
 
 // 플레이어 상태 업데이트
@@ -26,8 +38,42 @@ void Player::Update(
     float screenWidth,
     float screenHeight)
 {
-    // 키보드 입력에 따른 이동 처리
-    Move(deltaTime, input);
+    // 현재 프레임에 사용할 일반 이동 방향
+    const Direction direction =
+        GetMoveDirection(input);
+
+    // 일반 이동 상태에서만 구르기 시작 가능
+    if (movementState == MovementState::Normal)
+    {
+        // 이동 입력이 있을 때 마지막 방향 저장
+        if (direction.x != 0.0f ||
+            direction.y != 0.0f)
+        {
+            lastDirection = direction;
+        }
+
+        // 구르기 입력 및 쿨타임 확인
+        if (input.IsKeyPressed(VK_SPACE) &&
+            rollCooldownTimer <= 0.0f)
+        {
+            StartRoll();
+        }
+    }
+
+    // 이동 상태에 따른 처리
+    switch (movementState)
+    {
+    case MovementState::Normal:
+        Move(deltaTime, direction);
+        break;
+
+    case MovementState::Rolling:
+        UpdateRoll(deltaTime);
+        break;
+    }
+
+    // 쿨타임 및 무적 시간 갱신
+    UpdateTimers(deltaTime);
 
     // 화면 영역 이탈 방지
     ClampToScreen(
@@ -36,66 +82,126 @@ void Player::Update(
     );
 }
 
-// 플레이어 이동 처리
-void Player::Move(
-    float deltaTime,
-    const Input& input)
+// 키보드 입력으로 정규화된 이동 방향 계산
+Player::Direction Player::GetMoveDirection(
+    const Input& input) const
 {
-    // 이동 방향 벡터
-    float directionX = 0.0f;
-    float directionY = 0.0f;
+    Direction direction;
 
     // 왼쪽 이동
     if (input.IsKeyDown('A') ||
         input.IsKeyDown(VK_LEFT))
     {
-        directionX -= 1.0f;
+        direction.x -= 1.0f;
     }
 
     // 오른쪽 이동
     if (input.IsKeyDown('D') ||
         input.IsKeyDown(VK_RIGHT))
     {
-        directionX += 1.0f;
+        direction.x += 1.0f;
     }
 
     // 위쪽 이동
     if (input.IsKeyDown('W') ||
         input.IsKeyDown(VK_UP))
     {
-        directionY -= 1.0f;
+        direction.y -= 1.0f;
     }
 
     // 아래쪽 이동
     if (input.IsKeyDown('S') ||
         input.IsKeyDown(VK_DOWN))
     {
-        directionY += 1.0f;
+        direction.y += 1.0f;
     }
 
     // 이동 방향 벡터의 길이 계산
     const float length = std::sqrt(
-        directionX * directionX +
-        directionY * directionY
+        direction.x * direction.x +
+        direction.y * direction.y
     );
 
-    // 이동 입력이 없는 경우 종료
-    if (length == 0.0f)
+    // 이동 방향 벡터 정규화
+    if (length > 0.0f)
     {
-        return;
+        direction.x /= length;
+        direction.y /= length;
     }
 
-    // 이동 방향 벡터 정규화
-    directionX /= length;
-    directionY /= length;
+    return direction;
+}
 
-    // 현재 프레임의 이동 거리 계산
+// 일반 이동 처리
+void Player::Move(
+    float deltaTime,
+    const Direction& direction)
+{
+    // 현재 프레임의 이동 거리
     const float distance =
         moveSpeed * deltaTime;
 
     // 플레이어 위치 갱신
-    x += directionX * distance;
-    y += directionY * distance;
+    x += direction.x * distance;
+    y += direction.y * distance;
+}
+
+// 구르기 시작
+void Player::StartRoll()
+{
+    // 구르기 상태로 변경
+    movementState = MovementState::Rolling;
+
+    // 구르기 시작 방향 고정
+    rollDirection = lastDirection;
+
+    // 구르기 관련 타이머 설정
+    rollTimer = RollDuration;
+    rollCooldownTimer = RollCooldown;
+    invincibleTimer = RollInvincibleTime;
+}
+
+// 구르기 이동 및 종료 처리
+void Player::UpdateRoll(float deltaTime)
+{
+    // 남은 구르기 시간만큼만 이동
+    const float moveTime =
+        (std::min)(deltaTime, rollTimer);
+
+    // 현재 프레임의 구르기 이동 거리
+    const float distance =
+        RollSpeed * moveTime;
+
+    // 구르기 방향으로 이동
+    x += rollDirection.x * distance;
+    y += rollDirection.y * distance;
+
+    // 남은 구르기 시간 감소
+    rollTimer -= moveTime;
+
+    // 구르기 종료
+    if (rollTimer <= 0.0f)
+    {
+        rollTimer = 0.0f;
+
+        movementState = MovementState::Normal;
+    }
+}
+
+// 쿨타임 및 무적 시간 갱신
+void Player::UpdateTimers(float deltaTime)
+{
+    // 구르기 쿨타임 감소
+    rollCooldownTimer = (std::max)(
+        0.0f,
+        rollCooldownTimer - deltaTime
+        );
+
+    // 무적 시간 감소
+    invincibleTimer = (std::max)(
+        0.0f,
+        invincibleTimer - deltaTime
+        );
 }
 
 // 화면 영역 이탈 방지
