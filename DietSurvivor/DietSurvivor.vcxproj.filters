@@ -57,6 +57,9 @@
     <ClInclude Include="Game\EnemyManager.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="Game\Collision.h">
+      <Filter>Game</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Core\Application.cpp">

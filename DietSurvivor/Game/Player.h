@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Collision.h"
+
 class Input;
 
 /**
@@ -16,6 +18,7 @@ class Input;
  * - 구르기 및 쿨타임 관리
  * - 구르기 무적 시간 관리
  * - 화면 영역 이탈 방지
+ * - 원형 충돌 영역 관리
  */
 class Player
 {
@@ -73,6 +76,12 @@ public:
         return Height;
     }
 
+    // 플레이어 충돌 영역 반환
+    FCircle GetCollisionCircle() const
+    {
+        return { X, Y, CollisionRadius };
+    }
+
     // 구르기 상태 확인
     bool IsRolling() const
     {
@@ -127,6 +136,9 @@ private:
     float Width = 0.0f;
     float Height = 0.0f;
 
+    // 플레이어 충돌 반지름
+    float CollisionRadius = 25.0f;
+
     // 일반 이동 속도
     float MoveSpeed = 300.0f;
 
@@ -154,4 +166,6 @@ private:
 
     // 남은 무적 시간
     float InvincibleTimer = 0.0f;
+
+
 };

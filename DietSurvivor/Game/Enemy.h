@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Collision.h"
+
 /**
  * Enemy 클래스
  *
@@ -13,6 +15,7 @@
  * - 플레이어 위치 기반 실시간 추적
  * - 방향 벡터 정규화를 이용한 이동
  * - DeltaTime 기반 이동 처리
+ * - 원형 충돌 영역 관리
  */
 class Enemy
 {
@@ -65,6 +68,12 @@ public:
         return Height;
     }
 
+    // 적 충돌 영역 반환
+    FCircle GetCollisionCircle() const
+    {
+        return { X, Y, CollisionRadius };
+    }
+
     // 이동 속도 반환
     float GetMoveSpeed() const
     {
@@ -101,6 +110,9 @@ private:
     // 적 이미지 크기
     float Width = 0.0f;
     float Height = 0.0f;
+
+    // 적 충돌 반지름
+    float CollisionRadius = 15.0f;
 
     // 초당 이동 속도
     float MoveSpeed = 0.0f;

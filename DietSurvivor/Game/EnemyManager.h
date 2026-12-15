@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Enemy.h"
+#include "Collision.h"
 
 #include <vector>
 #include <random>
@@ -18,6 +19,7 @@
  * - 활성화된 적의 상태 업데이트
  * - 비활성화된 적 제거
  * - 최대 적 생성 개수 제한
+ * - 활성화된 적과 외부 충돌 영역의 충돌 검사
  */
 class EnemyManager
 {
@@ -36,6 +38,11 @@ public:
         float ScreenWidth,
         float ScreenHeight
     );
+
+    // 전달받은 원형 충돌 영역과 적의 충돌 여부 검사
+    bool OverlapsAnyEnemy(
+        const FCircle& Circle
+    ) const;
 
     // 적 목록 반환
     const std::vector<Enemy>& GetEnemies() const

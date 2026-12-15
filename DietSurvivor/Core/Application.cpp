@@ -313,6 +313,41 @@ void Application::Update(float DeltaTime)
         ScreenWidth,
         ScreenHeight
     );
+
+    // 플레이어와 적의 충돌 처리
+    CheckPlayerEnemyCollision();
+}
+
+// 플레이어와 적의 충돌 처리
+void Application::CheckPlayerEnemyCollision()
+{
+    // 플레이어 충돌 영역 획득
+    const FCircle PlayerCircle =
+        MainPlayer.GetCollisionCircle();
+
+    // 현재 프레임 충돌 여부 검사
+    const bool bIsTouchingEnemy =
+        EnemySystem.OverlapsAnyEnemy(
+            PlayerCircle
+        );
+
+    // 충돌 시작
+    if (bIsTouchingEnemy && !bWasTouchingEnemy)
+    {
+        OutputDebugStringW(
+            L"[Collision] 적과 충돌 시작\n"
+        );
+    }
+    // 충돌 종료
+    else if (!bIsTouchingEnemy && bWasTouchingEnemy)
+    {
+        OutputDebugStringW(
+            L"[Collision] 적과 충돌 종료\n"
+        );
+    }
+
+    // 현재 충돌 상태 저장
+    bWasTouchingEnemy = bIsTouchingEnemy;
 }
 
 // 게임 오브젝트 렌더링

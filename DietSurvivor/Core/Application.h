@@ -27,6 +27,7 @@
  * - 적 객체 관리 및 렌더링
  * - EnemyManager를 통한 적 생성 및 관리
  * - 다수의 적 렌더링
+ * - 플레이어와 적 사이의 충돌 처리
  */
 class Application
 {
@@ -40,6 +41,9 @@ private:
 
     // 게임 로직 업데이트
     void Update(float DeltaTime);
+
+    // 플레이어와 적의 충돌 처리
+    void CheckPlayerEnemyCollision();
 
     // 게임 오브젝트 렌더링
     void Render();
@@ -68,4 +72,7 @@ private:
 
     // 적 생성 및 관리 시스템
     EnemyManager EnemySystem;
+
+    // 이전 프레임의 적 충돌 상태
+    bool bWasTouchingEnemy = false;
 };

@@ -63,6 +63,36 @@ void EnemyManager::Update(
     }
 }
 
+// 활성화된 적과 원형 충돌 영역의 충돌 여부 검사
+bool EnemyManager::OverlapsAnyEnemy(
+    const FCircle& Circle) const
+{
+    // 전체 적 순회
+    for (const Enemy& CurrentEnemy : Enemies)
+    {
+        // 비활성화된 적은 충돌 검사 제외
+        if (!CurrentEnemy.IsActive())
+        {
+            continue;
+        }
+
+        // 현재 적의 충돌 영역 획득
+        const FCircle EnemyCircle =
+            CurrentEnemy.GetCollisionCircle();
+
+        // 원형 충돌 판정
+        if (Collision::Intersects(
+            Circle,
+            EnemyCircle))
+        {
+            return true;
+        }
+    }
+
+    // 충돌한 적이 없는 경우
+    return false;
+}
+
 // 화면 외부 랜덤 위치에 적 생성
 void EnemyManager::SpawnEnemy(
     float ScreenWidth,
