@@ -66,6 +66,9 @@
     <ClInclude Include="Game\ProjectileManager.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="Core\ObjectPool.h">
+      <Filter>Core</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Core\Application.cpp">

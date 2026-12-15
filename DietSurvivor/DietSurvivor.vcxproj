@@ -161,6 +161,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Core\Application.h" />
+    <ClInclude Include="Core\ObjectPool.h" />
     <ClInclude Include="Core\Timer.h" />
     <ClInclude Include="Core\Window.h" />
     <ClInclude Include="Game\Collision.h" />

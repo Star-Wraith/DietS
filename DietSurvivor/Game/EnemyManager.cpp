@@ -2,6 +2,13 @@
 
 #include <algorithm>
 
+#ifdef _DEBUG
+
+#include "../Core/ObjectPool.h"
+#include <cassert>
+
+#endif
+
 // 적 관리 시스템 초기화
 void EnemyManager::Initialize(
     float InEnemyWidth,
@@ -22,6 +29,88 @@ void EnemyManager::Initialize(
 
     // 누적 적 처치 수 초기화
     KillCount = 0;
+
+#ifdef _DEBUG
+
+    // 테스트용 적 오브젝트 풀
+    TObjectPool<Enemy> TestPool;
+
+    // 최대 3개의 객체 생성
+    TestPool.Initialize(3);
+
+    // 초기화 상태 검사
+    assert(TestPool.GetCapacity() == 3);
+    assert(TestPool.GetActiveCount() == 0);
+    assert(TestPool.GetFreeCount() == 3);
+
+    // 객체 3개 획득
+    Enemy* EnemyA = TestPool.Acquire();
+    Enemy* EnemyB = TestPool.Acquire();
+    Enemy* EnemyC = TestPool.Acquire();
+
+    assert(EnemyA != nullptr);
+    assert(EnemyB != nullptr);
+    assert(EnemyC != nullptr);
+
+    // 객체 주소 중복 검사
+    assert(EnemyA != EnemyB);
+    assert(EnemyA != EnemyC);
+    assert(EnemyB != EnemyC);
+
+    // 적 활성화
+    EnemyA->Spawn(100, 100, 50, 50, 100, 30);
+    EnemyB->Spawn(200, 200, 50, 50, 100, 30);
+    EnemyC->Spawn(300, 300, 50, 50, 100, 30);
+
+    // 최대 용량 검사
+    assert(TestPool.IsFull());
+    assert(TestPool.GetActiveCount() == 3);
+
+    // 여유 객체가 없는 경우 검사
+    Enemy* ExtraEnemy = TestPool.Acquire();
+
+    assert(ExtraEnemy == nullptr);
+
+    // 두 번째 활성 객체 반환
+    TestPool.ReleaseAt(1);
+
+    assert(TestPool.GetActiveCount() == 2);
+    assert(TestPool.GetFreeCount() == 1);
+    assert(!EnemyB->IsActive());
+
+    // Swap and Pop 결과 검사
+    assert(&TestPool.GetActiveObject(1) == EnemyC);
+
+    // 반환했던 객체 다시 획득
+    Enemy* ReusedEnemy = TestPool.Acquire();
+
+    // 동일한 메모리 주소 재사용 확인
+    assert(ReusedEnemy == EnemyB);
+
+    // 새로운 데이터로 객체 초기화
+    ReusedEnemy->Spawn(
+        500.0f,
+        500.0f,
+        60.0f,
+        60.0f,
+        200.0f,
+        100
+    );
+
+    // 객체 상태 초기화 검사
+    assert(ReusedEnemy->IsActive());
+    assert(ReusedEnemy->GetHP() == 100);
+    assert(ReusedEnemy->GetX() == 500.0f);
+    assert(ReusedEnemy->GetMoveSpeed() == 200.0f);
+
+    // 전체 객체 반환
+    TestPool.ReleaseAll();
+
+    assert(TestPool.GetActiveCount() == 0);
+    assert(TestPool.GetFreeCount() == 3);
+    assert(!TestPool.IsFull());
+
+#endif
 }
 
 // 전체 적 상태 업데이트
