@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Projectile.h"
+#include "Collision.h"
 
 #include <vector>
 #include <cstddef>
@@ -19,6 +20,9 @@ class EnemyManager;
  * - 비활성화된 투사체 제거
  * - 최대 투사체 개수 제한
  * - 투사체 기본 능력치 관리
+ * - 투사체 이동 경로 기반 충돌 판정
+ * - 최초 충돌 대상 탐색
+ * - 충돌한 투사체 비활성화
  */
 class ProjectileManager
 {
@@ -67,6 +71,13 @@ private:
         float StartY,
         float TargetX,
         float TargetY
+    );
+
+    // 투사체 이동 경로와 적의 충돌 검사
+    bool CheckProjectileCollision(
+        Projectile& CurrentProjectile,
+        const FCircle& StartCircle,
+        const EnemyManager& EnemySystem
     );
 
     // 비활성화된 투사체 제거

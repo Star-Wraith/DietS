@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cmath>
+#include <optional>
+
 /**
  * FCircle 구조체
  *
@@ -45,5 +48,77 @@ namespace Collision
         // 거리 제곱을 이용한 충돌 판정
         return DistanceSquared <=
             RadiusSum * RadiusSum;
+    }
+
+    // 이동하는 원과 고정된 원의 충돌 시점 계산
+    // 충돌 시 0~1 사이의 이동 비율 반환
+    // 충돌하지 않으면 std::nullopt 반환
+    inline std::optional<float> SweepCircle(
+        const FCircle& Start,
+        const FCircle& End,
+        const FCircle& Target)
+    {
+        // 투사체의 이동 벡터
+        const float DX = End.X - Start.X;
+        const float DY = End.Y - Start.Y;
+
+        // 적 중심에서 투사체 시작 위치까지의 벡터
+        const float MX = Start.X - Target.X;
+        const float MY = Start.Y - Target.Y;
+
+        // 두 원의 충돌 반지름 합
+        const float RadiusSum =
+            Start.Radius + Target.Radius;
+
+        // 이차방정식 계수 계산
+        const float A = DX * DX + DY * DY;
+
+        const float B = MX * DX + MY * DY;
+
+        const float C =
+            MX * MX + MY * MY -
+            RadiusSum * RadiusSum;
+
+        // 시작 위치에서 이미 충돌한 경우
+        if (C <= 0.0f)
+        {
+            return 0.0f;
+        }
+
+        // 이동 거리가 거의 없는 경우
+        constexpr float MinMovementSquared = 0.000001f;
+
+        if (A <= MinMovementSquared)
+        {
+            return std::nullopt;
+        }
+
+        // 목표로부터 멀어지는 방향인 경우
+        if (B >= 0.0f)
+        {
+            return std::nullopt;
+        }
+
+        // 판별식 계산
+        const float Discriminant =
+            B * B - A * C;
+
+        // 이동 경로가 원과 교차하지 않는 경우
+        if (Discriminant < 0.0f)
+        {
+            return std::nullopt;
+        }
+
+        // 최초 충돌 시점 계산
+        const float HitTime =
+            (-B - std::sqrt(Discriminant)) / A;
+
+        // 현재 프레임의 이동 구간 검사
+        if (HitTime < 0.0f || HitTime > 1.0f)
+        {
+            return std::nullopt;
+        }
+
+        return HitTime;
     }
 }
