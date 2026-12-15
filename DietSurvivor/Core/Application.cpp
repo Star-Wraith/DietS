@@ -312,6 +312,16 @@ void Application::Update(float DeltaTime)
         return;
     }
 
+#ifdef _DEBUG
+
+    // F2 키 입력 시 오브젝트 풀 통계 출력
+    if (InputSystem.IsKeyPressed(VK_F2))
+    {
+        PrintObjectPoolStats();
+    }
+
+#endif
+
     // 플레이어 사망 시 게임 진행 중단
     if (MainPlayer.IsDead())
     {
@@ -496,3 +506,65 @@ void Application::Render()
 
 #endif
 }
+
+#ifdef _DEBUG
+
+// 오브젝트 풀 사용 통계 출력
+void Application::PrintObjectPoolStats() const
+{
+    // 적 오브젝트 풀 통계 획득
+    const FObjectPoolStats& EnemyStats =
+        EnemySystem.GetPoolStats();
+
+    // 투사체 오브젝트 풀 통계 획득
+    const FObjectPoolStats& ProjectileStats =
+        ProjectileSystem.GetPoolStats();
+
+    // 출력 문자열 저장 공간
+    wchar_t Message[1024] = {};
+
+    swprintf_s(
+        Message,
+
+        L"\n========== Object Pool Stats ==========\n"
+
+        L"\n[Enemy]\n"
+        L"Active       : %zu\n"
+        L"Free         : %zu\n"
+        L"Acquire      : %zu\n"
+        L"Reuse        : %zu\n"
+        L"Peak Active  : %zu\n"
+        L"Failed       : %zu\n"
+
+        L"\n[Projectile]\n"
+        L"Active       : %zu\n"
+        L"Free         : %zu\n"
+        L"Acquire      : %zu\n"
+        L"Reuse        : %zu\n"
+        L"Peak Active  : %zu\n"
+        L"Failed       : %zu\n"
+
+        L"\n=======================================\n",
+
+        // 적 통계
+        EnemySystem.GetEnemyCount(),
+        EnemySystem.GetFreeEnemyCount(),
+        EnemyStats.AcquireCount,
+        EnemyStats.ReuseCount,
+        EnemyStats.PeakActiveCount,
+        EnemyStats.FailedAcquireCount,
+
+        // 투사체 통계
+        ProjectileSystem.GetProjectileCount(),
+        ProjectileSystem.GetFreeProjectileCount(),
+        ProjectileStats.AcquireCount,
+        ProjectileStats.ReuseCount,
+        ProjectileStats.PeakActiveCount,
+        ProjectileStats.FailedAcquireCount
+    );
+
+    // Visual Studio 디버그 출력 창에 표시
+    OutputDebugStringW(Message);
+}
+
+#endif

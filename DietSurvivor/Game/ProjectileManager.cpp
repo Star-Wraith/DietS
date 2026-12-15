@@ -66,6 +66,94 @@ void ProjectileManager::Initialize()
     assert(OverlapTime.has_value());
     assert(*OverlapTime == 0.0f);
 
+    // 대량 객체 재사용 검증용 오브젝트 풀
+    TObjectPool<Projectile> TestPool;
+
+    constexpr std::size_t TestCapacity = 100;
+    constexpr std::size_t RepeatCount = 100;
+
+    TestPool.Initialize(TestCapacity);
+
+    // 테스트용 투사체 능력치
+    FProjectileStats TestStats;
+
+    for (std::size_t Repeat = 0;
+        Repeat < RepeatCount;
+        ++Repeat)
+    {
+        // 투사체 100개 획득 및 발사
+        for (std::size_t Index = 0;
+            Index < TestCapacity;
+            ++Index)
+        {
+            Projectile* TestProjectile =
+                TestPool.Acquire();
+
+            assert(TestProjectile != nullptr);
+
+            // 이전 활성화 상태가 남아있지 않아야 한다.
+            assert(!TestProjectile->IsActive());
+
+            // 반복마다 공격력 변경
+            TestStats.Damage =
+                static_cast<int>(Repeat + 1);
+
+            const bool bLaunched =
+                TestProjectile->Launch(
+                    100.0f,
+                    100.0f,
+                    500.0f,
+                    100.0f,
+                    TestStats
+                );
+
+            assert(bLaunched);
+            assert(TestProjectile->IsActive());
+            assert(!TestProjectile->IsExpired());
+
+            // 위치 및 공격력 초기화 검사
+            assert(TestProjectile->GetX() == 100.0f);
+            assert(TestProjectile->GetY() == 100.0f);
+
+            assert(
+                TestProjectile->GetDamage() ==
+                TestStats.Damage
+            );
+
+            // 투사체 수명 종료 검사
+            TestProjectile->Update(3.0f);
+
+            assert(TestProjectile->IsExpired());
+        }
+
+        // 모든 객체 사용 여부 검사
+        assert(TestPool.IsFull());
+
+        // 전체 객체 반환
+        TestPool.ReleaseAll();
+
+        // 반환 결과 검사
+        assert(TestPool.GetActiveCount() == 0);
+
+        assert(
+            TestPool.GetFreeCount() ==
+            TestCapacity
+        );
+    }
+
+    // 최종 통계 검증
+    const FObjectPoolStats& TestResult =
+        TestPool.GetStats();
+
+    assert(TestResult.AcquireCount == 10000);
+    assert(TestResult.ReuseCount == 9900);
+    assert(TestResult.PeakActiveCount == 100);
+    assert(TestResult.FailedAcquireCount == 0);
+
+    OutputDebugStringW(
+        L"[Test] Object Pool 10000회 재사용 검증 통과\n"
+    );
+
 #endif
 
 }

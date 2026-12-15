@@ -5,6 +5,27 @@
 #include <cassert>
 
 /**
+ * FObjectPoolStats 구조체
+ *
+ * 오브젝트 풀의 사용 통계를 관리한다.
+ * 객체 획득, 재사용 및 최대 동시 사용량을 기록한다.
+ */
+struct FObjectPoolStats
+{
+    // 누적 객체 획득 성공 횟수
+    std::size_t AcquireCount = 0;
+
+    // 누적 객체 재사용 횟수
+    std::size_t ReuseCount = 0;
+
+    // 최대 동시 활성 객체 개수
+    std::size_t PeakActiveCount = 0;
+
+    // 객체 획득 실패 횟수
+    std::size_t FailedAcquireCount = 0;
+};
+
+/**
  * TObjectPool 클래스
  *
  * 게임 오브젝트를 미리 생성하고 재사용하는
@@ -39,6 +60,9 @@ public:
     // 오브젝트 풀 초기화
     void Initialize(std::size_t Capacity)
     {
+        // 오브젝트 풀 통계 초기화
+        Stats = FObjectPoolStats{};
+
         // 기존 데이터 초기화
         Objects.clear();
         FreeIndices.clear();
@@ -61,12 +85,14 @@ public:
     }
 
     // 사용 가능한 객체 획득
-    // 사용 가능한 객체가 없다면 nullptr 반환
     T* Acquire()
     {
         // 여유 객체 확인
         if (FreeIndices.empty())
         {
+            // 객체 획득 실패 횟수 증가
+            ++Stats.FailedAcquireCount;
+
             return nullptr;
         }
 
@@ -80,7 +106,24 @@ public:
         // 활성 인덱스 목록에 추가
         ActiveIndices.push_back(ObjectIndex);
 
-        // 실제 객체 주소 반환
+        // 누적 객체 획득 횟수 증가
+        ++Stats.AcquireCount;
+
+        // 현재 활성 객체 개수
+        const std::size_t ActiveCount =
+            ActiveIndices.size();
+
+        // 최대 동시 사용량을 갱신한 경우
+        if (ActiveCount > Stats.PeakActiveCount)
+        {
+            Stats.PeakActiveCount = ActiveCount;
+        }
+        else
+        {
+            // 이전에 반환된 객체 재사용
+            ++Stats.ReuseCount;
+        }
+
         return &Objects[ObjectIndex];
     }
 
@@ -163,6 +206,12 @@ public:
         }
     }
 
+    // 오브젝트 풀 사용 통계 반환
+    const FObjectPoolStats& GetStats() const
+    {
+        return Stats;
+    }
+
 private:
     // 실제 객체 저장 공간
     std::vector<T> Objects;
@@ -172,4 +221,7 @@ private:
 
     // 현재 사용 중인 객체의 인덱스 목록
     std::vector<std::size_t> ActiveIndices;
+
+    // 오브젝트 풀 사용 통계
+    FObjectPoolStats Stats;
 };

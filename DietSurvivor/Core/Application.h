@@ -53,6 +53,13 @@ private:
     // 게임 오브젝트 렌더링
     void Render();
 
+#ifdef _DEBUG
+
+    // 오브젝트 풀 사용 통계 출력
+    void PrintObjectPoolStats() const;
+
+#endif
+
 private:
     // 키보드 입력 상태 관리
     Input InputSystem;

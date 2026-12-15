@@ -99,6 +99,12 @@ public:
         return EnemyPool.GetFreeCount();
     }
 
+    // 적 오브젝트 풀 사용 통계 반환
+    const FObjectPoolStats& GetPoolStats() const
+    {
+        return EnemyPool.GetStats();
+    }
+
     // 활성 목록에 등록된 적의 읽기 전용 참조 반환
     const Enemy& GetActiveEnemy(
         std::size_t ActiveIndex

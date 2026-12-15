@@ -50,6 +50,12 @@ public:
         return ProjectilePool.GetFreeCount();
     }
 
+    // 투사체 오브젝트 풀 사용 통계 반환
+    const FObjectPoolStats& GetPoolStats() const
+    {
+        return ProjectilePool.GetStats();
+    }
+
     // 활성 투사체의 읽기 전용 참조 반환
     const Projectile& GetActiveProjectile(
         std::size_t ActiveIndex
