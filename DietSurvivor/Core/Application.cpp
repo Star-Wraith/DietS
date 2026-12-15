@@ -92,18 +92,14 @@ int Application::Run(
     // 적 이미지 출력 비율
     constexpr float EnemyScale = 0.15f;
 
-    // 테스트용 적 생성
-    TestEnemy.Spawn(
-        GraphicsRenderer.GetWidth() * 0.25f,
-        GraphicsRenderer.GetHeight() * 0.5f,
+    // 적 관리 시스템 초기화
+    EnemySystem.Initialize(
         static_cast<float>(
             TestTexture.GetWidth()
             ) * EnemyScale,
         static_cast<float>(
             TestTexture.GetHeight()
-            ) * EnemyScale,
-        100.0f,
-        30
+            ) * EnemyScale
     );
 
     // 5. 윈도우 표시
@@ -294,19 +290,28 @@ void Application::Update(float DeltaTime)
         return;
     }
 
+    // 현재 화면 크기 획득
+    const float ScreenWidth =
+        GraphicsRenderer.GetWidth();
+
+    const float ScreenHeight =
+        GraphicsRenderer.GetHeight();
+
     // 플레이어 상태 업데이트
     MainPlayer.Update(
         DeltaTime,
         InputSystem,
-        GraphicsRenderer.GetWidth(),
-        GraphicsRenderer.GetHeight()
+        ScreenWidth,
+        ScreenHeight
     );
 
-    // 적 상태 업데이트 및 플레이어 추적
-    TestEnemy.Update(
+    // 적 생성 및 전체 상태 업데이트
+    EnemySystem.Update(
         DeltaTime,
         MainPlayer.GetX(),
-        MainPlayer.GetY()
+        MainPlayer.GetY(),
+        ScreenWidth,
+        ScreenHeight
     );
 }
 
@@ -326,15 +331,22 @@ void Application::Render()
         ScreenHeight
     );
 
-    // 활성화된 적 렌더링
-    if (TestEnemy.IsActive())
+    // 전체 적 렌더링
+    for (const Enemy& CurrentEnemy :
+        EnemySystem.GetEnemies())
     {
+        // 비활성화된 적은 렌더링 제외
+        if (!CurrentEnemy.IsActive())
+        {
+            continue;
+        }
+
         SpriteDrawer.Draw(
             TestTexture,
-            TestEnemy.GetX(),
-            TestEnemy.GetY(),
-            TestEnemy.GetWidth(),
-            TestEnemy.GetHeight()
+            CurrentEnemy.GetX(),
+            CurrentEnemy.GetY(),
+            CurrentEnemy.GetWidth(),
+            CurrentEnemy.GetHeight()
         );
     }
 
