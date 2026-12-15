@@ -335,6 +335,19 @@ void Application::Update(float DeltaTime)
         ScreenHeight
     );
 
+#ifdef _DEBUG
+
+    // 테스트용 투사체 상태 업데이트
+    TestProjectile.Update(DeltaTime);
+
+    // F키 입력 시 테스트 투사체 발사
+    if (InputSystem.IsKeyPressed('F'))
+    {
+        FireTestProjectile();
+    }
+
+#endif
+
     // 플레이어와 적의 충돌 처리
     CheckPlayerEnemyCollision();
 }
@@ -378,6 +391,51 @@ void Application::CheckPlayerEnemyCollision()
     // 현재 충돌 상태 저장
     bWasTouchingEnemy = bIsTouchingEnemy;
 }
+
+#ifdef _DEBUG
+
+// 테스트용 투사체 발사
+void Application::FireTestProjectile()
+{
+    // 이미 발사된 투사체가 존재하는 경우
+    if (TestProjectile.IsActive())
+    {
+        return;
+    }
+
+    // 가장 가까운 적 탐색
+    const auto NearestTarget =
+        EnemySystem.FindNearestEnemy(
+            MainPlayer.GetX(),
+            MainPlayer.GetY()
+        );
+
+    // 공격 대상이 없는 경우
+    if (!NearestTarget.has_value())
+    {
+        return;
+    }
+
+    // 투사체 발사
+    const bool bLaunched =
+        TestProjectile.Launch(
+            MainPlayer.GetX(),
+            MainPlayer.GetY(),
+            NearestTarget->X,
+            NearestTarget->Y,
+            TestProjectileStats
+        );
+
+    // 발사 성공 여부 출력
+    if (bLaunched)
+    {
+        OutputDebugStringW(
+            L"[Projectile] 투사체 발사 성공\n"
+        );
+    }
+}
+
+#endif
 
 // 게임 오브젝트 렌더링
 void Application::Render()
@@ -424,6 +482,18 @@ void Application::Render()
     );
 
 #ifdef _DEBUG
+
+    // 활성화된 테스트 투사체 렌더링
+    if (TestProjectile.IsActive())
+    {
+        SpriteDrawer.Draw(
+            TestTexture,
+            TestProjectile.GetX(),
+            TestProjectile.GetY(),
+            TestProjectile.GetWidth(),
+            TestProjectile.GetHeight()
+        );
+    }
 
     // 플레이어 생존 상태에서만 공격 대상 표시
     if (!MainPlayer.IsDead())
