@@ -1,30 +1,20 @@
 #include "EnemyManager.h"
 
-#include <algorithm>
-
-#ifdef _DEBUG
-
-#include "../Core/ObjectPool.h"
 #include <cassert>
-
-#endif
 
 // 적 관리 시스템 초기화
 void EnemyManager::Initialize(
     float InEnemyWidth,
     float InEnemyHeight)
 {
-    // 기존 적 목록 초기화
-    Enemies.clear();
-
-    // 최대 적 개수만큼 메모리 공간 확보
-    Enemies.reserve(MaxEnemyCount);
+    // 적 오브젝트 풀 초기화
+    EnemyPool.Initialize(MaxEnemyCount);
 
     // 적 이미지 크기 설정
     EnemyWidth = InEnemyWidth;
     EnemyHeight = InEnemyHeight;
 
-    // 생성 타이머 초기화
+    // 적 생성 타이머 초기화
     SpawnTimer = 0.0f;
 
     // 누적 적 처치 수 초기화
@@ -121,18 +111,15 @@ void EnemyManager::Update(
     float ScreenWidth,
     float ScreenHeight)
 {
-    // 비활성화된 적 제거
-    RemoveInactiveEnemies();
-
-    // 최대 생성 개수 확인
-    if (Enemies.size() < MaxEnemyCount)
+    // 오브젝트 풀에 여유 객체가 있는 경우
+    if (!EnemyPool.IsFull())
     {
         // 적 생성 시간 누적
         SpawnTimer += DeltaTime;
 
-        // 생성 간격에 도달한 경우
+        // 생성 주기에 도달한 경우
         while (SpawnTimer >= SpawnInterval &&
-            Enemies.size() < MaxEnemyCount)
+            !EnemyPool.IsFull())
         {
             SpawnTimer -= SpawnInterval;
 
@@ -144,31 +131,69 @@ void EnemyManager::Update(
         }
     }
 
-    // 모든 적 상태 업데이트
-    for (Enemy& CurrentEnemy : Enemies)
+    // 현재 활성화된 적 개수 획득
+    const std::size_t ActiveCount =
+        EnemyPool.GetActiveCount();
+
+    // 활성화된 적만 업데이트
+    for (std::size_t Index = 0;
+        Index < ActiveCount;
+        ++Index)
     {
+        Enemy& CurrentEnemy =
+            EnemyPool.GetActiveObject(Index);
+
         CurrentEnemy.Update(
             DeltaTime,
             TargetX,
             TargetY
         );
     }
+
+#ifdef _DEBUG
+
+    // 활성 객체 수와 비활성 객체 수의 합은
+    // 전체 풀 용량과 동일해야 한다.
+    assert(
+        EnemyPool.GetActiveCount() +
+        EnemyPool.GetFreeCount() ==
+        EnemyPool.GetCapacity()
+    );
+
+    // 활성 목록의 모든 적이 실제로 활성 상태인지 확인
+    for (std::size_t Index = 0;
+        Index < EnemyPool.GetActiveCount();
+        ++Index)
+    {
+        const Enemy& CurrentEnemy =
+            EnemyPool.GetActiveObject(Index);
+
+        assert(CurrentEnemy.IsActive());
+        assert(!CurrentEnemy.IsDead());
+    }
+
+#endif
+
 }
 
-// 활성화된 적과 원형 충돌 영역의 충돌 여부 검사
+// 플레이어 충돌 영역과 활성 적의 충돌 여부 검사
 bool EnemyManager::OverlapsAnyEnemy(
     const FCircle& Circle) const
 {
-    // 전체 적 순회
-    for (const Enemy& CurrentEnemy : Enemies)
-    {
-        // 비활성화된 적은 충돌 검사 제외
-        if (!CurrentEnemy.IsActive())
-        {
-            continue;
-        }
+    // 활성화된 적 개수 획득
+    const std::size_t ActiveCount =
+        EnemyPool.GetActiveCount();
 
-        // 현재 적의 충돌 영역 획득
+    // 활성 적 순회
+    for (std::size_t Index = 0;
+        Index < ActiveCount;
+        ++Index)
+    {
+        // 적의 읽기 전용 참조 획득
+        const Enemy& CurrentEnemy =
+            EnemyPool.GetActiveObject(Index);
+
+        // 적 충돌 영역 획득
         const FCircle EnemyCircle =
             CurrentEnemy.GetCollisionCircle();
 
@@ -181,7 +206,6 @@ bool EnemyManager::OverlapsAnyEnemy(
         }
     }
 
-    // 충돌한 적이 없는 경우
     return false;
 }
 
@@ -193,16 +217,19 @@ std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
     // 현재까지 발견한 가장 가까운 적 정보
     std::optional<FTargetInfo> NearestTarget;
 
-    // 전체 적 순회
-    for (const Enemy& CurrentEnemy : Enemies)
-    {
-        // 비활성화된 적은 탐색 제외
-        if (!CurrentEnemy.IsActive())
-        {
-            continue;
-        }
+    // 활성 적 개수 획득
+    const std::size_t ActiveCount =
+        EnemyPool.GetActiveCount();
 
-        // 탐색 기준 위치에서 적을 향하는 벡터 계산
+    // 활성 적 순회
+    for (std::size_t Index = 0;
+        Index < ActiveCount;
+        ++Index)
+    {
+        const Enemy& CurrentEnemy =
+            EnemyPool.GetActiveObject(Index);
+
+        // 탐색 기준 위치에서 적을 향하는 벡터
         const float DX =
             CurrentEnemy.GetX() - OriginX;
 
@@ -213,8 +240,7 @@ std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
         const float DistanceSquared =
             DX * DX + DY * DY;
 
-        // 첫 번째 유효한 적이거나
-        // 기존 목표보다 가까운 적인 경우 갱신
+        // 가장 가까운 적 정보 갱신
         if (!NearestTarget.has_value() ||
             DistanceSquared < NearestTarget->DistanceSquared)
         {
@@ -226,36 +252,39 @@ std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
         }
     }
 
-    // 탐색 결과 반환
     return NearestTarget;
 }
 
-// 투사체 이동 경로에서 최초 충돌한 적에게 데미지 적용
+// 최초 충돌한 적에게 데미지를 적용하고
+// 사망한 적을 오브젝트 풀에 반환한다.
 bool EnemyManager::ApplyProjectileDamage(
     const FCircle& StartCircle,
     const FCircle& EndCircle,
     int Damage)
 {
-    // 최초 충돌 대상
-    Enemy* HitEnemy = nullptr;
+    // 최초 충돌한 적의 활성 인덱스
+    std::optional<std::size_t> HitActiveIndex;
 
     // 현재까지 발견한 최초 충돌 시점
     float EarliestHitTime = 1.0f;
 
-    // 전체 적 순회
-    for (Enemy& CurrentEnemy : Enemies)
+    // 활성 적 개수 획득
+    const std::size_t ActiveCount =
+        EnemyPool.GetActiveCount();
+
+    // 전체 활성 적 순회
+    for (std::size_t Index = 0;
+        Index < ActiveCount;
+        ++Index)
     {
-        // 비활성화된 적 제외
-        if (!CurrentEnemy.IsActive())
-        {
-            continue;
-        }
+        const Enemy& CurrentEnemy =
+            EnemyPool.GetActiveObject(Index);
 
         // 적 충돌 영역 획득
         const FCircle EnemyCircle =
             CurrentEnemy.GetCollisionCircle();
 
-        // 이동 경로 기반 충돌 검사
+        // 투사체 이동 경로 기반 충돌 검사
         const auto HitTime =
             Collision::SweepCircle(
                 StartCircle,
@@ -270,30 +299,33 @@ bool EnemyManager::ApplyProjectileDamage(
         }
 
         // 최초 충돌 대상 갱신
-        if (HitEnemy == nullptr ||
+        if (!HitActiveIndex.has_value() ||
             *HitTime < EarliestHitTime)
         {
             EarliestHitTime = *HitTime;
-            HitEnemy = &CurrentEnemy;
+            HitActiveIndex = Index;
         }
 
-        // 시작 위치부터 충돌했다면
-        // 더 빠른 충돌 시점은 존재하지 않는다.
+        // 시작 위치부터 충돌한 경우 탐색 종료
         if (EarliestHitTime == 0.0f)
         {
             break;
         }
     }
 
-    // 충돌 대상이 없는 경우
-    if (HitEnemy == nullptr)
+    // 충돌한 적이 없는 경우
+    if (!HitActiveIndex.has_value())
     {
         return false;
     }
 
-    // 적에게 데미지 적용
+    // 최초 충돌한 적의 수정 가능한 참조 획득
+    Enemy& HitEnemy =
+        EnemyPool.GetActiveObject(*HitActiveIndex);
+
+    // 데미지 적용
     const bool bDamageApplied =
-        HitEnemy->TakeDamage(Damage);
+        HitEnemy.TakeDamage(Damage);
 
     // 데미지 적용 실패
     if (!bDamageApplied)
@@ -301,10 +333,14 @@ bool EnemyManager::ApplyProjectileDamage(
         return false;
     }
 
-    // 이번 공격으로 적이 사망한 경우
-    if (HitEnemy->IsDead())
+    // 적 사망 처리
+    if (HitEnemy.IsDead())
     {
+        // 누적 처치 수 증가
         ++KillCount;
+
+        // 사망한 적을 오브젝트 풀에 반환
+        EnemyPool.ReleaseAt(*HitActiveIndex);
     }
 
     return true;
@@ -366,11 +402,17 @@ void EnemyManager::SpawnEnemy(
         break;
     }
 
-    // vector 내부에 새로운 적 객체 생성
-    Enemy& NewEnemy = Enemies.emplace_back();
+    // 오브젝트 풀에서 사용 가능한 적 획득
+    Enemy* NewEnemy = EnemyPool.Acquire();
+
+    // 사용 가능한 객체가 없는 경우
+    if (NewEnemy == nullptr)
+    {
+        return;
+    }
 
     // 적 상태 초기화 및 활성화
-    NewEnemy.Spawn(
+    NewEnemy->Spawn(
         SpawnX,
         SpawnY,
         EnemyWidth,
@@ -380,29 +422,3 @@ void EnemyManager::SpawnEnemy(
     );
 }
 
-// 비활성화된 적 제거
-void EnemyManager::RemoveInactiveEnemies()
-{
-    std::erase_if(
-        Enemies,
-        [](const Enemy& CurrentEnemy)
-        {
-            return !CurrentEnemy.IsActive();
-        }
-    );
-}
-
-// 현재 활성화된 적 개수 반환
-std::size_t EnemyManager::GetEnemyCount() const
-{
-    return static_cast<std::size_t>(
-        std::count_if(
-            Enemies.begin(),
-            Enemies.end(),
-            [](const Enemy& CurrentEnemy)
-            {
-                return CurrentEnemy.IsActive();
-            }
-        )
-        );
-}

@@ -3,7 +3,8 @@
 #include "Enemy.h"
 #include "Collision.h"
 
-#include <vector>
+#include "../Core/ObjectPool.h"
+
 #include <random>
 #include <cstddef>
 #include <optional>
@@ -34,17 +35,14 @@ struct FTargetInfo
  * 게임에 등장하는 다수의 적을 관리하는 클래스.
  *
  * 주요 역할
- * - 적 객체 저장 및 관리
+ * - TObjectPool 기반 적 객체 관리
  * - 일정 시간마다 적 자동 생성
  * - 화면 외부 랜덤 생성 위치 계산
  * - 활성화된 적의 상태 업데이트
- * - 비활성화된 적 제거
- * - 최대 적 생성 개수 제한
- * - 활성화된 적과 외부 충돌 영역의 충돌 검사
  * - 가장 가까운 활성 적 탐색
- * - 자동 공격 대상 정보 제공
- * - 투사체 이동 경로 기반 최초 충돌 대상 탐색
- * - 적 데미지 전달 및 사망 처리 관리
+ * - 플레이어 및 투사체 충돌 검사
+ * - 적 데미지 및 사망 처리
+ * - 사망한 적의 오브젝트 풀 반환
  * - 누적 적 처치 수 관리
  */
 class EnemyManager
@@ -89,14 +87,25 @@ public:
         return KillCount;
     }
 
-    // 적 목록 반환
-    const std::vector<Enemy>& GetEnemies() const
+    // 현재 활성화된 적 개수 반환
+    std::size_t GetEnemyCount() const
     {
-        return Enemies;
+        return EnemyPool.GetActiveCount();
     }
 
-    // 현재 활성화된 적 개수 반환
-    std::size_t GetEnemyCount() const;
+    // 현재 사용 가능한 적 객체 개수 반환
+    std::size_t GetFreeEnemyCount() const
+    {
+        return EnemyPool.GetFreeCount();
+    }
+
+    // 활성 목록에 등록된 적의 읽기 전용 참조 반환
+    const Enemy& GetActiveEnemy(
+        std::size_t ActiveIndex
+    ) const
+    {
+        return EnemyPool.GetActiveObject(ActiveIndex);
+    }
 
 private:
     // 화면 외부에 적 생성
@@ -105,12 +114,9 @@ private:
         float ScreenHeight
     );
 
-    // 비활성화된 적 제거
-    void RemoveInactiveEnemies();
-
 private:
-    // 적 객체를 저장하는 동적 배열
-    std::vector<Enemy> Enemies;
+    // 적 오브젝트 풀
+    TObjectPool<Enemy> EnemyPool;
 
     // 난수 생성 엔진
     std::mt19937 RandomEngine{

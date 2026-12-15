@@ -84,12 +84,6 @@ bool Enemy::TakeDamage(int Damage)
         HP - Damage
         );
 
-    // 체력이 소진되면 비활성화
-    if (IsDead())
-    {
-        Despawn();
-    }
-
     return true;
 }
 

@@ -410,15 +410,20 @@ void Application::Render()
         ScreenHeight
     );
 
-    // 전체 적 렌더링
-    for (const Enemy& CurrentEnemy :
-        EnemySystem.GetEnemies())
-    {
-        if (!CurrentEnemy.IsActive())
-        {
-            continue;
-        }
+    // 현재 활성화된 적 개수 획득
+    const std::size_t EnemyCount =
+        EnemySystem.GetEnemyCount();
 
+    // 활성화된 적만 렌더링
+    for (std::size_t Index = 0;
+        Index < EnemyCount;
+        ++Index)
+    {
+        // 활성 적의 읽기 전용 참조 획득
+        const Enemy& CurrentEnemy =
+            EnemySystem.GetActiveEnemy(Index);
+
+        // 적 렌더링
         SpriteDrawer.Draw(
             TestTexture,
             CurrentEnemy.GetX(),
