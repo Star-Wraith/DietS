@@ -28,36 +28,36 @@ public:
 
     // 이미지 파일을 읽어 GPU 텍스처 생성
     HRESULT LoadFromFile(
-        ID3D11Device* device,
-        const wchar_t* filePath
+        ID3D11Device* Device,
+        const wchar_t* FilePath
     );
 
     // 셰이더에서 사용할 SRV 반환
     ID3D11ShaderResourceView* GetSRV() const
     {
-        return shaderResourceView.Get();
+        return ShaderResourceView.Get();
     }
 
     // 텍스처 가로 크기 반환
     UINT GetWidth() const
     {
-        return width;
+        return Width;
     }
 
     // 텍스처 세로 크기 반환
     UINT GetHeight() const
     {
-        return height;
+        return Height;
     }
 
 private:
     // 셰이더에서 텍스처에 접근하기 위한 View
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>
-        shaderResourceView;
+        ShaderResourceView;
 
     // 원본 이미지의 가로 크기
-    UINT width = 0;
+    UINT Width = 0;
 
     // 원본 이미지의 세로 크기
-    UINT height = 0;
+    UINT Height = 0;
 };

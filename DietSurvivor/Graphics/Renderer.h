@@ -29,7 +29,7 @@ public:
     Renderer& operator=(const Renderer&) = delete;
 
     // DirectX 초기화
-    HRESULT Initialize(HWND hWnd);
+    HRESULT Initialize(HWND WindowHandle);
 
     // 렌더링 시작
     void BeginFrame();
@@ -38,30 +38,30 @@ public:
     HRESULT EndFrame();
 
     // 윈도우 크기 변경
-    HRESULT Resize(UINT width, UINT height);
+    HRESULT Resize(UINT Width, UINT Height);
 
     // 그래픽 장치 반환
     ID3D11Device* GetDevice() const
     {
-        return device.Get();
+        return Device.Get();
     }
 
     // 그래픽 렌더링 명령 인터페이스 반환
     ID3D11DeviceContext* GetDeviceContext() const
     {
-        return deviceContext.Get();
+        return DeviceContext.Get();
     }
 
     // 현재 렌더링 영역의 가로 크기
     float GetWidth() const
     {
-        return viewport.Width;
+        return Viewport.Width;
     }
 
     // 현재 렌더링 영역의 세로 크기
     float GetHeight() const
     {
-        return viewport.Height;
+        return Viewport.Height;
     }
 
 private:
@@ -69,7 +69,7 @@ private:
     HRESULT CreateDevice();
 
     // SwapChain 생성
-    HRESULT CreateSwapChain(HWND hWnd);
+    HRESULT CreateSwapChain(HWND WindowHandle);
 
     // 렌더링 대상 생성
     HRESULT CreateRenderTarget();
@@ -77,20 +77,20 @@ private:
 private:
     // 그래픽 리소스 생성
     Microsoft::WRL::ComPtr<ID3D11Device>
-        device;
+        Device;
 
     // 렌더링 명령 관리
     Microsoft::WRL::ComPtr<ID3D11DeviceContext>
-        deviceContext;
+        DeviceContext;
 
     // 화면 출력 버퍼 관리
     Microsoft::WRL::ComPtr<IDXGISwapChain1>
-        swapChain;
+        SwapChain;
 
     // 렌더링 대상
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView>
-        renderTargetView;
+        RenderTargetView;
 
     // 렌더링 영역
-    D3D11_VIEWPORT viewport = {};
+    D3D11_VIEWPORT Viewport = {};
 };

@@ -20,7 +20,7 @@ class Window
 {
 public:
     // 외부에서 관리하는 Input 객체를 전달받는다.
-    explicit Window(Input& inputSystem);
+    explicit Window(Input& InInputSystem);
 
     // 윈도우 관련 리소스 정리
     ~Window();
@@ -31,37 +31,37 @@ public:
 
     // 윈도우 생성
     bool Create(
-        HINSTANCE hInstance,
-        const wchar_t* title,
-        int width,
-        int height
+        HINSTANCE InInstanceHandle,
+        const wchar_t* Title,
+        int Width,
+        int Height
     );
 
     // 윈도우 화면 표시
-    void Show(int nCmdShow) const;
+    void Show(int ShowCommand) const;
 
     // 윈도우 핸들 반환
     HWND GetHandle() const
     {
-        return handle;
+        return Handle;
     }
 
 private:
     // Windows 메시지 처리 콜백
     static LRESULT CALLBACK WndProc(
-        HWND hWnd,
-        UINT message,
-        WPARAM wParam,
-        LPARAM lParam
+        HWND WindowHandle,
+        UINT Message,
+        WPARAM WParam,
+        LPARAM LParam
     );
 
 private:
     // 외부에서 소유하고 있는 입력 시스템 참조
-    Input& input;
+    Input& InputSystem;
 
     // 프로그램 인스턴스 핸들
-    HINSTANCE instance = nullptr;
+    HINSTANCE InstanceHandle = nullptr;
 
     // 실제 윈도우 핸들
-    HWND handle = nullptr;
+    HWND Handle = nullptr;
 };

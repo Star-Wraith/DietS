@@ -13,13 +13,13 @@ using Microsoft::WRL::ComPtr;
 
 // 이미지 파일을 읽어 DirectX 텍스처 생성
 HRESULT Texture::LoadFromFile(
-    ID3D11Device* device,
-    const wchar_t* filePath)
+    ID3D11Device* Device,
+    const wchar_t* FilePath)
 {
     // 매개변수 유효성 검사
-    if (device == nullptr ||
-        filePath == nullptr ||
-        filePath[0] == L'\0')
+    if (Device == nullptr ||
+        FilePath == nullptr ||
+        FilePath[0] == L'\0')
     {
         return E_INVALIDARG;
     }
@@ -28,84 +28,84 @@ HRESULT Texture::LoadFromFile(
     // 1. WIC Factory 생성
     // ========================================
 
-    ComPtr<IWICImagingFactory> factory;
+    ComPtr<IWICImagingFactory> Factory;
 
-    HRESULT hr = CoCreateInstance(
+    HRESULT Result = CoCreateInstance(
         CLSID_WICImagingFactory,
         nullptr,
         CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(factory.GetAddressOf())
+        IID_PPV_ARGS(Factory.GetAddressOf())
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 2. 이미지 파일 디코더 생성
     // ========================================
 
-    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapDecoder> Decoder;
 
-    hr = factory->CreateDecoderFromFilename(
-        filePath,
+    Result = Factory->CreateDecoderFromFilename(
+        FilePath,
         nullptr,
         GENERIC_READ,
         WICDecodeMetadataCacheOnLoad,
-        decoder.GetAddressOf()
+        Decoder.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
         OutputDebugStringW(
             L"이미지 파일 로드 실패 : "
         );
 
-        OutputDebugStringW(filePath);
+        OutputDebugStringW(FilePath);
         OutputDebugStringW(L"\n");
 
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 3. 이미지 첫 번째 프레임 획득
     // ========================================
 
-    ComPtr<IWICBitmapFrameDecode> frame;
+    ComPtr<IWICBitmapFrameDecode> Frame;
 
-    hr = decoder->GetFrame(
+    Result = Decoder->GetFrame(
         0,
-        frame.GetAddressOf()
+        Frame.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 4. 이미지 크기 획득
     // ========================================
 
-    UINT imageWidth = 0;
-    UINT imageHeight = 0;
+    UINT ImageWidth = 0;
+    UINT ImageHeight = 0;
 
-    hr = frame->GetSize(
-        &imageWidth,
-        &imageHeight
+    Result = Frame->GetSize(
+        &ImageWidth,
+        &ImageHeight
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 이미지 크기 유효성 검사
-    if (imageWidth == 0 ||
-        imageHeight == 0 ||
-        imageWidth > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
-        imageHeight > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+    if (ImageWidth == 0 ||
+        ImageHeight == 0 ||
+        ImageWidth > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
+        ImageHeight > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
     {
         return E_INVALIDARG;
     }
@@ -114,23 +114,23 @@ HRESULT Texture::LoadFromFile(
     // 5. 이미지 포맷 변환기 생성
     // ========================================
 
-    ComPtr<IWICFormatConverter> converter;
+    ComPtr<IWICFormatConverter> Converter;
 
-    hr = factory->CreateFormatConverter(
-        converter.GetAddressOf()
+    Result = Factory->CreateFormatConverter(
+        Converter.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 6. RGBA 32비트 형식으로 변환
     // ========================================
 
-    hr = converter->Initialize(
-        frame.Get(),
+    Result = Converter->Initialize(
+        Frame.Get(),
         GUID_WICPixelFormat32bppRGBA,
         WICBitmapDitherTypeNone,
         nullptr,
@@ -138,133 +138,133 @@ HRESULT Texture::LoadFromFile(
         WICBitmapPaletteTypeCustom
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 7. CPU 메모리에 픽셀 데이터 저장
     // ========================================
 
-    constexpr UINT bytesPerPixel = 4;
+    constexpr UINT BytesPerPixel = 4;
 
     // 이미지 한 행의 바이트 크기
-    const UINT rowPitch =
-        imageWidth * bytesPerPixel;
+    const UINT RowPitch =
+        ImageWidth * BytesPerPixel;
 
     // 전체 이미지 버퍼 크기
-    const size_t bufferSize =
-        static_cast<size_t>(rowPitch) * imageHeight;
+    const size_t BufferSize =
+        static_cast<size_t>(RowPitch) * ImageHeight;
 
     // WIC CopyPixels의 크기 인자 범위 확인
-    if (bufferSize >
+    if (BufferSize >
         (std::numeric_limits<UINT>::max)())
     {
         return E_INVALIDARG;
     }
 
     // 픽셀 데이터 저장 공간 생성
-    std::vector<BYTE> pixels(bufferSize);
+    std::vector<BYTE> Pixels(BufferSize);
 
     // 변환한 이미지 데이터를 CPU 메모리에 복사
-    hr = converter->CopyPixels(
+    Result = Converter->CopyPixels(
         nullptr,
-        rowPitch,
-        static_cast<UINT>(bufferSize),
-        pixels.data()
+        RowPitch,
+        static_cast<UINT>(BufferSize),
+        Pixels.data()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 8. GPU 텍스처 설정
     // ========================================
 
-    D3D11_TEXTURE2D_DESC textureDesc = {};
+    D3D11_TEXTURE2D_DESC TextureDesc = {};
 
-    textureDesc.Width = imageWidth;
-    textureDesc.Height = imageHeight;
+    TextureDesc.Width = ImageWidth;
+    TextureDesc.Height = ImageHeight;
 
     // 현재는 Mipmap을 사용하지 않음
-    textureDesc.MipLevels = 1;
+    TextureDesc.MipLevels = 1;
 
     // 단일 텍스처
-    textureDesc.ArraySize = 1;
+    TextureDesc.ArraySize = 1;
 
     // RGBA 8비트씩 사용
-    textureDesc.Format =
+    TextureDesc.Format =
         DXGI_FORMAT_R8G8B8A8_UNORM;
 
     // 멀티샘플링 미사용
-    textureDesc.SampleDesc.Count = 1;
-    textureDesc.SampleDesc.Quality = 0;
+    TextureDesc.SampleDesc.Count = 1;
+    TextureDesc.SampleDesc.Quality = 0;
 
     // 생성 이후 데이터 수정 없음
-    textureDesc.Usage =
+    TextureDesc.Usage =
         D3D11_USAGE_IMMUTABLE;
 
     // 셰이더에서 읽을 리소스로 지정
-    textureDesc.BindFlags =
+    TextureDesc.BindFlags =
         D3D11_BIND_SHADER_RESOURCE;
 
-    textureDesc.CPUAccessFlags = 0;
+    TextureDesc.CPUAccessFlags = 0;
 
     // ========================================
     // 9. 초기 텍스처 데이터 설정
     // ========================================
 
-    D3D11_SUBRESOURCE_DATA initialData = {};
+    D3D11_SUBRESOURCE_DATA InitialData = {};
 
-    initialData.pSysMem = pixels.data();
+    InitialData.pSysMem = Pixels.data();
 
-    initialData.SysMemPitch = rowPitch;
+    InitialData.SysMemPitch = RowPitch;
 
     // ========================================
     // 10. Texture2D 생성
     // ========================================
 
-    ComPtr<ID3D11Texture2D> texture;
+    ComPtr<ID3D11Texture2D> TextureResource;
 
-    hr = device->CreateTexture2D(
-        &textureDesc,
-        &initialData,
-        texture.GetAddressOf()
+    Result = Device->CreateTexture2D(
+        &TextureDesc,
+        &InitialData,
+        TextureResource.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 11. Shader Resource View 생성
     // ========================================
 
-    ComPtr<ID3D11ShaderResourceView> newSRV;
+    ComPtr<ID3D11ShaderResourceView> NewSRV;
 
-    hr = device->CreateShaderResourceView(
-        texture.Get(),
+    Result = Device->CreateShaderResourceView(
+        TextureResource.Get(),
         nullptr,
-        newSRV.GetAddressOf()
+        NewSRV.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // ========================================
     // 12. 생성된 리소스 저장
     // ========================================
 
-    shaderResourceView = std::move(newSRV);
+    ShaderResourceView = std::move(NewSRV);
 
-    width = imageWidth;
-    height = imageHeight;
+    Width = ImageWidth;
+    Height = ImageHeight;
 
     return S_OK;
 }

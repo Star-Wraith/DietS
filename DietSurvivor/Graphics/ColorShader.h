@@ -5,21 +5,21 @@
 #include <DirectXMath.h>
 
 /**
- * ColorVertex 구조체
+ * FColorVertex 구조체
  *
  * 정점 하나의 위치, 색상, UV 좌표를 저장한다.
- * HLSL의 VS_INPUT 구조체와 대응한다.
+ * HLSL의 FVertexInput 구조체와 대응한다.
  */
-struct ColorVertex
+struct FColorVertex
 {
     // 정점 위치
-    DirectX::XMFLOAT3 position;
+    DirectX::XMFLOAT3 Position;
 
     // 정점 색상
-    DirectX::XMFLOAT4 color;
+    DirectX::XMFLOAT4 Color;
 
     // 텍스처 좌표
-    DirectX::XMFLOAT2 uv;
+    DirectX::XMFLOAT2 UV;
 };
 
 /**
@@ -44,23 +44,23 @@ public:
     ColorShader& operator=(const ColorShader&) = delete;
 
     // 셰이더 초기화
-    HRESULT Initialize(ID3D11Device* device);
+    HRESULT Initialize(ID3D11Device* Device);
 
     // 셰이더 연결
     void Bind(
-        ID3D11DeviceContext* deviceContext
+        ID3D11DeviceContext* DeviceContext
     ) const;
 
 private:
     // 정점 셰이더
     Microsoft::WRL::ComPtr<ID3D11VertexShader>
-        vertexShader;
+        VertexShader;
 
     // 픽셀 셰이더
     Microsoft::WRL::ComPtr<ID3D11PixelShader>
-        pixelShader;
+        PixelShader;
 
     // 정점 데이터의 메모리 구성
     Microsoft::WRL::ComPtr<ID3D11InputLayout>
-        inputLayout;
+        InputLayout;
 };

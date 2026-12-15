@@ -6,19 +6,19 @@
 namespace
 {
     // DirectX 오류 코드 출력
-    int ShowGraphicsError(HRESULT hr)
+    int ShowGraphicsError(HRESULT Result)
     {
-        wchar_t message[256] = {};
+        wchar_t ErrorMessage[256] = {};
 
         swprintf_s(
-            message,
+            ErrorMessage,
             L"DirectX 오류가 발생했습니다.\nHRESULT : 0x%08X",
-            static_cast<unsigned int>(hr)
+            static_cast<unsigned int>(Result)
         );
 
         MessageBoxW(
             nullptr,
-            message,
+            ErrorMessage,
             L"DietSurvivor Error",
             MB_OK | MB_ICONERROR
         );
@@ -29,15 +29,15 @@ namespace
 
 // 프로그램 초기화 및 메인 루프 실행
 int Application::Run(
-    HINSTANCE hInstance,
-    int nCmdShow)
+    HINSTANCE InstanceHandle,
+    int ShowCommand)
 {
     constexpr int ScreenWidth = 1280;
     constexpr int ScreenHeight = 720;
 
     // 1. 윈도우 생성
-    if (!window.Create(
-        hInstance,
+    if (!MainWindow.Create(
+        InstanceHandle,
         L"DietSurvivor",
         ScreenWidth,
         ScreenHeight))
@@ -46,172 +46,189 @@ int Application::Run(
     }
 
     // 2. DirectX 초기화
-    HRESULT hr = renderer.Initialize(
-        window.GetHandle()
+    HRESULT Result = GraphicsRenderer.Initialize(
+        MainWindow.GetHandle()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return ShowGraphicsError(hr);
+        return ShowGraphicsError(Result);
     }
 
     // 3. SpriteRenderer 초기화
-    hr = spriteRenderer.Initialize(
-        renderer.GetDevice(),
-        renderer.GetDeviceContext()
+    Result = SpriteDrawer.Initialize(
+        GraphicsRenderer.GetDevice(),
+        GraphicsRenderer.GetDeviceContext()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return ShowGraphicsError(hr);
+        return ShowGraphicsError(Result);
     }
 
     // 4. 테스트 이미지 로드
-    hr = LoadTestTexture();
+    Result = LoadTestTexture();
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return ShowGraphicsError(hr);
+        return ShowGraphicsError(Result);
     }
 
     // 플레이어 이미지 출력 비율
     constexpr float PlayerScale = 0.25f;
 
     // 플레이어 초기화
-    player.Initialize(
-        renderer.GetWidth() * 0.5f,
-        renderer.GetHeight() * 0.5f,
+    MainPlayer.Initialize(
+        GraphicsRenderer.GetWidth() * 0.5f,
+        GraphicsRenderer.GetHeight() * 0.5f,
         static_cast<float>(
-            testTexture.GetWidth()
+            TestTexture.GetWidth()
             ) * PlayerScale,
         static_cast<float>(
-            testTexture.GetHeight()
+            TestTexture.GetHeight()
             ) * PlayerScale
     );
 
+    // 적 이미지 출력 비율
+    constexpr float EnemyScale = 0.15f;
+
+    // 테스트용 적 생성
+    TestEnemy.Spawn(
+        GraphicsRenderer.GetWidth() * 0.25f,
+        GraphicsRenderer.GetHeight() * 0.5f,
+        static_cast<float>(
+            TestTexture.GetWidth()
+            ) * EnemyScale,
+        static_cast<float>(
+            TestTexture.GetHeight()
+            ) * EnemyScale,
+        100.0f,
+        30
+    );
+
     // 5. 윈도우 표시
-    window.Show(nCmdShow);
+    MainWindow.Show(ShowCommand);
 
     // 6. 게임 타이머 초기화
-    timer.Reset();
+    FrameTimer.Reset();
 
     // 창 제목 갱신을 위한 누적 시간
-    double titleElapsedTime = 0.0;
+    double TitleElapsedTime = 0.0;
 
-    MSG msg = {};
+    MSG Message = {};
 
     // 7. 게임 루프
     while (true)
     {
         // 이전 프레임의 일회성 입력 상태 초기화
-        input.BeginFrame();
+        InputSystem.BeginFrame();
 
         // Windows 메시지 처리
         while (PeekMessage(
-            &msg,
+            &Message,
             nullptr,
             0,
             0,
             PM_REMOVE))
         {
-            if (msg.message == WM_QUIT)
+            if (Message.message == WM_QUIT)
             {
-                return static_cast<int>(msg.wParam);
+                return static_cast<int>(Message.wParam);
             }
 
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
+            TranslateMessage(&Message);
+            DispatchMessage(&Message);
         }
 
         // 최소화 상태에서는 게임 및 렌더링 대기
-        if (IsIconic(window.GetHandle()))
+        if (IsIconic(MainWindow.GetHandle()))
         {
             WaitMessage();
 
-            timer.ResetFrameTime();
+            FrameTimer.ResetFrameTime();
 
             continue;
         }
 
         // 현재 윈도우 내부 영역 확인
-        RECT clientRect = {};
+        RECT ClientRect = {};
 
         if (!GetClientRect(
-            window.GetHandle(),
-            &clientRect))
+            MainWindow.GetHandle(),
+            &ClientRect))
         {
             return -1;
         }
 
-        const UINT width = static_cast<UINT>(
-            clientRect.right - clientRect.left
+        const UINT Width = static_cast<UINT>(
+            ClientRect.right - ClientRect.left
             );
 
-        const UINT height = static_cast<UINT>(
-            clientRect.bottom - clientRect.top
+        const UINT Height = static_cast<UINT>(
+            ClientRect.bottom - ClientRect.top
             );
 
-        if (width == 0 || height == 0)
+        if (Width == 0 || Height == 0)
         {
             WaitMessage();
 
-            timer.ResetFrameTime();
+            FrameTimer.ResetFrameTime();
 
             continue;
         }
 
         // 렌더링 대상 크기 변경
-        hr = renderer.Resize(width, height);
+        Result = GraphicsRenderer.Resize(Width, Height);
 
-        if (FAILED(hr))
+        if (FAILED(Result))
         {
-            return ShowGraphicsError(hr);
+            return ShowGraphicsError(Result);
         }
 
         // 8. 프레임 시간 갱신
-        timer.Tick();
+        FrameTimer.Tick();
 
-        const float deltaTime = timer.GetDeltaTime();
+        const float DeltaTime = FrameTimer.GetDeltaTime();
 
         // 9. 게임 로직 업데이트
-        Update(deltaTime);
+        Update(DeltaTime);
 
         // 10. 렌더링 시작
-        renderer.BeginFrame();
+        GraphicsRenderer.BeginFrame();
 
         // 11. 게임 오브젝트 렌더링
         Render();
 
         // 12. 렌더링 결과 출력
-        hr = renderer.EndFrame();
+        Result = GraphicsRenderer.EndFrame();
 
-        if (FAILED(hr))
+        if (FAILED(Result))
         {
-            return ShowGraphicsError(hr);
+            return ShowGraphicsError(Result);
         }
 
         // 13. 약 1초마다 윈도우 제목 갱신
-        titleElapsedTime += timer.GetRawDeltaTime();
+        TitleElapsedTime += FrameTimer.GetRawDeltaTime();
 
-        if (titleElapsedTime >= 1.0)
+        if (TitleElapsedTime >= 1.0)
         {
-            wchar_t title[256] = {};
+            wchar_t Title[256] = {};
 
             swprintf_s(
-                title,
+                Title,
                 L"DietSurvivor | FPS : %.1f | "
                 L"Frame : %.2f ms | Time : %.1f s",
-                timer.GetFPS(),
-                timer.GetRawDeltaTime() * 1000.0f,
-                timer.GetTotalTime()
+                FrameTimer.GetFPS(),
+                FrameTimer.GetRawDeltaTime() * 1000.0f,
+                FrameTimer.GetTotalTime()
             );
 
             SetWindowTextW(
-                window.GetHandle(),
-                title
+                MainWindow.GetHandle(),
+                Title
             );
 
-            titleElapsedTime = 0.0;
+            TitleElapsedTime = 0.0;
         }
     }
 }
@@ -219,23 +236,23 @@ int Application::Run(
 // 테스트용 텍스처 로드
 HRESULT Application::LoadTestTexture()
 {
-    wchar_t executablePath[MAX_PATH] = {};
+    wchar_t ExecutablePath[MAX_PATH] = {};
 
     // 실행 파일 경로 획득
-    const DWORD length = GetModuleFileNameW(
+    const DWORD Length = GetModuleFileNameW(
         nullptr,
-        executablePath,
+        ExecutablePath,
         MAX_PATH
     );
 
-    if (length == 0)
+    if (Length == 0)
     {
         return HRESULT_FROM_WIN32(
             GetLastError()
         );
     }
 
-    if (length >= MAX_PATH)
+    if (Length >= MAX_PATH)
     {
         return HRESULT_FROM_WIN32(
             ERROR_INSUFFICIENT_BUFFER
@@ -243,32 +260,32 @@ HRESULT Application::LoadTestTexture()
     }
 
     // 실행 파일 디렉터리 획득
-    const std::filesystem::path directory =
-        std::filesystem::path(executablePath)
+    const std::filesystem::path Directory =
+        std::filesystem::path(ExecutablePath)
         .parent_path();
 
     // 텍스처 경로 생성
-    const auto texturePath =
-        directory /
+    const auto TexturePath =
+        Directory /
         L"Assets" /
         L"Textures" /
         L"Test.png";
 
     // PNG 이미지 로드
-    return testTexture.LoadFromFile(
-        renderer.GetDevice(),
-        texturePath.c_str()
+    return TestTexture.LoadFromFile(
+        GraphicsRenderer.GetDevice(),
+        TexturePath.c_str()
     );
 }
 
 // 게임 로직 업데이트
-void Application::Update(float deltaTime)
+void Application::Update(float DeltaTime)
 {
     // ESC 키 입력 시 종료 요청
-    if (input.IsKeyPressed(VK_ESCAPE))
+    if (InputSystem.IsKeyPressed(VK_ESCAPE))
     {
         PostMessageW(
-            window.GetHandle(),
+            MainWindow.GetHandle(),
             WM_CLOSE,
             0,
             0
@@ -278,11 +295,11 @@ void Application::Update(float deltaTime)
     }
 
     // 플레이어 상태 업데이트
-    player.Update(
-        deltaTime,
-        input,
-        renderer.GetWidth(),
-        renderer.GetHeight()
+    MainPlayer.Update(
+        DeltaTime,
+        InputSystem,
+        GraphicsRenderer.GetWidth(),
+        GraphicsRenderer.GetHeight()
     );
 }
 
@@ -290,24 +307,36 @@ void Application::Update(float deltaTime)
 void Application::Render()
 {
     // 현재 화면 크기 획득
-    const float screenWidth =
-        renderer.GetWidth();
+    const float ScreenWidth =
+        GraphicsRenderer.GetWidth();
 
-    const float screenHeight =
-        renderer.GetHeight();
+    const float ScreenHeight =
+        GraphicsRenderer.GetHeight();
 
     // 스프라이트 공통 렌더링 상태 설정
-    spriteRenderer.Begin(
-        screenWidth,
-        screenHeight
+    SpriteDrawer.Begin(
+        ScreenWidth,
+        ScreenHeight
     );
 
+    // 활성화된 적 렌더링
+    if (TestEnemy.IsActive())
+    {
+        SpriteDrawer.Draw(
+            TestTexture,
+            TestEnemy.GetX(),
+            TestEnemy.GetY(),
+            TestEnemy.GetWidth(),
+            TestEnemy.GetHeight()
+        );
+    }
+
     // 플레이어 렌더링
-    spriteRenderer.Draw(
-        testTexture,
-        player.GetX(),
-        player.GetY(),
-        player.GetWidth(),
-        player.GetHeight()
+    SpriteDrawer.Draw(
+        TestTexture,
+        MainPlayer.GetX(),
+        MainPlayer.GetY(),
+        MainPlayer.GetWidth(),
+        MainPlayer.GetHeight()
     );
 }

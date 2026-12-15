@@ -1,0 +1,96 @@
+#pragma once
+
+/**
+ * Enemy 클래스
+ *
+ * 게임에 등장하는 적의 기본 상태와 데이터를 관리한다.
+ *
+ * 주요 역할
+ * - 적의 생성 및 비활성화 처리
+ * - 적의 위치 및 크기 관리
+ * - 이동 속도 및 체력 관리
+ * - 오브젝트 풀링을 고려한 상태 초기화
+ */
+class Enemy
+{
+public:
+    // 적 생성 및 상태 초기화
+    void Spawn(
+        float StartX,
+        float StartY,
+        float InWidth,
+        float InHeight,
+        float InMoveSpeed,
+        int InMaxHP
+    );
+
+    // 적 비활성화
+    void Despawn();
+
+    // 활성화 상태 반환
+    bool IsActive() const
+    {
+        return bIsActive;
+    }
+
+    // 적 위치 반환
+    float GetX() const
+    {
+        return X;
+    }
+
+    float GetY() const
+    {
+        return Y;
+    }
+
+    // 적 크기 반환
+    float GetWidth() const
+    {
+        return Width;
+    }
+
+    float GetHeight() const
+    {
+        return Height;
+    }
+
+    // 이동 속도 반환
+    float GetMoveSpeed() const
+    {
+        return MoveSpeed;
+    }
+
+    // 현재 체력 반환
+    int GetHP() const
+    {
+        return HP;
+    }
+
+    // 최대 체력 반환
+    int GetMaxHP() const
+    {
+        return MaxHP;
+    }
+
+private:
+    // 활성화 상태
+    bool bIsActive = false;
+
+    // 적의 중심 좌표
+    float X = 0.0f;
+    float Y = 0.0f;
+
+    // 적 이미지 크기
+    float Width = 0.0f;
+    float Height = 0.0f;
+
+    // 초당 이동 속도
+    float MoveSpeed = 0.0f;
+
+    // 현재 체력
+    int HP = 0;
+
+    // 최대 체력
+    int MaxHP = 0;
+};

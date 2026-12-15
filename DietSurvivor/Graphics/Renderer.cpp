@@ -6,30 +6,30 @@
 using Microsoft::WRL::ComPtr;
 
 // DirectX 기본 그래픽 시스템 초기화
-HRESULT Renderer::Initialize(HWND hWnd)
+HRESULT Renderer::Initialize(HWND WindowHandle)
 {
     // 그래픽 장치 생성
-    HRESULT hr = CreateDevice();
+    HRESULT Result = CreateDevice();
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // SwapChain 생성
-    hr = CreateSwapChain(hWnd);
+    Result = CreateSwapChain(WindowHandle);
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 렌더링 대상 생성
-    hr = CreateRenderTarget();
+    Result = CreateRenderTarget();
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     return S_OK;
@@ -38,97 +38,97 @@ HRESULT Renderer::Initialize(HWND hWnd)
 // Device 및 DeviceContext 생성
 HRESULT Renderer::CreateDevice()
 {
-    const D3D_FEATURE_LEVEL featureLevels[] =
+    const D3D_FEATURE_LEVEL FeatureLevels[] =
     {
         D3D_FEATURE_LEVEL_11_0
     };
 
-    D3D_FEATURE_LEVEL selectedFeatureLevel = {};
+    D3D_FEATURE_LEVEL SelectedFeatureLevel = {};
 
-    HRESULT hr = D3D11CreateDevice(
+    HRESULT Result = D3D11CreateDevice(
         nullptr,
         D3D_DRIVER_TYPE_HARDWARE,
         nullptr,
         0,
-        featureLevels,
-        ARRAYSIZE(featureLevels),
+        FeatureLevels,
+        ARRAYSIZE(FeatureLevels),
         D3D11_SDK_VERSION,
-        device.GetAddressOf(),
-        &selectedFeatureLevel,
-        deviceContext.GetAddressOf()
+        Device.GetAddressOf(),
+        &SelectedFeatureLevel,
+        DeviceContext.GetAddressOf()
     );
 
-    return hr;
+    return Result;
 }
 
 // SwapChain 생성
-HRESULT Renderer::CreateSwapChain(HWND hWnd)
+HRESULT Renderer::CreateSwapChain(HWND WindowHandle)
 {
-    ComPtr<IDXGIDevice> dxgiDevice;
+    ComPtr<IDXGIDevice> DXGIDevice;
 
-    HRESULT hr = device.As(&dxgiDevice);
+    HRESULT Result = Device.As(&DXGIDevice);
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
-    ComPtr<IDXGIAdapter> adapter;
+    ComPtr<IDXGIAdapter> Adapter;
 
-    hr = dxgiDevice->GetAdapter(
-        adapter.GetAddressOf()
+    Result = DXGIDevice->GetAdapter(
+        Adapter.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
-    ComPtr<IDXGIFactory2> factory;
+    ComPtr<IDXGIFactory2> Factory;
 
-    hr = adapter->GetParent(
-        IID_PPV_ARGS(factory.GetAddressOf())
+    Result = Adapter->GetParent(
+        IID_PPV_ARGS(Factory.GetAddressOf())
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
-    DXGI_SWAP_CHAIN_DESC1 desc = {};
+    DXGI_SWAP_CHAIN_DESC1 Desc = {};
 
-    desc.Width = 0;
-    desc.Height = 0;
+    Desc.Width = 0;
+    Desc.Height = 0;
 
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    Desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 
-    desc.SampleDesc.Count = 1;
-    desc.SampleDesc.Quality = 0;
+    Desc.SampleDesc.Count = 1;
+    Desc.SampleDesc.Quality = 0;
 
-    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    desc.BufferCount = 2;
+    Desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    Desc.BufferCount = 2;
 
-    desc.Scaling = DXGI_SCALING_STRETCH;
-    desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-    desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+    Desc.Scaling = DXGI_SCALING_STRETCH;
+    Desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    Desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
 
-    hr = factory->CreateSwapChainForHwnd(
-        device.Get(),
-        hWnd,
-        &desc,
+    Result = Factory->CreateSwapChainForHwnd(
+        Device.Get(),
+        WindowHandle,
+        &Desc,
         nullptr,
         nullptr,
-        swapChain.GetAddressOf()
+        SwapChain.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // Alt + Enter에 의한 자동 전체 화면 전환 방지
-    return factory->MakeWindowAssociation(
-        hWnd,
+    return Factory->MakeWindowAssociation(
+        WindowHandle,
         DXGI_MWA_NO_ALT_ENTER
     );
 }
@@ -136,46 +136,46 @@ HRESULT Renderer::CreateSwapChain(HWND hWnd)
 // 렌더링 대상 생성
 HRESULT Renderer::CreateRenderTarget()
 {
-    ComPtr<ID3D11Texture2D> backBuffer;
+    ComPtr<ID3D11Texture2D> BackBuffer;
 
-    HRESULT hr = swapChain->GetBuffer(
+    HRESULT Result = SwapChain->GetBuffer(
         0,
-        IID_PPV_ARGS(backBuffer.GetAddressOf())
+        IID_PPV_ARGS(BackBuffer.GetAddressOf())
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
-    hr = device->CreateRenderTargetView(
-        backBuffer.Get(),
+    Result = Device->CreateRenderTargetView(
+        BackBuffer.Get(),
         nullptr,
-        renderTargetView.GetAddressOf()
+        RenderTargetView.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 실제 BackBuffer 크기 확인
-    D3D11_TEXTURE2D_DESC bufferDesc = {};
+    D3D11_TEXTURE2D_DESC BufferDesc = {};
 
-    backBuffer->GetDesc(&bufferDesc);
+    BackBuffer->GetDesc(&BufferDesc);
 
     // Viewport 설정
-    viewport.TopLeftX = 0.0f;
-    viewport.TopLeftY = 0.0f;
+    Viewport.TopLeftX = 0.0f;
+    Viewport.TopLeftY = 0.0f;
 
-    viewport.Width =
-        static_cast<float>(bufferDesc.Width);
+    Viewport.Width =
+        static_cast<float>(BufferDesc.Width);
 
-    viewport.Height =
-        static_cast<float>(bufferDesc.Height);
+    Viewport.Height =
+        static_cast<float>(BufferDesc.Height);
 
-    viewport.MinDepth = 0.0f;
-    viewport.MaxDepth = 1.0f;
+    Viewport.MinDepth = 0.0f;
+    Viewport.MaxDepth = 1.0f;
 
     return S_OK;
 }
@@ -184,20 +184,20 @@ HRESULT Renderer::CreateRenderTarget()
 void Renderer::BeginFrame()
 {
     // 렌더링 대상 설정
-    deviceContext->OMSetRenderTargets(
+    DeviceContext->OMSetRenderTargets(
         1,
-        renderTargetView.GetAddressOf(),
+        RenderTargetView.GetAddressOf(),
         nullptr
     );
 
     // 렌더링 영역 설정
-    deviceContext->RSSetViewports(
+    DeviceContext->RSSetViewports(
         1,
-        &viewport
+        &Viewport
     );
 
     // 배경색 설정 (RGBA)
-    constexpr float clearColor[4] =
+    constexpr float ClearColor[4] =
     {
         0.10f,
         0.20f,
@@ -206,55 +206,55 @@ void Renderer::BeginFrame()
     };
 
     // 배경색으로 초기화
-    deviceContext->ClearRenderTargetView(
-        renderTargetView.Get(),
-        clearColor
+    DeviceContext->ClearRenderTargetView(
+        RenderTargetView.Get(),
+        ClearColor
     );
 }
 
 // 프레임 렌더링 종료 및 화면 출력
 HRESULT Renderer::EndFrame()
 {
-    return swapChain->Present(1, 0);
+    return SwapChain->Present(1, 0);
 }
 
 // 윈도우 크기 변경 처리
-HRESULT Renderer::Resize(UINT width, UINT height)
+HRESULT Renderer::Resize(UINT Width, UINT Height)
 {
-    if (width == 0 || height == 0)
+    if (Width == 0 || Height == 0)
     {
         return S_OK;
     }
 
     // 크기가 동일하다면 재생성하지 않는다.
-    if (viewport.Width == static_cast<float>(width) &&
-        viewport.Height == static_cast<float>(height))
+    if (Viewport.Width == static_cast<float>(Width) &&
+        Viewport.Height == static_cast<float>(Height))
     {
         return S_OK;
     }
 
     // 기존 렌더링 대상 연결 해제
-    deviceContext->OMSetRenderTargets(
+    DeviceContext->OMSetRenderTargets(
         0,
         nullptr,
         nullptr
     );
 
     // 기존 RTV 참조 해제
-    renderTargetView.Reset();
+    RenderTargetView.Reset();
 
     // BackBuffer 크기 변경
-    HRESULT hr = swapChain->ResizeBuffers(
+    HRESULT Result = SwapChain->ResizeBuffers(
         0,
-        width,
-        height,
+        Width,
+        Height,
         DXGI_FORMAT_UNKNOWN,
         0
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 새로운 BackBuffer에 맞춰 RTV 재생성

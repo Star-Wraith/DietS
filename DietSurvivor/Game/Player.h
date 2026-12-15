@@ -21,124 +21,124 @@ class Player
 {
 private:
     // 플레이어 이동 상태
-    enum class MovementState
+    enum class EMovementState
     {
         Normal,
         Rolling
     };
 
     // 2차원 이동 방향
-    struct Direction
+    struct FDirection
     {
-        float x = 0.0f;
-        float y = 0.0f;
+        float X = 0.0f;
+        float Y = 0.0f;
     };
 
 public:
     // 플레이어 초기화
     void Initialize(
-        float startX,
-        float startY,
-        float width,
-        float height
+        float StartX,
+        float StartY,
+        float InWidth,
+        float InHeight
     );
 
     // 플레이어 상태 업데이트
     void Update(
-        float deltaTime,
-        const Input& input,
-        float screenWidth,
-        float screenHeight
+        float DeltaTime,
+        const Input& InputSystem,
+        float ScreenWidth,
+        float ScreenHeight
     );
 
     // 플레이어 위치 반환
     float GetX() const
     {
-        return x;
+        return X;
     }
 
     float GetY() const
     {
-        return y;
+        return Y;
     }
 
     // 플레이어 크기 반환
     float GetWidth() const
     {
-        return width;
+        return Width;
     }
 
     float GetHeight() const
     {
-        return height;
+        return Height;
     }
 
     // 구르기 상태 확인
     bool IsRolling() const
     {
-        return movementState == MovementState::Rolling;
+        return MovementState == EMovementState::Rolling;
     }
 
     // 구르기 무적 상태 확인
     bool IsInvincible() const
     {
-        return invincibleTimer > 0.0f;
+        return InvincibleTimer > 0.0f;
     }
 
     // 남은 구르기 쿨타임 반환
     float GetRollCooldown() const
     {
-        return rollCooldownTimer;
+        return RollCooldownTimer;
     }
 
 private:
     // 키보드 입력으로 이동 방향 계산
-    Direction GetMoveDirection(
-        const Input& input
+    FDirection GetMoveDirection(
+        const Input& InputSystem
     ) const;
 
     // 일반 이동 처리
     void Move(
-        float deltaTime,
-        const Direction& direction
+        float DeltaTime,
+        const FDirection& MoveDirection
     );
 
     // 구르기 시작
     void StartRoll();
 
     // 구르기 이동 및 종료 처리
-    void UpdateRoll(float deltaTime);
+    void UpdateRoll(float DeltaTime);
 
     // 쿨타임 및 무적 시간 갱신
-    void UpdateTimers(float deltaTime);
+    void UpdateTimers(float DeltaTime);
 
     // 화면 영역 이탈 방지
     void ClampToScreen(
-        float screenWidth,
-        float screenHeight
+        float ScreenWidth,
+        float ScreenHeight
     );
 
 private:
     // 플레이어 중심 좌표
-    float x = 0.0f;
-    float y = 0.0f;
+    float X = 0.0f;
+    float Y = 0.0f;
 
     // 플레이어 이미지 크기
-    float width = 0.0f;
-    float height = 0.0f;
+    float Width = 0.0f;
+    float Height = 0.0f;
 
     // 일반 이동 속도
-    float moveSpeed = 300.0f;
+    float MoveSpeed = 300.0f;
 
     // 현재 이동 상태
-    MovementState movementState =
-        MovementState::Normal;
+    EMovementState MovementState =
+        EMovementState::Normal;
 
     // 마지막 이동 방향 (기본 아래쪽)
-    Direction lastDirection = { 0.0f, 1.0f };
+    FDirection LastDirection = { 0.0f, 1.0f };
 
     // 구르기 시작 시 고정되는 방향
-    Direction rollDirection;
+    FDirection RollDirection;
 
     // 구르기 관련 설정값
     static constexpr float RollSpeed = 900.0f;
@@ -147,11 +147,11 @@ private:
     static constexpr float RollInvincibleTime = 0.15f;
 
     // 남은 구르기 시간
-    float rollTimer = 0.0f;
+    float RollTimer = 0.0f;
 
     // 남은 구르기 쿨타임
-    float rollCooldownTimer = 0.0f;
+    float RollCooldownTimer = 0.0f;
 
     // 남은 무적 시간
-    float invincibleTimer = 0.0f;
+    float InvincibleTimer = 0.0f;
 };

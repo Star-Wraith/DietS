@@ -7,237 +7,237 @@
 
 // 플레이어 초기화
 void Player::Initialize(
-    float startX,
-    float startY,
-    float width,
-    float height)
+    float StartX,
+    float StartY,
+    float InWidth,
+    float InHeight)
 {
-    x = startX;
-    y = startY;
+    X = StartX;
+    Y = StartY;
 
-    this->width = width;
-    this->height = height;
+    Width = InWidth;
+    Height = InHeight;
 
     // 이동 상태 초기화
-    movementState = MovementState::Normal;
+    MovementState = EMovementState::Normal;
 
     // 이동 방향 초기화
-    lastDirection = { 0.0f, 1.0f };
-    rollDirection = {};
+    LastDirection = { 0.0f, 1.0f };
+    RollDirection = {};
 
     // 구르기 관련 타이머 초기화
-    rollTimer = 0.0f;
-    rollCooldownTimer = 0.0f;
-    invincibleTimer = 0.0f;
+    RollTimer = 0.0f;
+    RollCooldownTimer = 0.0f;
+    InvincibleTimer = 0.0f;
 }
 
 // 플레이어 상태 업데이트
 void Player::Update(
-    float deltaTime,
-    const Input& input,
-    float screenWidth,
-    float screenHeight)
+    float DeltaTime,
+    const Input& InputSystem,
+    float ScreenWidth,
+    float ScreenHeight)
 {
     // 현재 프레임에 사용할 일반 이동 방향
-    const Direction direction =
-        GetMoveDirection(input);
+    const FDirection MoveDirection =
+        GetMoveDirection(InputSystem);
 
     // 일반 이동 상태에서만 구르기 시작 가능
-    if (movementState == MovementState::Normal)
+    if (MovementState == EMovementState::Normal)
     {
         // 이동 입력이 있을 때 마지막 방향 저장
-        if (direction.x != 0.0f ||
-            direction.y != 0.0f)
+        if (MoveDirection.X != 0.0f ||
+            MoveDirection.Y != 0.0f)
         {
-            lastDirection = direction;
+            LastDirection = MoveDirection;
         }
 
         // 구르기 입력 및 쿨타임 확인
-        if (input.IsKeyPressed(VK_SPACE) &&
-            rollCooldownTimer <= 0.0f)
+        if (InputSystem.IsKeyPressed(VK_SPACE) &&
+            RollCooldownTimer <= 0.0f)
         {
             StartRoll();
         }
     }
 
     // 이동 상태에 따른 처리
-    switch (movementState)
+    switch (MovementState)
     {
-    case MovementState::Normal:
-        Move(deltaTime, direction);
+    case EMovementState::Normal:
+        Move(DeltaTime, MoveDirection);
         break;
 
-    case MovementState::Rolling:
-        UpdateRoll(deltaTime);
+    case EMovementState::Rolling:
+        UpdateRoll(DeltaTime);
         break;
     }
 
     // 쿨타임 및 무적 시간 갱신
-    UpdateTimers(deltaTime);
+    UpdateTimers(DeltaTime);
 
     // 화면 영역 이탈 방지
     ClampToScreen(
-        screenWidth,
-        screenHeight
+        ScreenWidth,
+        ScreenHeight
     );
 }
 
 // 키보드 입력으로 정규화된 이동 방향 계산
-Player::Direction Player::GetMoveDirection(
-    const Input& input) const
+Player::FDirection Player::GetMoveDirection(
+    const Input& InputSystem) const
 {
-    Direction direction;
+    FDirection MoveDirection;
 
     // 왼쪽 이동
-    if (input.IsKeyDown('A') ||
-        input.IsKeyDown(VK_LEFT))
+    if (InputSystem.IsKeyDown('A') ||
+        InputSystem.IsKeyDown(VK_LEFT))
     {
-        direction.x -= 1.0f;
+        MoveDirection.X -= 1.0f;
     }
 
     // 오른쪽 이동
-    if (input.IsKeyDown('D') ||
-        input.IsKeyDown(VK_RIGHT))
+    if (InputSystem.IsKeyDown('D') ||
+        InputSystem.IsKeyDown(VK_RIGHT))
     {
-        direction.x += 1.0f;
+        MoveDirection.X += 1.0f;
     }
 
     // 위쪽 이동
-    if (input.IsKeyDown('W') ||
-        input.IsKeyDown(VK_UP))
+    if (InputSystem.IsKeyDown('W') ||
+        InputSystem.IsKeyDown(VK_UP))
     {
-        direction.y -= 1.0f;
+        MoveDirection.Y -= 1.0f;
     }
 
     // 아래쪽 이동
-    if (input.IsKeyDown('S') ||
-        input.IsKeyDown(VK_DOWN))
+    if (InputSystem.IsKeyDown('S') ||
+        InputSystem.IsKeyDown(VK_DOWN))
     {
-        direction.y += 1.0f;
+        MoveDirection.Y += 1.0f;
     }
 
     // 이동 방향 벡터의 길이 계산
-    const float length = std::sqrt(
-        direction.x * direction.x +
-        direction.y * direction.y
+    const float Length = std::sqrt(
+        MoveDirection.X * MoveDirection.X +
+        MoveDirection.Y * MoveDirection.Y
     );
 
     // 이동 방향 벡터 정규화
-    if (length > 0.0f)
+    if (Length > 0.0f)
     {
-        direction.x /= length;
-        direction.y /= length;
+        MoveDirection.X /= Length;
+        MoveDirection.Y /= Length;
     }
 
-    return direction;
+    return MoveDirection;
 }
 
 // 일반 이동 처리
 void Player::Move(
-    float deltaTime,
-    const Direction& direction)
+    float DeltaTime,
+    const FDirection& MoveDirection)
 {
     // 현재 프레임의 이동 거리
-    const float distance =
-        moveSpeed * deltaTime;
+    const float Distance =
+        MoveSpeed * DeltaTime;
 
     // 플레이어 위치 갱신
-    x += direction.x * distance;
-    y += direction.y * distance;
+    X += MoveDirection.X * Distance;
+    Y += MoveDirection.Y * Distance;
 }
 
 // 구르기 시작
 void Player::StartRoll()
 {
     // 구르기 상태로 변경
-    movementState = MovementState::Rolling;
+    MovementState = EMovementState::Rolling;
 
     // 구르기 시작 방향 고정
-    rollDirection = lastDirection;
+    RollDirection = LastDirection;
 
     // 구르기 관련 타이머 설정
-    rollTimer = RollDuration;
-    rollCooldownTimer = RollCooldown;
-    invincibleTimer = RollInvincibleTime;
+    RollTimer = RollDuration;
+    RollCooldownTimer = RollCooldown;
+    InvincibleTimer = RollInvincibleTime;
 }
 
 // 구르기 이동 및 종료 처리
-void Player::UpdateRoll(float deltaTime)
+void Player::UpdateRoll(float DeltaTime)
 {
     // 남은 구르기 시간만큼만 이동
-    const float moveTime =
-        (std::min)(deltaTime, rollTimer);
+    const float MoveTime =
+        (std::min)(DeltaTime, RollTimer);
 
     // 현재 프레임의 구르기 이동 거리
-    const float distance =
-        RollSpeed * moveTime;
+    const float Distance =
+        RollSpeed * MoveTime;
 
     // 구르기 방향으로 이동
-    x += rollDirection.x * distance;
-    y += rollDirection.y * distance;
+    X += RollDirection.X * Distance;
+    Y += RollDirection.Y * Distance;
 
     // 남은 구르기 시간 감소
-    rollTimer -= moveTime;
+    RollTimer -= MoveTime;
 
     // 구르기 종료
-    if (rollTimer <= 0.0f)
+    if (RollTimer <= 0.0f)
     {
-        rollTimer = 0.0f;
+        RollTimer = 0.0f;
 
-        movementState = MovementState::Normal;
+        MovementState = EMovementState::Normal;
     }
 }
 
 // 쿨타임 및 무적 시간 갱신
-void Player::UpdateTimers(float deltaTime)
+void Player::UpdateTimers(float DeltaTime)
 {
     // 구르기 쿨타임 감소
-    rollCooldownTimer = (std::max)(
+    RollCooldownTimer = (std::max)(
         0.0f,
-        rollCooldownTimer - deltaTime
+        RollCooldownTimer - DeltaTime
         );
 
     // 무적 시간 감소
-    invincibleTimer = (std::max)(
+    InvincibleTimer = (std::max)(
         0.0f,
-        invincibleTimer - deltaTime
+        InvincibleTimer - DeltaTime
         );
 }
 
 // 화면 영역 이탈 방지
 void Player::ClampToScreen(
-    float screenWidth,
-    float screenHeight)
+    float ScreenWidth,
+    float ScreenHeight)
 {
     // 플레이어 이미지 절반 크기
-    const float halfWidth = width * 0.5f;
-    const float halfHeight = height * 0.5f;
+    const float HalfWidth = Width * 0.5f;
+    const float HalfHeight = Height * 0.5f;
 
     // 가로 영역 제한
-    if (screenWidth >= width)
+    if (ScreenWidth >= Width)
     {
-        x = std::clamp(
-            x,
-            halfWidth,
-            screenWidth - halfWidth
+        X = std::clamp(
+            X,
+            HalfWidth,
+            ScreenWidth - HalfWidth
         );
     }
     else
     {
-        x = screenWidth * 0.5f;
+        X = ScreenWidth * 0.5f;
     }
 
     // 세로 영역 제한
-    if (screenHeight >= height)
+    if (ScreenHeight >= Height)
     {
-        y = std::clamp(
-            y,
-            halfHeight,
-            screenHeight - halfHeight
+        Y = std::clamp(
+            Y,
+            HalfHeight,
+            ScreenHeight - HalfHeight
         );
     }
     else
     {
-        y = screenHeight * 0.5f;
+        Y = ScreenHeight * 0.5f;
     }
 }

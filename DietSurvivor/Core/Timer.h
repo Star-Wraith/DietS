@@ -30,25 +30,25 @@ public:
     // 게임 로직에 사용할 DeltaTime 반환
     float GetDeltaTime() const
     {
-        return deltaTime;
+        return DeltaTime;
     }
 
     // 실제 측정된 프레임 간격 반환
     float GetRawDeltaTime() const
     {
-        return rawDeltaTime;
+        return RawDeltaTime;
     }
 
     // 누적 게임 루프 시간 반환
     double GetTotalTime() const
     {
-        return totalTime;
+        return TotalTime;
     }
 
     // 최근 측정 구간의 평균 FPS 반환
     float GetFPS() const
     {
-        return fps;
+        return FPS;
     }
 
 private:
@@ -59,23 +59,23 @@ private:
     static constexpr float MaxDeltaTime = 0.1f;
 
     // 이전 프레임의 기준 시각
-    Clock::time_point previousTime;
+    Clock::time_point PreviousTime;
 
     // 게임 로직용 프레임 경과 시간
-    float deltaTime = 0.0f;
+    float DeltaTime = 0.0f;
 
     // 실제 측정된 프레임 경과 시간
-    float rawDeltaTime = 0.0f;
+    float RawDeltaTime = 0.0f;
 
     // 누적 게임 루프 시간
-    double totalTime = 0.0;
+    double TotalTime = 0.0;
 
     // 초당 프레임 수
-    float fps = 0.0f;
+    float FPS = 0.0f;
 
     // FPS 계산을 위한 누적 시간
-    double fpsElapsedTime = 0.0;
+    double FPSElapsedTime = 0.0;
 
     // FPS 계산을 위한 프레임 개수
-    unsigned int frameCount = 0;
+    unsigned int FrameCount = 0;
 };

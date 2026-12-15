@@ -8,20 +8,20 @@
 #include "Texture.h"
 
 /**
- * SpriteConstantBuffer 구조체
+ * FSpriteConstantBuffer 구조체
  *
  * CPU에서 계산한 스프라이트 변환 행렬을
  * GPU의 Vertex Shader에 전달하기 위한 구조체.
  */
-struct alignas(16) SpriteConstantBuffer
+struct alignas(16) FSpriteConstantBuffer
 {
     // 최종 변환 행렬
-    DirectX::XMFLOAT4X4 transform;
+    DirectX::XMFLOAT4X4 Transform;
 };
 
 // Constant Buffer 크기 검증
 static_assert(
-    sizeof(SpriteConstantBuffer) % 16 == 0,
+    sizeof(FSpriteConstantBuffer) % 16 == 0,
     "Constant Buffer size must be a multiple of 16."
     );
 
@@ -54,26 +54,26 @@ public:
 
     // 스프라이트 렌더링 시스템 초기화
     HRESULT Initialize(
-        ID3D11Device* device,
-        ID3D11DeviceContext* context
+        ID3D11Device* InDevice,
+        ID3D11DeviceContext* InDeviceContext
     );
 
     // 한 프레임의 스프라이트 렌더링 준비
     void Begin(
-        float screenWidth,
-        float screenHeight
+        float ScreenWidth,
+        float ScreenHeight
     );
 
     // 스프라이트 렌더링
-    // x, y는 이미지의 중심 좌표
-    // rotation은 라디안 단위
+    // X, Y는 이미지의 중심 좌표
+    // Rotation은 라디안 단위
     void Draw(
-        const Texture& texture,
-        float x,
-        float y,
-        float width,
-        float height,
-        float rotation = 0.0f
+        const Texture& InTexture,
+        float X,
+        float Y,
+        float Width,
+        float Height,
+        float Rotation = 0.0f
     );
 
 private:
@@ -92,38 +92,38 @@ private:
 private:
     // 그래픽 리소스 생성 인터페이스
     Microsoft::WRL::ComPtr<ID3D11Device>
-        device;
+        Device;
 
     // 그래픽 명령 인터페이스
     Microsoft::WRL::ComPtr<ID3D11DeviceContext>
-        deviceContext;
+        DeviceContext;
 
     // 스프라이트 렌더링 셰이더
-    ColorShader colorShader;
+    ColorShader SpriteShader;
 
     // 공용 정점 버퍼
     Microsoft::WRL::ComPtr<ID3D11Buffer>
-        quadVertexBuffer;
+        QuadVertexBuffer;
 
     // 공용 인덱스 버퍼
     Microsoft::WRL::ComPtr<ID3D11Buffer>
-        quadIndexBuffer;
+        QuadIndexBuffer;
 
     // 변환 행렬 전달용 버퍼
     Microsoft::WRL::ComPtr<ID3D11Buffer>
-        constantBuffer;
+        ConstantBuffer;
 
     // 텍스처 필터링 상태
     Microsoft::WRL::ComPtr<ID3D11SamplerState>
-        samplerState;
+        SamplerState;
 
     // 알파 블렌딩 상태
     Microsoft::WRL::ComPtr<ID3D11BlendState>
-        blendState;
+        BlendState;
 
     // 인덱스 개수
-    UINT quadIndexCount = 0;
+    UINT QuadIndexCount = 0;
 
     // 화면 크기에 대응하는 직교 투영 행렬
-    DirectX::XMFLOAT4X4 projection = {};
+    DirectX::XMFLOAT4X4 Projection = {};
 };

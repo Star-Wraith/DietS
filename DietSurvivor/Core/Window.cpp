@@ -8,8 +8,8 @@ namespace
 }
 
 // 생성자
-Window::Window(Input& inputSystem)
-    : input(inputSystem)
+Window::Window(Input& InInputSystem)
+    : InputSystem(InInputSystem)
 {
 }
 
@@ -17,119 +17,119 @@ Window::Window(Input& inputSystem)
 Window::~Window()
 {
     // 남아 있는 윈도우 제거
-    if (handle)
+    if (Handle)
     {
-        DestroyWindow(handle);
+        DestroyWindow(Handle);
     }
 
     // 등록된 윈도우 클래스 해제
-    if (instance)
+    if (InstanceHandle)
     {
-        UnregisterClass(ClassName, instance);
+        UnregisterClass(ClassName, InstanceHandle);
     }
 }
 
 // 윈도우 생성
 bool Window::Create(
-    HINSTANCE hInstance,
-    const wchar_t* title,
-    int width,
-    int height)
+    HINSTANCE InInstanceHandle,
+    const wchar_t* Title,
+    int Width,
+    int Height)
 {
-    WNDCLASS wc = {};
+    WNDCLASS WindowClass = {};
 
-    wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInstance;
-    wc.lpszClassName = ClassName;
+    WindowClass.lpfnWndProc = WndProc;
+    WindowClass.hInstance = InInstanceHandle;
+    WindowClass.lpszClassName = ClassName;
 
-    wc.hCursor = LoadCursor(
+    WindowClass.hCursor = LoadCursor(
         nullptr,
         IDC_ARROW
     );
 
-    wc.hbrBackground =
+    WindowClass.hbrBackground =
         GetSysColorBrush(COLOR_WINDOW);
 
     // 윈도우 클래스 등록
-    if (!RegisterClass(&wc))
+    if (!RegisterClass(&WindowClass))
     {
         return false;
     }
 
-    instance = hInstance;
+    InstanceHandle = InInstanceHandle;
 
     // 윈도우 스타일
-    constexpr DWORD style =
+    constexpr DWORD Style =
         WS_OVERLAPPEDWINDOW;
 
     // 클라이언트 영역 기준으로 전체 크기 계산
-    RECT rect = { 0, 0, width, height };
+    RECT Rect = { 0, 0, Width, Height };
 
-    if (!AdjustWindowRect(&rect, style, FALSE))
+    if (!AdjustWindowRect(&Rect, Style, FALSE))
     {
         return false;
     }
 
     // 실제 윈도우 생성
-    handle = CreateWindowEx(
+    Handle = CreateWindowEx(
         0,
         ClassName,
-        title,
-        style,
+        Title,
+        Style,
         CW_USEDEFAULT,
         CW_USEDEFAULT,
-        rect.right - rect.left,
-        rect.bottom - rect.top,
+        Rect.right - Rect.left,
+        Rect.bottom - Rect.top,
         nullptr,
         nullptr,
-        instance,
+        InstanceHandle,
         this
     );
 
-    return handle != nullptr;
+    return Handle != nullptr;
 }
 
 // 윈도우 표시
-void Window::Show(int nCmdShow) const
+void Window::Show(int ShowCommand) const
 {
-    ShowWindow(handle, nCmdShow);
+    ShowWindow(Handle, ShowCommand);
 
-    UpdateWindow(handle);
+    UpdateWindow(Handle);
 }
 
 // Windows 메시지 처리
 LRESULT CALLBACK Window::WndProc(
-    HWND hWnd,
-    UINT message,
-    WPARAM wParam,
-    LPARAM lParam)
+    HWND WindowHandle,
+    UINT Message,
+    WPARAM WParam,
+    LPARAM LParam)
 {
     // HWND에 연결된 Window 객체 획득
-    auto* window = reinterpret_cast<Window*>(
+    auto* WindowObject = reinterpret_cast<Window*>(
         GetWindowLongPtr(
-            hWnd,
+            WindowHandle,
             GWLP_USERDATA
         )
         );
 
-    switch (message)
+    switch (Message)
     {
         // 윈도우 생성 시 객체 주소 저장
     case WM_NCCREATE:
     {
-        const auto* create =
+        const auto* CreateInfo =
             reinterpret_cast<const CREATESTRUCT*>(
-                lParam
+                LParam
                 );
 
-        window = static_cast<Window*>(
-            create->lpCreateParams
+        WindowObject = static_cast<Window*>(
+            CreateInfo->lpCreateParams
             );
 
         SetWindowLongPtr(
-            hWnd,
+            WindowHandle,
             GWLP_USERDATA,
-            reinterpret_cast<LONG_PTR>(window)
+            reinterpret_cast<LONG_PTR>(WindowObject)
         );
 
         break;
@@ -138,16 +138,16 @@ LRESULT CALLBACK Window::WndProc(
     // 일반 키보드 입력
     case WM_KEYDOWN:
     {
-        if (window)
+        if (WindowObject)
         {
             // 30번째 비트로 자동 반복 입력 검사
-            const bool wasDown =
-                (lParam & (1LL << 30)) != 0;
+            const bool bWasDown =
+                (LParam & (1LL << 30)) != 0;
 
-            if (!wasDown)
+            if (!bWasDown)
             {
-                window->input.OnKeyDown(
-                    static_cast<std::size_t>(wParam)
+                WindowObject->InputSystem.OnKeyDown(
+                    static_cast<std::size_t>(WParam)
                 );
             }
         }
@@ -158,10 +158,10 @@ LRESULT CALLBACK Window::WndProc(
     // 일반 키보드 해제
     case WM_KEYUP:
     {
-        if (window)
+        if (WindowObject)
         {
-            window->input.OnKeyUp(
-                static_cast<std::size_t>(wParam)
+            WindowObject->InputSystem.OnKeyUp(
+                static_cast<std::size_t>(WParam)
             );
         }
 
@@ -171,10 +171,10 @@ LRESULT CALLBACK Window::WndProc(
     // Alt 조합 중 발생한 키 해제 처리
     case WM_SYSKEYUP:
     {
-        if (window)
+        if (WindowObject)
         {
-            window->input.OnKeyUp(
-                static_cast<std::size_t>(wParam)
+            WindowObject->InputSystem.OnKeyUp(
+                static_cast<std::size_t>(WParam)
             );
         }
 
@@ -185,9 +185,9 @@ LRESULT CALLBACK Window::WndProc(
     // 윈도우 포커스를 잃었을 때
     case WM_KILLFOCUS:
     {
-        if (window)
+        if (WindowObject)
         {
-            window->input.Reset();
+            WindowObject->InputSystem.Reset();
         }
 
         break;
@@ -204,13 +204,13 @@ LRESULT CALLBACK Window::WndProc(
     // 윈도우 파괴 마지막 단계
     case WM_NCDESTROY:
     {
-        if (window)
+        if (WindowObject)
         {
-            window->handle = nullptr;
+            WindowObject->Handle = nullptr;
         }
 
         SetWindowLongPtr(
-            hWnd,
+            WindowHandle,
             GWLP_USERDATA,
             0
         );
@@ -224,9 +224,9 @@ LRESULT CALLBACK Window::WndProc(
 
     // 직접 처리하지 않은 메시지는 Windows에 전달
     return DefWindowProc(
-        hWnd,
-        message,
-        wParam,
-        lParam
+        WindowHandle,
+        Message,
+        WParam,
+        LParam
     );
 }

@@ -10,29 +10,29 @@
 using Microsoft::WRL::ComPtr;
 
 // 셰이더 및 Input Layout 초기화
-HRESULT ColorShader::Initialize(ID3D11Device* device)
+HRESULT ColorShader::Initialize(ID3D11Device* Device)
 {
     // 유효하지 않은 Device 검사
-    if (device == nullptr)
+    if (Device == nullptr)
     {
         return E_INVALIDARG;
     }
 
     // 1. 실행 파일의 전체 경로 획득
-    wchar_t executablePath[MAX_PATH] = {};
+    wchar_t ExecutablePath[MAX_PATH] = {};
 
-    const DWORD length = GetModuleFileNameW(
+    const DWORD Length = GetModuleFileNameW(
         nullptr,
-        executablePath,
+        ExecutablePath,
         MAX_PATH
     );
 
-    if (length == 0)
+    if (Length == 0)
     {
         return HRESULT_FROM_WIN32(GetLastError());
     }
 
-    if (length >= MAX_PATH)
+    if (Length >= MAX_PATH)
     {
         return HRESULT_FROM_WIN32(
             ERROR_INSUFFICIENT_BUFFER
@@ -40,79 +40,79 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
     }
 
     // 2. 실행 파일이 위치한 폴더 경로 추출
-    const std::filesystem::path shaderDirectory =
-        std::filesystem::path(executablePath)
+    const std::filesystem::path ShaderDirectory =
+        std::filesystem::path(ExecutablePath)
         .parent_path();
 
     // 3. 셰이더 파일 경로 설정
-    const auto vertexShaderPath =
-        shaderDirectory / L"ColorVS.cso";
+    const auto VertexShaderPath =
+        ShaderDirectory / L"ColorVS.cso";
 
-    const auto pixelShaderPath =
-        shaderDirectory / L"ColorPS.cso";
+    const auto PixelShaderPath =
+        ShaderDirectory / L"ColorPS.cso";
 
     // 컴파일된 셰이더 바이트코드 저장
-    ComPtr<ID3DBlob> vertexShaderBlob;
-    ComPtr<ID3DBlob> pixelShaderBlob;
+    ComPtr<ID3DBlob> VertexShaderBlob;
+    ComPtr<ID3DBlob> PixelShaderBlob;
 
     // 4. Vertex Shader 파일 로드
-    HRESULT hr = D3DReadFileToBlob(
-        vertexShaderPath.c_str(),
-        vertexShaderBlob.GetAddressOf()
+    HRESULT Result = D3DReadFileToBlob(
+        VertexShaderPath.c_str(),
+        VertexShaderBlob.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
         OutputDebugStringW(
             L"ColorVS.cso 로드 실패\n"
         );
 
-        return hr;
+        return Result;
     }
 
     // 5. Pixel Shader 파일 로드
-    hr = D3DReadFileToBlob(
-        pixelShaderPath.c_str(),
-        pixelShaderBlob.GetAddressOf()
+    Result = D3DReadFileToBlob(
+        PixelShaderPath.c_str(),
+        PixelShaderBlob.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
         OutputDebugStringW(
             L"ColorPS.cso 로드 실패\n"
         );
 
-        return hr;
+        return Result;
     }
 
     // 6. Vertex Shader 생성
-    hr = device->CreateVertexShader(
-        vertexShaderBlob->GetBufferPointer(),
-        vertexShaderBlob->GetBufferSize(),
+    Result = Device->CreateVertexShader(
+        VertexShaderBlob->GetBufferPointer(),
+        VertexShaderBlob->GetBufferSize(),
         nullptr,
-        vertexShader.GetAddressOf()
+        VertexShader.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 7. Pixel Shader 생성
-    hr = device->CreatePixelShader(
-        pixelShaderBlob->GetBufferPointer(),
-        pixelShaderBlob->GetBufferSize(),
+    Result = Device->CreatePixelShader(
+        PixelShaderBlob->GetBufferPointer(),
+        PixelShaderBlob->GetBufferSize(),
         nullptr,
-        pixelShader.GetAddressOf()
+        PixelShader.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 8. 정점 데이터의 메모리 구성 설정
-    const D3D11_INPUT_ELEMENT_DESC layout[] =
+    const D3D11_INPUT_ELEMENT_DESC Layout[] =
     {
         // 정점 위치
         {
@@ -121,7 +121,7 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
             DXGI_FORMAT_R32G32B32_FLOAT,
             0,
             static_cast<UINT>(
-                offsetof(ColorVertex, position)
+                offsetof(FColorVertex, Position)
             ),
             D3D11_INPUT_PER_VERTEX_DATA,
             0
@@ -134,7 +134,7 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
             DXGI_FORMAT_R32G32B32A32_FLOAT,
             0,
             static_cast<UINT>(
-                offsetof(ColorVertex, color)
+                offsetof(FColorVertex, Color)
             ),
             D3D11_INPUT_PER_VERTEX_DATA,
             0
@@ -147,7 +147,7 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
             DXGI_FORMAT_R32G32_FLOAT,
             0,
             static_cast<UINT>(
-                offsetof(ColorVertex, uv)
+                offsetof(FColorVertex, UV)
             ),
             D3D11_INPUT_PER_VERTEX_DATA,
             0
@@ -155,17 +155,17 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
     };
 
     // 9. Input Layout 생성
-    hr = device->CreateInputLayout(
-        layout,
-        ARRAYSIZE(layout),
-        vertexShaderBlob->GetBufferPointer(),
-        vertexShaderBlob->GetBufferSize(),
-        inputLayout.GetAddressOf()
+    Result = Device->CreateInputLayout(
+        Layout,
+        ARRAYSIZE(Layout),
+        VertexShaderBlob->GetBufferPointer(),
+        VertexShaderBlob->GetBufferSize(),
+        InputLayout.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     return S_OK;
@@ -173,24 +173,24 @@ HRESULT ColorShader::Initialize(ID3D11Device* device)
 
 // 그래픽스 파이프라인에 셰이더 연결
 void ColorShader::Bind(
-    ID3D11DeviceContext* deviceContext
+    ID3D11DeviceContext* DeviceContext
 ) const
 {
     // Input Layout 연결
-    deviceContext->IASetInputLayout(
-        inputLayout.Get()
+    DeviceContext->IASetInputLayout(
+        InputLayout.Get()
     );
 
     // Vertex Shader 연결
-    deviceContext->VSSetShader(
-        vertexShader.Get(),
+    DeviceContext->VSSetShader(
+        VertexShader.Get(),
         nullptr,
         0
     );
 
     // Pixel Shader 연결
-    deviceContext->PSSetShader(
-        pixelShader.Get(),
+    DeviceContext->PSSetShader(
+        PixelShader.Get(),
         nullptr,
         0
     );

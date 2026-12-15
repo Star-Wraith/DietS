@@ -8,6 +8,7 @@
 #include "../Graphics/SpriteRenderer.h"
 #include "../Graphics/Texture.h"
 #include "../Game/Player.h"
+#include "../Game/Enemy.h"
 
 /**
  * Application 클래스
@@ -23,42 +24,46 @@
  * - 프레임 시간 관리
  * - 게임 로직 업데이트 및 렌더링 제어
  * - 플레이어 상태 관리 및 업데이트
+ * - 적 객체 관리 및 렌더링
  */
 class Application
 {
 public:
     // 프로그램 초기화 및 실행
-    int Run(HINSTANCE hInstance, int nCmdShow);
+    int Run(HINSTANCE InstanceHandle, int ShowCommand);
 
 private:
     // 테스트 이미지 로드
     HRESULT LoadTestTexture();
 
     // 게임 로직 업데이트
-    void Update(float deltaTime);
+    void Update(float DeltaTime);
 
     // 게임 오브젝트 렌더링
     void Render();
 
 private:
     // 키보드 입력 상태 관리
-    Input input;
+    Input InputSystem;
 
     // 입력 시스템을 전달받는 윈도우
-    Window window{ input };
+    Window MainWindow{ InputSystem };
 
     // DirectX 기본 렌더링 시스템
-    Renderer renderer;
+    Renderer GraphicsRenderer;
 
     // 2D 이미지 렌더링 시스템
-    SpriteRenderer spriteRenderer;
+    SpriteRenderer SpriteDrawer;
 
     // 프레임 시간 관리
-    Timer timer;
+    Timer FrameTimer;
 
     // 스프라이트 출력 테스트용 텍스처
-    Texture testTexture;
+    Texture TestTexture;
     
     // 플레이어 객체
-    Player player;
+    Player MainPlayer;
+
+    // 테스트용 적 객체
+    Enemy TestEnemy;
 };

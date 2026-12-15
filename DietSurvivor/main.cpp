@@ -6,19 +6,19 @@
 
 // 프로그램 진입점
 int WINAPI wWinMain(
-    HINSTANCE hInstance,
-    HINSTANCE hPrevInstance,
-    PWSTR pCmdLine,
-    int nCmdShow)
+    HINSTANCE InstanceHandle,
+    HINSTANCE PreviousInstance,
+    PWSTR CommandLine,
+    int ShowCommand)
 {
     // Windows COM 라이브러리 초기화
-    HRESULT hr = CoInitializeEx(
+    HRESULT Result = CoInitializeEx(
         nullptr,
         COINIT_APARTMENTTHREADED |
         COINIT_DISABLE_OLE1DDE
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
         MessageBoxW(
             nullptr,
@@ -30,15 +30,15 @@ int WINAPI wWinMain(
         return -1;
     }
 
-    int result = 0;
+    int ExitCode = 0;
 
     {
         // Application 객체 생성 및 실행
-        Application app;
+        Application GameApp;
 
-        result = app.Run(
-            hInstance,
-            nCmdShow
+        ExitCode = GameApp.Run(
+            InstanceHandle,
+            ShowCommand
         );
 
     } // Application 및 관련 객체 소멸
@@ -46,5 +46,5 @@ int WINAPI wWinMain(
     // COM 라이브러리 정리
     CoUninitialize();
 
-    return result;
+    return ExitCode;
 }

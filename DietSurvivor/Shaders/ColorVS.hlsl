@@ -10,47 +10,47 @@
 // CPU에서 전달받는 변환 행렬
 cbuffer TransformBuffer : register(b0)
 {
-    row_major float4x4 transform;
+    row_major float4x4 Transform;
 };
 
 // 정점 셰이더 입력
-struct VS_INPUT
+struct FVertexInput
 {
-    float3 position : POSITION;
-    float4 color : COLOR;
-    float2 uv : TEXCOORD0;
+    float3 Position : POSITION;
+    float4 Color : COLOR;
+    float2 UV : TEXCOORD0;
 };
 
 // 정점 셰이더 출력
-struct VS_OUTPUT
+struct FVertexOutput
 {
-    float4 position : SV_POSITION;
-    float4 color : COLOR;
-    float2 uv : TEXCOORD0;
+    float4 Position : SV_POSITION;
+    float4 Color : COLOR;
+    float2 UV : TEXCOORD0;
 };
 
 // 정점 셰이더 진입점
-VS_OUTPUT main(VS_INPUT input)
+FVertexOutput main(FVertexInput Input)
 {
-    VS_OUTPUT output;
+    FVertexOutput Output;
 
     // 로컬 정점 좌표
-    float4 localPosition = float4(
-        input.position,
+    float4 LocalPosition = float4(
+        Input.Position,
         1.0f
     );
 
     // 변환 행렬을 적용하여 클립 공간으로 이동
-    output.position = mul(
-        localPosition,
-        transform
+    Output.Position = mul(
+        LocalPosition,
+        Transform
     );
 
     // 정점 색상 전달
-    output.color = input.color;
+    Output.Color = Input.Color;
 
     // 텍스처 좌표 전달
-    output.uv = input.uv;
+    Output.UV = Input.UV;
 
-    return output;
+    return Output;
 }

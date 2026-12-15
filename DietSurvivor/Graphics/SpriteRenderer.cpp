@@ -7,60 +7,60 @@ using namespace DirectX;
 
 // 스프라이트 렌더링 시스템 초기화
 HRESULT SpriteRenderer::Initialize(
-    ID3D11Device* newDevice,
-    ID3D11DeviceContext* context)
+    ID3D11Device* InDevice,
+    ID3D11DeviceContext* InDeviceContext)
 {
     // 매개변수 유효성 검사
-    if (newDevice == nullptr ||
-        context == nullptr)
+    if (InDevice == nullptr ||
+        InDeviceContext == nullptr)
     {
         return E_INVALIDARG;
     }
 
     // 기존 Renderer의 DirectX 객체 공유
-    device = newDevice;
-    deviceContext = context;
+    Device = InDevice;
+    DeviceContext = InDeviceContext;
 
     // 셰이더 초기화
-    HRESULT hr = colorShader.Initialize(
-        device.Get()
+    HRESULT Result = SpriteShader.Initialize(
+        Device.Get()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 공용 사각형 버퍼 생성
-    hr = CreateQuadBuffers();
+    Result = CreateQuadBuffers();
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 변환 행렬 전달용 버퍼 생성
-    hr = CreateConstantBuffer();
+    Result = CreateConstantBuffer();
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 샘플러 생성
-    hr = CreateSamplerState();
+    Result = CreateSamplerState();
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 알파 블렌딩 생성
-    hr = CreateBlendState();
+    Result = CreateBlendState();
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     return S_OK;
@@ -71,7 +71,7 @@ HRESULT SpriteRenderer::CreateQuadBuffers()
 {
     // 중심이 원점인 1 x 1 크기의 사각형
     // 화면 좌표계에 맞게 아래 방향이 +Y
-    const ColorVertex vertices[] =
+    const FColorVertex Vertices[] =
     {
         // V0 : 왼쪽 위
         {
@@ -103,225 +103,225 @@ HRESULT SpriteRenderer::CreateQuadBuffers()
     };
 
     // 정점 버퍼 생성
-    D3D11_BUFFER_DESC vertexDesc = {};
+    D3D11_BUFFER_DESC VertexDesc = {};
 
-    vertexDesc.Usage =
+    VertexDesc.Usage =
         D3D11_USAGE_IMMUTABLE;
 
-    vertexDesc.ByteWidth =
-        static_cast<UINT>(sizeof(vertices));
+    VertexDesc.ByteWidth =
+        static_cast<UINT>(sizeof(Vertices));
 
-    vertexDesc.BindFlags =
+    VertexDesc.BindFlags =
         D3D11_BIND_VERTEX_BUFFER;
 
-    D3D11_SUBRESOURCE_DATA vertexData = {};
+    D3D11_SUBRESOURCE_DATA VertexData = {};
 
-    vertexData.pSysMem = vertices;
+    VertexData.pSysMem = Vertices;
 
-    HRESULT hr = device->CreateBuffer(
-        &vertexDesc,
-        &vertexData,
-        quadVertexBuffer.GetAddressOf()
+    HRESULT Result = Device->CreateBuffer(
+        &VertexDesc,
+        &VertexData,
+        QuadVertexBuffer.GetAddressOf()
     );
 
-    if (FAILED(hr))
+    if (FAILED(Result))
     {
-        return hr;
+        return Result;
     }
 
     // 사각형 인덱스 정의
-    const std::uint16_t indices[] =
+    const std::uint16_t Indices[] =
     {
         0, 1, 2,
         0, 2, 3
     };
 
-    quadIndexCount = static_cast<UINT>(
-        std::size(indices)
+    QuadIndexCount = static_cast<UINT>(
+        std::size(Indices)
         );
 
     // 인덱스 버퍼 생성
-    D3D11_BUFFER_DESC indexDesc = {};
+    D3D11_BUFFER_DESC IndexDesc = {};
 
-    indexDesc.Usage =
+    IndexDesc.Usage =
         D3D11_USAGE_IMMUTABLE;
 
-    indexDesc.ByteWidth =
-        static_cast<UINT>(sizeof(indices));
+    IndexDesc.ByteWidth =
+        static_cast<UINT>(sizeof(Indices));
 
-    indexDesc.BindFlags =
+    IndexDesc.BindFlags =
         D3D11_BIND_INDEX_BUFFER;
 
-    D3D11_SUBRESOURCE_DATA indexData = {};
+    D3D11_SUBRESOURCE_DATA IndexData = {};
 
-    indexData.pSysMem = indices;
+    IndexData.pSysMem = Indices;
 
-    return device->CreateBuffer(
-        &indexDesc,
-        &indexData,
-        quadIndexBuffer.GetAddressOf()
+    return Device->CreateBuffer(
+        &IndexDesc,
+        &IndexData,
+        QuadIndexBuffer.GetAddressOf()
     );
 }
 
 // 스프라이트 변환 행렬 전달용 버퍼 생성
 HRESULT SpriteRenderer::CreateConstantBuffer()
 {
-    D3D11_BUFFER_DESC desc = {};
+    D3D11_BUFFER_DESC Desc = {};
 
     // UpdateSubresource를 통해 갱신
-    desc.Usage = D3D11_USAGE_DEFAULT;
+    Desc.Usage = D3D11_USAGE_DEFAULT;
 
     // 전달할 구조체의 전체 크기
-    desc.ByteWidth = static_cast<UINT>(
-        sizeof(SpriteConstantBuffer)
+    Desc.ByteWidth = static_cast<UINT>(
+        sizeof(FSpriteConstantBuffer)
         );
 
     // Constant Buffer 용도 지정
-    desc.BindFlags =
+    Desc.BindFlags =
         D3D11_BIND_CONSTANT_BUFFER;
 
     // CPU 직접 매핑 미사용
-    desc.CPUAccessFlags = 0;
+    Desc.CPUAccessFlags = 0;
 
-    return device->CreateBuffer(
-        &desc,
+    return Device->CreateBuffer(
+        &Desc,
         nullptr,
-        constantBuffer.GetAddressOf()
+        ConstantBuffer.GetAddressOf()
     );
 }
 
 // 텍스처 샘플링 상태 생성
 HRESULT SpriteRenderer::CreateSamplerState()
 {
-    D3D11_SAMPLER_DESC desc = {};
+    D3D11_SAMPLER_DESC Desc = {};
 
-    desc.Filter =
+    Desc.Filter =
         D3D11_FILTER_MIN_MAG_MIP_LINEAR;
 
-    desc.AddressU =
+    Desc.AddressU =
         D3D11_TEXTURE_ADDRESS_CLAMP;
 
-    desc.AddressV =
+    Desc.AddressV =
         D3D11_TEXTURE_ADDRESS_CLAMP;
 
-    desc.AddressW =
+    Desc.AddressW =
         D3D11_TEXTURE_ADDRESS_CLAMP;
 
-    desc.MaxAnisotropy = 1;
+    Desc.MaxAnisotropy = 1;
 
-    desc.ComparisonFunc =
+    Desc.ComparisonFunc =
         D3D11_COMPARISON_NEVER;
 
-    desc.MinLOD = 0.0f;
-    desc.MaxLOD = D3D11_FLOAT32_MAX;
+    Desc.MinLOD = 0.0f;
+    Desc.MaxLOD = D3D11_FLOAT32_MAX;
 
-    return device->CreateSamplerState(
-        &desc,
-        samplerState.GetAddressOf()
+    return Device->CreateSamplerState(
+        &Desc,
+        SamplerState.GetAddressOf()
     );
 }
 
 // 알파 블렌딩 상태 생성
 HRESULT SpriteRenderer::CreateBlendState()
 {
-    D3D11_BLEND_DESC desc = {};
+    D3D11_BLEND_DESC Desc = {};
 
-    auto& target = desc.RenderTarget[0];
+    auto& Target = Desc.RenderTarget[0];
 
-    target.BlendEnable = TRUE;
+    Target.BlendEnable = TRUE;
 
-    target.SrcBlend =
+    Target.SrcBlend =
         D3D11_BLEND_SRC_ALPHA;
 
-    target.DestBlend =
+    Target.DestBlend =
         D3D11_BLEND_INV_SRC_ALPHA;
 
-    target.BlendOp =
+    Target.BlendOp =
         D3D11_BLEND_OP_ADD;
 
-    target.SrcBlendAlpha =
+    Target.SrcBlendAlpha =
         D3D11_BLEND_ONE;
 
-    target.DestBlendAlpha =
+    Target.DestBlendAlpha =
         D3D11_BLEND_INV_SRC_ALPHA;
 
-    target.BlendOpAlpha =
+    Target.BlendOpAlpha =
         D3D11_BLEND_OP_ADD;
 
-    target.RenderTargetWriteMask =
+    Target.RenderTargetWriteMask =
         D3D11_COLOR_WRITE_ENABLE_ALL;
 
-    return device->CreateBlendState(
-        &desc,
-        blendState.GetAddressOf()
+    return Device->CreateBlendState(
+        &Desc,
+        BlendState.GetAddressOf()
     );
 }
 
 // 스프라이트 렌더링 준비
 void SpriteRenderer::Begin(
-    float screenWidth,
-    float screenHeight)
+    float ScreenWidth,
+    float ScreenHeight)
 {
     // 현재 화면 크기에 맞춘 직교 투영 행렬
-    const XMMATRIX projectionMatrix =
+    const XMMATRIX ProjectionMatrix =
         XMMatrixOrthographicOffCenterLH(
             0.0f,
-            screenWidth,
-            screenHeight,
+            ScreenWidth,
+            ScreenHeight,
             0.0f,
             0.0f,
             1.0f
         );
 
     XMStoreFloat4x4(
-        &projection,
-        projectionMatrix
+        &Projection,
+        ProjectionMatrix
     );
 
     // 공통 셰이더 연결
-    colorShader.Bind(deviceContext.Get());
+    SpriteShader.Bind(DeviceContext.Get());
 
-    const UINT stride = sizeof(ColorVertex);
-    const UINT offset = 0;
+    const UINT Stride = sizeof(FColorVertex);
+    const UINT Offset = 0;
 
     // 공통 정점 버퍼 연결
-    deviceContext->IASetVertexBuffers(
+    DeviceContext->IASetVertexBuffers(
         0,
         1,
-        quadVertexBuffer.GetAddressOf(),
-        &stride,
-        &offset
+        QuadVertexBuffer.GetAddressOf(),
+        &Stride,
+        &Offset
     );
 
     // 공통 인덱스 버퍼 연결
-    deviceContext->IASetIndexBuffer(
-        quadIndexBuffer.Get(),
+    DeviceContext->IASetIndexBuffer(
+        QuadIndexBuffer.Get(),
         DXGI_FORMAT_R16_UINT,
         0
     );
 
     // 삼각형 목록으로 도형 구성
-    deviceContext->IASetPrimitiveTopology(
+    DeviceContext->IASetPrimitiveTopology(
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST
     );
 
     // Vertex Shader의 b0 슬롯에 연결
-    deviceContext->VSSetConstantBuffers(
+    DeviceContext->VSSetConstantBuffers(
         0,
         1,
-        constantBuffer.GetAddressOf()
+        ConstantBuffer.GetAddressOf()
     );
 
     // Pixel Shader의 s0 슬롯에 연결
-    deviceContext->PSSetSamplers(
+    DeviceContext->PSSetSamplers(
         0,
         1,
-        samplerState.GetAddressOf()
+        SamplerState.GetAddressOf()
     );
 
     // 알파 블렌딩 설정
-    deviceContext->OMSetBlendState(
-        blendState.Get(),
+    DeviceContext->OMSetBlendState(
+        BlendState.Get(),
         nullptr,
         0xFFFFFFFF
     );
@@ -329,86 +329,86 @@ void SpriteRenderer::Begin(
 
 // 지정한 위치와 크기, 회전으로 스프라이트 출력
 void SpriteRenderer::Draw(
-    const Texture& texture,
-    float x,
-    float y,
-    float width,
-    float height,
-    float rotation)
+    const Texture& InTexture,
+    float X,
+    float Y,
+    float Width,
+    float Height,
+    float Rotation)
 {
     // 유효하지 않은 텍스처 및 크기 검사
-    if (texture.GetSRV() == nullptr ||
-        width <= 0.0f ||
-        height <= 0.0f)
+    if (InTexture.GetSRV() == nullptr ||
+        Width <= 0.0f ||
+        Height <= 0.0f)
     {
         return;
     }
 
     // 1. 크기 변환 행렬
-    const XMMATRIX scaleMatrix =
+    const XMMATRIX ScaleMatrix =
         XMMatrixScaling(
-            width,
-            height,
+            Width,
+            Height,
             1.0f
         );
 
     // 2. 회전 변환 행렬
-    const XMMATRIX rotationMatrix =
-        XMMatrixRotationZ(rotation);
+    const XMMATRIX RotationMatrix =
+        XMMatrixRotationZ(Rotation);
 
     // 3. 위치 이동 행렬
-    const XMMATRIX translationMatrix =
+    const XMMATRIX TranslationMatrix =
         XMMatrixTranslation(
-            x,
-            y,
+            X,
+            Y,
             0.0f
         );
 
     // 4. 월드 행렬 계산
-    const XMMATRIX world =
-        scaleMatrix *
-        rotationMatrix *
-        translationMatrix;
+    const XMMATRIX World =
+        ScaleMatrix *
+        RotationMatrix *
+        TranslationMatrix;
 
     // 5. 직교 투영 행렬 획득
-    const XMMATRIX projectionMatrix =
-        XMLoadFloat4x4(&projection);
+    const XMMATRIX ProjectionMatrix =
+        XMLoadFloat4x4(&Projection);
 
     // 6. 최종 변환 행렬 계산
-    const XMMATRIX transform =
-        world * projectionMatrix;
+    const XMMATRIX Transform =
+        World * ProjectionMatrix;
 
     // 7. GPU에 전달할 데이터 구성
-    SpriteConstantBuffer data = {};
+    FSpriteConstantBuffer BufferData = {};
 
     XMStoreFloat4x4(
-        &data.transform,
-        transform
+        &BufferData.Transform,
+        Transform
     );
 
     // 8. Constant Buffer 갱신
-    deviceContext->UpdateSubresource(
-        constantBuffer.Get(),
+    DeviceContext->UpdateSubresource(
+        ConstantBuffer.Get(),
         0,
         nullptr,
-        &data,
+        &BufferData,
         0,
         0
     );
 
     // 9. 텍스처 연결
-    ID3D11ShaderResourceView* srv =
-        texture.GetSRV();
+    ID3D11ShaderResourceView* SRV =
+        InTexture.GetSRV();
 
-    deviceContext->PSSetShaderResources(
+    DeviceContext->PSSetShaderResources(
         0,
         1,
-        &srv
+        &SRV
     );
 
     // 10. 스프라이트 렌더링
-    deviceContext->DrawIndexed(
-        quadIndexCount,
+    DeviceContext->DrawIndexed(
+        QuadIndexCount,
         0,
         0
     );
