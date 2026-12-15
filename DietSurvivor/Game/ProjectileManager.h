@@ -3,7 +3,8 @@
 #include "Projectile.h"
 #include "Collision.h"
 
-#include <vector>
+#include "../Core/ObjectPool.h"
+
 #include <cstddef>
 
 class EnemyManager;
@@ -11,18 +12,17 @@ class EnemyManager;
 /**
  * ProjectileManager 클래스
  *
- * 플레이어의 자동 공격 및 다수의 투사체를 관리한다.
+ * 플레이어의 자동 공격과 다수의 투사체를 관리한다.
  *
  * 주요 역할
+ * - TObjectPool 기반 투사체 객체 관리
  * - 자동 공격 쿨타임 관리
  * - 가장 가까운 적 탐색 및 투사체 발사
- * - 전체 투사체 상태 업데이트
- * - 비활성화된 투사체 제거
- * - 최대 투사체 개수 제한
+ * - 활성화된 투사체의 상태 업데이트
+ * - 이동 경로 기반 투사체 충돌 검사
+ * - EnemyManager를 통한 데미지 처리 요청
+ * - 충돌 또는 수명 종료 시 오브젝트 풀 반환
  * - 투사체 기본 능력치 관리
- * - 투사체 이동 경로 기반 충돌 판정
- * - EnemyManager를 통한 충돌 및 데미지 처리 요청
- * - 충돌한 투사체 비활성화
  */
 class ProjectileManager
 {
@@ -38,16 +38,26 @@ public:
         EnemyManager& EnemySystem
     );
 
-    // 투사체 목록 반환
-    const std::vector<Projectile>& GetProjectiles() const
-    {
-        return Projectiles;
-    }
-
-    // 현재 관리 중인 투사체 개수 반환
+    // 현재 활성화된 투사체 개수 반환
     std::size_t GetProjectileCount() const
     {
-        return Projectiles.size();
+        return ProjectilePool.GetActiveCount();
+    }
+
+    // 사용 가능한 투사체 객체 개수 반환
+    std::size_t GetFreeProjectileCount() const
+    {
+        return ProjectilePool.GetFreeCount();
+    }
+
+    // 활성 투사체의 읽기 전용 참조 반환
+    const Projectile& GetActiveProjectile(
+        std::size_t ActiveIndex
+    ) const
+    {
+        return ProjectilePool.GetActiveObject(
+            ActiveIndex
+        );
     }
 
     // 남은 공격 쿨타임 반환
@@ -70,22 +80,20 @@ private:
         float StartX,
         float StartY,
         float TargetX,
-        float TargetY
+        float TargetY,
+        EnemyManager& EnemySystem
     );
 
     // 투사체 이동 경로와 적의 충돌 검사
     bool CheckProjectileCollision(
-        Projectile& CurrentProjectile,
+        const Projectile& CurrentProjectile,
         const FCircle& StartCircle,
         EnemyManager& EnemySystem
     );
 
-    // 비활성화된 투사체 제거
-    void RemoveInactiveProjectiles();
-
 private:
-    // 투사체 객체를 저장하는 동적 배열
-    std::vector<Projectile> Projectiles;
+    // 투사체 오브젝트 풀
+    TObjectPool<Projectile> ProjectilePool;
 
     // 기본 투사체 능력치
     FProjectileStats ProjectileStats;

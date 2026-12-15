@@ -40,7 +40,8 @@ struct FProjectileStats
  * - 속도 벡터 기반 직선 이동
  * - 투사체 수명 및 활성화 상태 관리
  * - 원형 충돌 영역 제공
- * - 오브젝트 풀링을 고려한 재사용 처리
+ * - 투사체 수명 종료 여부 관리
+ * - 오브젝트 풀 기반 객체 재사용 지원
  */
 class Projectile
 {
@@ -65,6 +66,12 @@ public:
     bool IsActive() const
     {
         return bIsActive;
+    }
+
+    // 투사체 수명 종료 여부 확인
+    bool IsExpired() const
+    {
+        return RemainingLifeTime <= 0.0f;
     }
 
     // 투사체 위치 반환

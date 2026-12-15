@@ -2,19 +2,14 @@
 #include "EnemyManager.h"
 
 #include <Windows.h>
-#include <algorithm>
-#include <optional>
 #include <cassert>
 #include <cmath>
 
 // 투사체 관리 시스템 초기화
 void ProjectileManager::Initialize()
 {
-    // 기존 투사체 목록 초기화
-    Projectiles.clear();
-
-    // 최대 투사체 개수만큼 메모리 공간 확보
-    Projectiles.reserve(MaxProjectileCount);
+    // 투사체 오브젝트 풀 초기화
+    ProjectilePool.Initialize(MaxProjectileCount);
 
     // 투사체 기본 능력치 초기화
     ProjectileStats = FProjectileStats{};
@@ -82,14 +77,15 @@ void ProjectileManager::Update(
     float PlayerY,
     EnemyManager& EnemySystem)
 {
-    // 기존 투사체 상태 업데이트
-    for (Projectile& CurrentProjectile : Projectiles)
+    // 현재 검사할 활성 투사체 인덱스
+    std::size_t Index = 0;
+
+    // 활성 투사체 순회
+    while (Index < ProjectilePool.GetActiveCount())
     {
-        // 이미 비활성화된 투사체는 제외
-        if (!CurrentProjectile.IsActive())
-        {
-            continue;
-        }
+        // 현재 투사체 획득
+        Projectile& CurrentProjectile =
+            ProjectilePool.GetActiveObject(Index);
 
         // 이동 전 충돌 영역 저장
         const FCircle StartCircle =
@@ -99,15 +95,27 @@ void ProjectileManager::Update(
         CurrentProjectile.Update(DeltaTime);
 
         // 이동 경로 기반 충돌 검사
-        CheckProjectileCollision(
-            CurrentProjectile,
-            StartCircle,
-            EnemySystem
-        );
-    }
+        const bool bHit =
+            CheckProjectileCollision(
+                CurrentProjectile,
+                StartCircle,
+                EnemySystem
+            );
 
-    // 수명 종료 및 충돌한 투사체 제거
-    RemoveInactiveProjectiles();
+        // 적과 충돌하거나 수명이 종료된 경우
+        if (bHit || CurrentProjectile.IsExpired())
+        {
+            // 투사체 풀 반환
+            ProjectilePool.ReleaseAt(Index);
+
+            // 마지막 객체가 현재 위치로 이동하므로
+            // 인덱스를 증가시키지 않는다.
+            continue;
+        }
+
+        // 생존한 투사체만 다음 인덱스로 이동
+        ++Index;
+    }
 
     // 플레이어 자동 공격 처리
     UpdateAutoAttack(
@@ -117,6 +125,16 @@ void ProjectileManager::Update(
         EnemySystem
     );
 
+#ifdef _DEBUG
+
+    // 오브젝트 풀 상태 검증
+    assert(
+        ProjectilePool.GetActiveCount() +
+        ProjectilePool.GetFreeCount() ==
+        ProjectilePool.GetCapacity()
+    );
+
+#endif
 }
 
 // 자동 공격 및 공격 쿨타임 관리
@@ -135,8 +153,8 @@ void ProjectileManager::UpdateAutoAttack(
         return;
     }
 
-    // 최대 투사체 개수 확인
-    if (Projectiles.size() >= MaxProjectileCount)
+    // 투사체 풀에 여유 객체가 없는 경우
+    if (ProjectilePool.IsFull())
     {
         AttackCooldownTimer = 0.0f;
         return;
@@ -160,8 +178,7 @@ void ProjectileManager::UpdateAutoAttack(
     float TargetX = NearestTarget->X;
     float TargetY = NearestTarget->Y;
 
-    // 적과 플레이어의 중심 좌표가 거의 같은 경우
-    // 임시로 아래쪽을 발사 방향으로 사용
+    // 플레이어와 적의 중심 좌표가 거의 같은 경우
     constexpr float MinDistanceSquared = 0.0001f;
 
     if (NearestTarget->DistanceSquared <= MinDistanceSquared)
@@ -170,41 +187,19 @@ void ProjectileManager::UpdateAutoAttack(
         TargetY = PlayerY + 1.0f;
     }
 
-    // 투사체 생성 및 발사
+    // 투사체 획득 및 발사
     const bool bLaunched = SpawnProjectile(
         PlayerX,
         PlayerY,
         TargetX,
-        TargetY
+        TargetY,
+        EnemySystem
     );
 
-    // 투사체 발사 성공
+    // 발사 성공 시 공격 쿨타임 적용
     if (bLaunched)
     {
-        // 공격 쿨타임 적용
         AttackCooldownTimer += AttackInterval;
-
-        // 방금 생성된 투사체 획득
-        Projectile& NewProjectile =
-            Projectiles.back();
-
-        // 투사체 생성 위치의 충돌 영역
-        const FCircle StartCircle =
-            NewProjectile.GetCollisionCircle();
-
-        // 생성 위치에서 이미 적과 충돌했는지 확인
-        const bool bHit =
-            CheckProjectileCollision(
-                NewProjectile,
-                StartCircle,
-                EnemySystem
-            );
-
-        // 생성 즉시 충돌한 투사체 제거
-        if (bHit)
-        {
-            Projectiles.pop_back();
-        }
     }
     else
     {
@@ -212,50 +207,75 @@ void ProjectileManager::UpdateAutoAttack(
     }
 }
 
-// 새로운 투사체 생성 및 발사
+// 오브젝트 풀에서 투사체를 획득하고 발사
 bool ProjectileManager::SpawnProjectile(
     float StartX,
     float StartY,
     float TargetX,
-    float TargetY)
+    float TargetY,
+    EnemyManager& EnemySystem)
 {
-    // 최대 투사체 개수 검사
-    if (Projectiles.size() >= MaxProjectileCount)
+    // 새 투사체가 등록될 활성 목록 위치
+    const std::size_t NewActiveIndex =
+        ProjectilePool.GetActiveCount();
+
+    // 오브젝트 풀에서 투사체 획득
+    Projectile* NewProjectile =
+        ProjectilePool.Acquire();
+
+    // 여유 객체가 없는 경우
+    if (NewProjectile == nullptr)
     {
         return false;
     }
 
-    // vector 내부에 투사체 객체 생성
-    Projectile& NewProjectile =
-        Projectiles.emplace_back();
+    // 투사체 발사 및 상태 초기화
+    const bool bLaunched =
+        NewProjectile->Launch(
+            StartX,
+            StartY,
+            TargetX,
+            TargetY,
+            ProjectileStats
+        );
 
-    // 투사체 발사
-    const bool bLaunched = NewProjectile.Launch(
-        StartX,
-        StartY,
-        TargetX,
-        TargetY,
-        ProjectileStats
-    );
-
-    // 발사 실패 시 생성한 객체 제거
+    // 발사 실패 시 획득한 객체 반환
     if (!bLaunched)
     {
-        Projectiles.pop_back();
+        ProjectilePool.ReleaseAt(NewActiveIndex);
 
         return false;
     }
 
+    // 투사체 생성 위치의 충돌 영역
+    const FCircle StartCircle =
+        NewProjectile->GetCollisionCircle();
+
+    // 생성 위치에서 즉시 충돌하는지 확인
+    const bool bHit =
+        CheckProjectileCollision(
+            *NewProjectile,
+            StartCircle,
+            EnemySystem
+        );
+
+    // 생성 직후 충돌한 경우 풀 반환
+    if (bHit)
+    {
+        ProjectilePool.ReleaseAt(NewActiveIndex);
+    }
+
+    // 즉시 명중하더라도 발사 자체는 성공
     return true;
 }
 
 // 투사체와 적의 충돌 및 데미지 처리
 bool ProjectileManager::CheckProjectileCollision(
-    Projectile& CurrentProjectile,
+    const Projectile& CurrentProjectile,
     const FCircle& StartCircle,
     EnemyManager& EnemySystem)
 {
-    // 투사체의 이동 종료 위치
+    // 투사체 이동 종료 위치
     const FCircle EndCircle =
         CurrentProjectile.GetCollisionCircle();
 
@@ -267,34 +287,16 @@ bool ProjectileManager::CheckProjectileCollision(
             CurrentProjectile.GetDamage()
         );
 
-    // 충돌하지 않은 경우
-    if (!bHit)
-    {
-        return false;
-    }
-
-    // 충돌한 투사체 비활성화
-    CurrentProjectile.Despawn();
-
 #ifdef _DEBUG
 
-    OutputDebugStringW(
-        L"[Collision] 투사체 명중 및 데미지 적용\n"
-    );
+    if (bHit)
+    {
+        OutputDebugStringW(
+            L"[Collision] 투사체 명중 및 데미지 적용\n"
+        );
+    }
 
 #endif
 
-    return true;
-}
-
-// 비활성화된 투사체 제거
-void ProjectileManager::RemoveInactiveProjectiles()
-{
-    std::erase_if(
-        Projectiles,
-        [](const Projectile& CurrentProjectile)
-        {
-            return !CurrentProjectile.IsActive();
-        }
-    );
+    return bHit;
 }

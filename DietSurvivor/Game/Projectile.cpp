@@ -91,13 +91,10 @@ void Projectile::Update(float DeltaTime)
     Y += VelocityY * MoveTime;
 
     // 남은 수명 감소
-    RemainingLifeTime -= MoveTime;
-
-    // 수명 종료 시 비활성화
-    if (RemainingLifeTime <= 0.0f)
-    {
-        Despawn();
-    }
+    RemainingLifeTime = (std::max)(
+        0.0f,
+        RemainingLifeTime - MoveTime
+        );
 }
 
 // 투사체 비활성화

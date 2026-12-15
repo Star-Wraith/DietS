@@ -442,16 +442,20 @@ void Application::Render()
         MainPlayer.GetHeight()
     );
 
-    // 전체 투사체 렌더링
-    for (const Projectile& CurrentProjectile :
-        ProjectileSystem.GetProjectiles())
-    {
-        // 비활성화된 투사체는 렌더링 제외
-        if (!CurrentProjectile.IsActive())
-        {
-            continue;
-        }
+    // 현재 활성화된 투사체 개수 획득
+    const std::size_t ProjectileCount =
+        ProjectileSystem.GetProjectileCount();
 
+    // 활성화된 투사체만 렌더링
+    for (std::size_t Index = 0;
+        Index < ProjectileCount;
+        ++Index)
+    {
+        // 활성 투사체의 읽기 전용 참조 획득
+        const Projectile& CurrentProjectile =
+            ProjectileSystem.GetActiveProjectile(Index);
+
+        // 투사체 렌더링
         SpriteDrawer.Draw(
             TestTexture,
             CurrentProjectile.GetX(),
