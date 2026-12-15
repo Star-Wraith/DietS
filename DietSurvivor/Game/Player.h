@@ -19,6 +19,9 @@ class Input;
  * - 구르기 무적 시간 관리
  * - 화면 영역 이탈 방지
  * - 원형 충돌 영역 관리
+ * - 플레이어 체력 및 데미지 관리
+ * - 구르기 무적 및 피격 무적 상태 관리
+ * - 플레이어 사망 상태 관리
  */
 class Player
 {
@@ -54,6 +57,28 @@ public:
         float ScreenHeight
     );
 
+    // 플레이어 데미지 처리
+    // 실제 데미지가 적용되면 true 반환
+    bool TakeDamage(int Damage);
+
+    // 현재 체력 반환
+    int GetHP() const
+    {
+        return HP;
+    }
+
+    // 최대 체력 반환
+    int GetMaxHP() const
+    {
+        return MaxHP;
+    }
+
+    // 플레이어 사망 여부 확인
+    bool IsDead() const
+    {
+        return HP <= 0;
+    }
+
     // 플레이어 위치 반환
     float GetX() const
     {
@@ -88,10 +113,11 @@ public:
         return MovementState == EMovementState::Rolling;
     }
 
-    // 구르기 무적 상태 확인
+    // 구르기 또는 피격 무적 상태 확인
     bool IsInvincible() const
     {
-        return InvincibleTimer > 0.0f;
+        return RollInvincibleTimer > 0.0f ||
+            HitInvincibleTimer > 0.0f;
     }
 
     // 남은 구르기 쿨타임 반환
@@ -139,6 +165,15 @@ private:
     // 플레이어 충돌 반지름
     float CollisionRadius = 25.0f;
 
+    // 최대 체력
+    int MaxHP = 100;
+
+    // 현재 체력
+    int HP = MaxHP;
+
+    // 피격 후 무적 지속 시간
+    static constexpr float HitInvincibleTime = 1.0f;
+
     // 일반 이동 속도
     float MoveSpeed = 300.0f;
 
@@ -164,8 +199,11 @@ private:
     // 남은 구르기 쿨타임
     float RollCooldownTimer = 0.0f;
 
-    // 남은 무적 시간
-    float InvincibleTimer = 0.0f;
+    // 남은 구르기 무적 시간
+    float RollInvincibleTimer = 0.0f;
+
+    // 남은 피격 무적 시간
+    float HitInvincibleTimer = 0.0f;
 
 
 };

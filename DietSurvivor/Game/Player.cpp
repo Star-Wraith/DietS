@@ -18,6 +18,9 @@ void Player::Initialize(
     Width = InWidth;
     Height = InHeight;
 
+    // 체력 초기화
+    HP = MaxHP;
+
     // 이동 상태 초기화
     MovementState = EMovementState::Normal;
 
@@ -28,7 +31,10 @@ void Player::Initialize(
     // 구르기 관련 타이머 초기화
     RollTimer = 0.0f;
     RollCooldownTimer = 0.0f;
-    InvincibleTimer = 0.0f;
+
+    // 무적 타이머 초기화
+    RollInvincibleTimer = 0.0f;
+    HitInvincibleTimer = 0.0f;
 }
 
 // 플레이어 상태 업데이트
@@ -38,6 +44,12 @@ void Player::Update(
     float ScreenWidth,
     float ScreenHeight)
 {
+    // 사망 상태에서는 플레이어 업데이트 중단
+    if (IsDead())
+    {
+        return;
+    }
+
     // 현재 프레임에 사용할 일반 이동 방향
     const FDirection MoveDirection =
         GetMoveDirection(InputSystem);
@@ -80,6 +92,62 @@ void Player::Update(
         ScreenWidth,
         ScreenHeight
     );
+}
+
+// 플레이어 데미지 처리
+bool Player::TakeDamage(int Damage)
+{
+    // 유효하지 않은 데미지 검사
+    if (Damage <= 0)
+    {
+        return false;
+    }
+
+    // 사망 상태 검사
+    if (IsDead())
+    {
+        return false;
+    }
+
+    // 무적 상태 검사
+    if (IsInvincible())
+    {
+        return false;
+    }
+
+    // 플레이어 체력 감소
+    HP = (std::max)(
+        0,
+        HP - Damage
+        );
+
+    // 사망 여부 확인
+    if (IsDead())
+    {
+        // 이동 상태 초기화
+        MovementState = EMovementState::Normal;
+
+        // 구르기 및 무적 시간 초기화
+        RollTimer = 0.0f;
+        RollCooldownTimer = 0.0f;
+        RollInvincibleTimer = 0.0f;
+        HitInvincibleTimer = 0.0f;
+
+        OutputDebugStringW(
+            L"[Player] 플레이어 사망\n"
+        );
+
+        return true;
+    }
+
+    // 피격 무적 시작
+    HitInvincibleTimer = HitInvincibleTime;
+
+    OutputDebugStringW(
+        L"[Player] 데미지 적용\n"
+    );
+
+    return true;
 }
 
 // 키보드 입력으로 정규화된 이동 방향 계산
@@ -158,7 +226,9 @@ void Player::StartRoll()
     // 구르기 관련 타이머 설정
     RollTimer = RollDuration;
     RollCooldownTimer = RollCooldown;
-    InvincibleTimer = RollInvincibleTime;
+
+    // 구르기 무적 시작
+    RollInvincibleTimer = RollInvincibleTime;
 }
 
 // 구르기 이동 및 종료 처리
@@ -197,10 +267,16 @@ void Player::UpdateTimers(float DeltaTime)
         RollCooldownTimer - DeltaTime
         );
 
-    // 무적 시간 감소
-    InvincibleTimer = (std::max)(
+    // 구르기 무적 시간 감소
+    RollInvincibleTimer = (std::max)(
         0.0f,
-        InvincibleTimer - DeltaTime
+        RollInvincibleTimer - DeltaTime
+        );
+
+    // 피격 무적 시간 감소
+    HitInvincibleTimer = (std::max)(
+        0.0f,
+        HitInvincibleTimer - DeltaTime
         );
 }
 

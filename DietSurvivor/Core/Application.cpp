@@ -203,20 +203,35 @@ int Application::Run(
             return ShowGraphicsError(Result);
         }
 
-        // 13. 약 1초마다 윈도우 제목 갱신
+        // 13. 약 0.2초마다 윈도우 제목 갱신
         TitleElapsedTime += FrameTimer.GetRawDeltaTime();
 
-        if (TitleElapsedTime >= 1.0)
+        if (TitleElapsedTime >= 0.2)
         {
             wchar_t Title[256] = {};
 
             swprintf_s(
                 Title,
-                L"DietSurvivor | FPS : %.1f | "
-                L"Frame : %.2f ms | Time : %.1f s",
+                L"DietSurvivor | "
+                L"HP : %d / %d | "
+                L"Enemy : %zu | "
+                L"FPS : %.1f | "
+                L"Frame : %.2f ms | "
+                L"Time : %.1f s | "
+                L"%ls",
+
+                MainPlayer.GetHP(),
+                MainPlayer.GetMaxHP(),
+                EnemySystem.GetEnemyCount(),
                 FrameTimer.GetFPS(),
                 FrameTimer.GetRawDeltaTime() * 1000.0f,
-                FrameTimer.GetTotalTime()
+                FrameTimer.GetTotalTime(),
+
+                MainPlayer.IsDead()
+                ? L"GAME OVER"
+                : MainPlayer.IsInvincible()
+                ? L"INVINCIBLE"
+                : L"PLAYING"
             );
 
             SetWindowTextW(
@@ -290,6 +305,12 @@ void Application::Update(float DeltaTime)
         return;
     }
 
+    // 플레이어 사망 시 게임 진행 중단
+    if (MainPlayer.IsDead())
+    {
+        return;
+    }
+
     // 현재 화면 크기 획득
     const float ScreenWidth =
         GraphicsRenderer.GetWidth();
@@ -343,6 +364,14 @@ void Application::CheckPlayerEnemyCollision()
     {
         OutputDebugStringW(
             L"[Collision] 적과 충돌 종료\n"
+        );
+    }
+
+    // 적과 접촉 중인 경우 데미지 처리
+    if (bIsTouchingEnemy)
+    {
+        MainPlayer.TakeDamage(
+            EnemyContactDamage
         );
     }
 

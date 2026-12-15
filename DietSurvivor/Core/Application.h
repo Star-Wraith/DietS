@@ -28,6 +28,8 @@
  * - EnemyManager를 통한 적 생성 및 관리
  * - 다수의 적 렌더링
  * - 플레이어와 적 사이의 충돌 처리
+ * - 적 접촉 데미지 처리
+ * - 플레이어 사망 시 게임 진행 제어
  */
 class Application
 {
@@ -75,4 +77,7 @@ private:
 
     // 이전 프레임의 적 충돌 상태
     bool bWasTouchingEnemy = false;
+
+    // 적 접촉 시 기본 데미지
+    static constexpr int EnemyContactDamage = 10;
 };
