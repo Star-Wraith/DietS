@@ -9,7 +9,7 @@
 #include "../Graphics/Texture.h"
 #include "../Game/Player.h"
 #include "../Game/EnemyManager.h"
-#include "../Game/Projectile.h"
+#include "../Game/ProjectileManager.h"
 
 /**
  * Application 클래스
@@ -31,7 +31,8 @@
  * - 플레이어와 적 사이의 충돌 처리
  * - 적 접촉 데미지 처리
  * - 플레이어 사망 시 게임 진행 제어
- * - 테스트용 투사체 발사 및 렌더링
+ * - ProjectileManager를 통한 자동 공격 관리
+ * - 다중 투사체 업데이트 및 렌더링
  */
 class Application
 {
@@ -48,13 +49,6 @@ private:
 
     // 플레이어와 적의 충돌 처리
     void CheckPlayerEnemyCollision();
-
-#ifdef _DEBUG
-
-    // 테스트용 투사체 발사
-    void FireTestProjectile();
-
-#endif
 
     // 게임 오브젝트 렌더링
     void Render();
@@ -84,15 +78,8 @@ private:
     // 적 생성 및 관리 시스템
     EnemyManager EnemySystem;
 
-#ifdef _DEBUG
-
-    // 테스트용 투사체
-    Projectile TestProjectile;
-
-    // 테스트용 투사체 설정값
-    FProjectileStats TestProjectileStats;
-
-#endif
+    // 투사체 및 자동 공격 관리 시스템
+    ProjectileManager ProjectileSystem;
 
     // 이전 프레임의 적 충돌 상태
     bool bWasTouchingEnemy = false;

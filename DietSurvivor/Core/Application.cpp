@@ -102,6 +102,9 @@ int Application::Run(
             ) * EnemyScale
     );
 
+    // 투사체 관리 시스템 초기화
+    ProjectileSystem.Initialize();
+
     // 5. 윈도우 표시
     MainWindow.Show(ShowCommand);
 
@@ -215,6 +218,7 @@ int Application::Run(
                 L"DietSurvivor | "
                 L"HP : %d / %d | "
                 L"Enemy : %zu | "
+                L"Projectile : %zu | "
                 L"FPS : %.1f | "
                 L"Frame : %.2f ms | "
                 L"Time : %.1f s | "
@@ -223,6 +227,7 @@ int Application::Run(
                 MainPlayer.GetHP(),
                 MainPlayer.GetMaxHP(),
                 EnemySystem.GetEnemyCount(),
+                ProjectileSystem.GetProjectileCount(),
                 FrameTimer.GetFPS(),
                 FrameTimer.GetRawDeltaTime() * 1000.0f,
                 FrameTimer.GetTotalTime(),
@@ -335,18 +340,13 @@ void Application::Update(float DeltaTime)
         ScreenHeight
     );
 
-#ifdef _DEBUG
-
-    // 테스트용 투사체 상태 업데이트
-    TestProjectile.Update(DeltaTime);
-
-    // F키 입력 시 테스트 투사체 발사
-    if (InputSystem.IsKeyPressed('F'))
-    {
-        FireTestProjectile();
-    }
-
-#endif
+    // 투사체 및 자동 공격 업데이트
+    ProjectileSystem.Update(
+        DeltaTime,
+        MainPlayer.GetX(),
+        MainPlayer.GetY(),
+        EnemySystem
+    );
 
     // 플레이어와 적의 충돌 처리
     CheckPlayerEnemyCollision();
@@ -392,51 +392,6 @@ void Application::CheckPlayerEnemyCollision()
     bWasTouchingEnemy = bIsTouchingEnemy;
 }
 
-#ifdef _DEBUG
-
-// 테스트용 투사체 발사
-void Application::FireTestProjectile()
-{
-    // 이미 발사된 투사체가 존재하는 경우
-    if (TestProjectile.IsActive())
-    {
-        return;
-    }
-
-    // 가장 가까운 적 탐색
-    const auto NearestTarget =
-        EnemySystem.FindNearestEnemy(
-            MainPlayer.GetX(),
-            MainPlayer.GetY()
-        );
-
-    // 공격 대상이 없는 경우
-    if (!NearestTarget.has_value())
-    {
-        return;
-    }
-
-    // 투사체 발사
-    const bool bLaunched =
-        TestProjectile.Launch(
-            MainPlayer.GetX(),
-            MainPlayer.GetY(),
-            NearestTarget->X,
-            NearestTarget->Y,
-            TestProjectileStats
-        );
-
-    // 발사 성공 여부 출력
-    if (bLaunched)
-    {
-        OutputDebugStringW(
-            L"[Projectile] 투사체 발사 성공\n"
-        );
-    }
-}
-
-#endif
-
 // 게임 오브젝트 렌더링
 void Application::Render()
 {
@@ -457,7 +412,6 @@ void Application::Render()
     for (const Enemy& CurrentEnemy :
         EnemySystem.GetEnemies())
     {
-        // 비활성화된 적은 렌더링 제외
         if (!CurrentEnemy.IsActive())
         {
             continue;
@@ -481,19 +435,26 @@ void Application::Render()
         MainPlayer.GetHeight()
     );
 
-#ifdef _DEBUG
-
-    // 활성화된 테스트 투사체 렌더링
-    if (TestProjectile.IsActive())
+    // 전체 투사체 렌더링
+    for (const Projectile& CurrentProjectile :
+        ProjectileSystem.GetProjectiles())
     {
+        // 비활성화된 투사체는 렌더링 제외
+        if (!CurrentProjectile.IsActive())
+        {
+            continue;
+        }
+
         SpriteDrawer.Draw(
             TestTexture,
-            TestProjectile.GetX(),
-            TestProjectile.GetY(),
-            TestProjectile.GetWidth(),
-            TestProjectile.GetHeight()
+            CurrentProjectile.GetX(),
+            CurrentProjectile.GetY(),
+            CurrentProjectile.GetWidth(),
+            CurrentProjectile.GetHeight()
         );
     }
+
+#ifdef _DEBUG
 
     // 플레이어 생존 상태에서만 공격 대상 표시
     if (!MainPlayer.IsDead())
@@ -505,17 +466,13 @@ void Application::Render()
                 MainPlayer.GetY()
             );
 
-        // 공격 대상이 존재하는 경우
         if (NearestTarget.has_value())
         {
-            // 목표 표시 이미지 크기
             constexpr float MarkerWidth = 16.0f;
             constexpr float MarkerHeight = 12.0f;
-
-            // 목표 이미지 위쪽 표시 간격
             constexpr float MarkerOffsetY = 35.0f;
 
-            // 선택된 적 위에 디버그 마커 출력
+            // 공격 대상 디버그 마커 출력
             SpriteDrawer.Draw(
                 TestTexture,
                 NearestTarget->X,
