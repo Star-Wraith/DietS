@@ -3,6 +3,7 @@
 #include <cwchar>
 #include <filesystem>
 #include <cassert>
+#include <algorithm>
 #include "../Game/UpgradeData.h"
 
 namespace
@@ -444,59 +445,15 @@ int Application::Run(
         // 11. 게임 오브젝트 렌더링
         Render();
 
-        // 레벨업 상태에서 UI 출력
-        if (GetGameState() == EGameState::LevelUp)
+        // 레벨업 UI 렌더링
+        if (GetGameState() == EGameState::LevelUp &&
+            UpgradeSystem.HasChoices())
         {
             // UI 렌더링 시작
             GraphicsRenderer.BeginUI();
 
-            const float UIWidth =
-                GraphicsRenderer.GetWidth();
-
-            const float UIHeight =
-                GraphicsRenderer.GetHeight();
-
-            // 화면 전체를 어둡게 처리
-            GraphicsRenderer.DrawUIRect(
-                0.0f,
-                0.0f,
-                UIWidth,
-                UIHeight,
-                0x000000,
-                0.65f
-            );
-
-            // 테스트용 UI 패널
-            GraphicsRenderer.DrawUIRect(
-                UIWidth * 0.5f - 250.0f,
-                UIHeight * 0.5f - 100.0f,
-                500.0f,
-                200.0f,
-                0x182235,
-                1.0f,
-                20.0f
-            );
-
-            // 레벨업 제목 출력
-            GraphicsRenderer.DrawUIText(
-                L"레벨 업!",
-                0.0f,
-                UIHeight * 0.5f - 70.0f,
-                UIWidth,
-                70.0f,
-                0xFFD166,
-                true
-            );
-
-            // 한글 출력 테스트
-            GraphicsRenderer.DrawUIText(
-                L"강화할 아이템을 선택하세요",
-                0.0f,
-                UIHeight * 0.5f,
-                UIWidth,
-                60.0f,
-                0xFFFFFF
-            );
+            // 강화 선택 화면 출력
+            RenderLevelUpUI();
 
             // UI 렌더링 종료
             Result = GraphicsRenderer.EndUI();
@@ -604,6 +561,393 @@ HRESULT Application::LoadTestTexture()
     return TestTexture.LoadFromFile(
         GraphicsRenderer.GetDevice(),
         TexturePath.c_str()
+    );
+}
+
+// 레벨업 강화 선택 화면 렌더링
+void Application::RenderLevelUpUI()
+{
+    // 현재 화면 크기 획득
+    const float ScreenWidth =
+        GraphicsRenderer.GetWidth();
+
+    const float ScreenHeight =
+        GraphicsRenderer.GetHeight();
+
+    // 전체 화면 어둡게 처리
+    GraphicsRenderer.DrawUIRect(
+        0.0f,
+        0.0f,
+        ScreenWidth,
+        ScreenHeight,
+        0x000000,
+        0.72f
+    );
+
+    // UI 디자인 기준 해상도
+    constexpr float BaseWidth = 1280.0f;
+    constexpr float BaseHeight = 720.0f;
+
+    // 화면 비율을 유지하는 UI 크기 계산
+    const float UIScale = (std::min)(
+        ScreenWidth / BaseWidth,
+        ScreenHeight / BaseHeight
+        );
+
+    // 화면 중앙 정렬을 위한 추가 이동량 계산
+    const float OffsetX =
+        (ScreenWidth - BaseWidth * UIScale) * 0.5f;
+
+    const float OffsetY =
+        (ScreenHeight - BaseHeight * UIScale) * 0.5f;
+
+    // UI 크기 및 위치 변환 적용
+    GraphicsRenderer.SetUITransform(
+        UIScale,
+        OffsetX,
+        OffsetY
+    );
+
+    // 레벨업 제목
+    GraphicsRenderer.DrawUIText(
+        L"레벨 업!",
+        0.0f,
+        70.0f,
+        BaseWidth,
+        60.0f,
+        0xFFD166,
+        true
+    );
+
+    // 강화 선택 안내
+    GraphicsRenderer.DrawUIText(
+        L"강화할 아이템을 선택하세요",
+        0.0f,
+        135.0f,
+        BaseWidth,
+        40.0f,
+        0xFFFFFF
+    );
+
+    // 현재 강화 선택지 개수
+    const std::size_t ChoiceCount =
+        UpgradeSystem.GetChoiceCount();
+
+    if (ChoiceCount == 0)
+    {
+        return;
+    }
+
+    // 강화 카드 크기 및 간격
+    constexpr float CardWidth = 320.0f;
+    constexpr float CardHeight = 360.0f;
+    constexpr float CardSpacing = 24.0f;
+
+    // 전체 카드 영역의 가로 크기 계산
+    const float TotalWidth =
+        CardWidth * static_cast<float>(ChoiceCount) +
+        CardSpacing * static_cast<float>(ChoiceCount - 1);
+
+    // 첫 번째 카드의 시작 위치
+    const float StartX =
+        (BaseWidth - TotalWidth) * 0.5f;
+
+    constexpr float StartY = 205.0f;
+
+    // 강화 카드 순회 및 렌더링
+    for (std::size_t Index = 0;
+        Index < ChoiceCount;
+        ++Index)
+    {
+        const float CardX =
+            StartX +
+            static_cast<float>(Index) *
+            (CardWidth + CardSpacing);
+
+        RenderUpgradeCard(
+            Index,
+            CardX,
+            StartY,
+            CardWidth,
+            CardHeight
+        );
+    }
+
+    // 남은 강화 선택 횟수 출력
+    wchar_t UpgradeCountText[128] = {};
+
+    swprintf_s(
+        UpgradeCountText,
+        L"남은 강화 선택 횟수  %d회",
+        MainPlayer.GetPendingUpgradeCount()
+    );
+
+    GraphicsRenderer.DrawUIText(
+        UpgradeCountText,
+        0.0f,
+        600.0f,
+        BaseWidth,
+        45.0f,
+        0xAAB8D0
+    );
+
+    // 이후 UI 렌더링을 위한 변환 초기화
+    GraphicsRenderer.SetUITransform(
+        1.0f,
+        0.0f,
+        0.0f
+    );
+}
+
+// 개별 강화 선택 카드 렌더링
+void Application::RenderUpgradeCard(
+    std::size_t ChoiceIndex,
+    float X,
+    float Y,
+    float Width,
+    float Height)
+{
+    // 현재 선택지의 강화 데이터 획득
+    const FUpgradeData* Data =
+        UpgradeSystem.GetChoice(ChoiceIndex);
+
+    if (Data == nullptr)
+    {
+        return;
+    }
+
+    // 현재 강화 레벨 획득
+    const int CurrentLevel =
+        UpgradeSystem.GetUpgradeLevel(
+            Data->Type
+        );
+
+    // 무기 강화 여부 확인
+    const bool bIsWeapon =
+        Data->Category == EUpgradeCategory::Weapon;
+
+    // 강화 종류에 따른 강조 색상
+    const UINT32 AccentColor =
+        bIsWeapon ? 0xFF8A65 : 0x65D6A6;
+
+    // 카드 그림자
+    GraphicsRenderer.DrawUIRect(
+        X + 5.0f,
+        Y + 8.0f,
+        Width,
+        Height,
+        0x000000,
+        0.45f,
+        18.0f
+    );
+
+    // 카드 외곽선
+    GraphicsRenderer.DrawUIRect(
+        X,
+        Y,
+        Width,
+        Height,
+        AccentColor,
+        1.0f,
+        18.0f
+    );
+
+    // 카드 내부 배경
+    GraphicsRenderer.DrawUIRect(
+        X + 3.0f,
+        Y + 3.0f,
+        Width - 6.0f,
+        Height - 6.0f,
+        0x182235,
+        1.0f,
+        16.0f
+    );
+
+    // 강화 분류 출력
+    GraphicsRenderer.DrawUIText(
+        bIsWeapon ? L"무기 강화" : L"패시브 강화",
+        X,
+        Y + 20.0f,
+        Width,
+        36.0f,
+        AccentColor
+    );
+
+    // 강화 아이템 이름 출력
+    GraphicsRenderer.DrawUIText(
+        Data->Name,
+        X,
+        Y + 62.0f,
+        Width,
+        60.0f,
+        0xFFFFFF,
+        true
+    );
+
+    // 현재 레벨 및 다음 레벨 문자열 생성
+    wchar_t LevelText[64] = {};
+
+    swprintf_s(
+        LevelText,
+        L"Lv. %d → %d",
+        CurrentLevel,
+        CurrentLevel + 1
+    );
+
+    // 강화 레벨 출력
+    GraphicsRenderer.DrawUIText(
+        LevelText,
+        X,
+        Y + 126.0f,
+        Width,
+        36.0f,
+        0xAAB8D0
+    );
+
+    // 강화 단계 표시 영역 설정
+    constexpr float BarWidth = 200.0f;
+    constexpr float BarHeight = 10.0f;
+    constexpr float BarSpacing = 6.0f;
+
+    // 강화 단계 하나의 가로 크기
+    const float SegmentWidth =
+        (BarWidth -
+            BarSpacing * (Data->MaxLevel - 1)) /
+        Data->MaxLevel;
+
+    // 강화 단계 표시 시작 위치
+    const float BarStartX =
+        X + (Width - BarWidth) * 0.5f;
+
+    // 강화 단계별 표시
+    for (int Index = 0;
+        Index < Data->MaxLevel;
+        ++Index)
+    {
+        const float SegmentX =
+            BarStartX +
+            Index * (SegmentWidth + BarSpacing);
+
+        // 이미 획득한 강화 단계인지 확인
+        const bool bIsAcquired =
+            Index < CurrentLevel;
+
+        // 현재 선택으로 획득할 단계인지 확인
+        const bool bIsNextLevel =
+            Index == CurrentLevel;
+
+        UINT32 SegmentColor = 0x35435B;
+        float SegmentAlpha = 1.0f;
+
+        if (bIsAcquired)
+        {
+            SegmentColor = AccentColor;
+        }
+        else if (bIsNextLevel)
+        {
+            SegmentColor = AccentColor;
+            SegmentAlpha = 0.45f;
+        }
+
+        GraphicsRenderer.DrawUIRect(
+            SegmentX,
+            Y + 178.0f,
+            SegmentWidth,
+            BarHeight,
+            SegmentColor,
+            SegmentAlpha,
+            3.0f
+        );
+    }
+
+    // 강화 효과 설명 문자열
+    wchar_t EffectText[128] = {};
+
+    switch (Data->Type)
+    {
+    case EUpgradeType::AttackDamage:
+        swprintf_s(
+            EffectText,
+            L"공격력 +%.0f",
+            Data->ValuePerLevel
+        );
+        break;
+
+    case EUpgradeType::AttackInterval:
+        swprintf_s(
+            EffectText,
+            L"공격 간격 -%.2f초",
+            Data->ValuePerLevel
+        );
+        break;
+
+    case EUpgradeType::ProjectileCount:
+        swprintf_s(
+            EffectText,
+            L"투사체 개수 +%.0f",
+            Data->ValuePerLevel
+        );
+        break;
+
+    case EUpgradeType::MaxHP:
+        swprintf_s(
+            EffectText,
+            L"최대 체력 +%.0f",
+            Data->ValuePerLevel
+        );
+        break;
+
+    case EUpgradeType::MoveSpeed:
+        swprintf_s(
+            EffectText,
+            L"이동 속도 +%.0f",
+            Data->ValuePerLevel
+        );
+        break;
+
+    default:
+        break;
+    }
+
+    // 강화 효과 설명 출력
+    GraphicsRenderer.DrawUIText(
+        EffectText,
+        X,
+        Y + 205.0f,
+        Width,
+        50.0f,
+        0xFFFFFF
+    );
+
+    // 선택 키 배경
+    GraphicsRenderer.DrawUIRect(
+        X + (Width - 70.0f) * 0.5f,
+        Y + 280.0f,
+        70.0f,
+        48.0f,
+        AccentColor,
+        1.0f,
+        10.0f
+    );
+
+    // 선택 키 문자열 생성
+    wchar_t KeyText[16] = {};
+
+    swprintf_s(
+        KeyText,
+        L"%zu",
+        ChoiceIndex + 1
+    );
+
+    // 선택 키 출력
+    GraphicsRenderer.DrawUIText(
+        KeyText,
+        X + (Width - 70.0f) * 0.5f,
+        Y + 280.0f,
+        70.0f,
+        48.0f,
+        0x101827,
+        true
     );
 }
 

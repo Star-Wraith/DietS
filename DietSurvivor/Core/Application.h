@@ -38,6 +38,8 @@
  * - 레벨업 및 강화 선택 상태 관리
  * - 실제 게임 플레이 시간 관리
  * - UpgradeManager를 통한 강화 선택지 관리
+ * - 레벨업 강화 선택 UI 렌더링
+ * - 강화 아이템 정보 및 현재 강화 단계 출력
  */
 class Application
 {
@@ -79,6 +81,18 @@ private:
 
     // 게임 오브젝트 렌더링
     void Render();
+
+    // 레벨업 강화 선택 화면 렌더링
+    void RenderLevelUpUI();
+
+    // 개별 강화 선택 카드 렌더링
+    void RenderUpgradeCard(
+        std::size_t ChoiceIndex,
+        float X,
+        float Y,
+        float Width,
+        float Height
+    );
 
 #ifdef _DEBUG
 

@@ -437,6 +437,23 @@ void Renderer::BeginUI()
     );
 }
 
+// UI 전체의 크기 및 위치 변환 설정
+void Renderer::SetUITransform(
+    float Scale,
+    float OffsetX,
+    float OffsetY)
+{
+    // 2차원 크기 및 이동 변환 행렬 생성
+    const D2D1::Matrix3x2F Transform(
+        Scale, 0.0f,
+        0.0f, Scale,
+        OffsetX, OffsetY
+    );
+
+    // 이후 출력되는 UI에 변환 행렬 적용
+    D2DContext->SetTransform(Transform);
+}
+
 // UI 렌더링 종료
 HRESULT Renderer::EndUI()
 {

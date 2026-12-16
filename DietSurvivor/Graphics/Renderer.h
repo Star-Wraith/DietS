@@ -45,6 +45,13 @@ public:
     // UI 렌더링 시작
     void BeginUI();
 
+    // UI 전체의 크기 및 위치 변환 설정
+    void SetUITransform(
+        float Scale,
+        float OffsetX,
+        float OffsetY
+    );
+
     // UI 렌더링 종료
     HRESULT EndUI();
 
