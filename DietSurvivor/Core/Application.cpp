@@ -3,6 +3,7 @@
 #include <cwchar>
 #include <filesystem>
 #include <cassert>
+#include "../Game/UpgradeData.h"
 
 namespace
 {
@@ -136,6 +137,60 @@ int Application::Run(
 
     OutputDebugStringW(
         L"[Test] 경험치 및 레벨업 검증 통과\n"
+    );
+
+    // 공격력 강화 데이터 검색
+    const FUpgradeData* DamageData =
+        UpgradeData::Find(
+            EUpgradeType::AttackDamage
+        );
+
+    assert(DamageData != nullptr);
+
+    // 공격력 강화 데이터 검사
+    assert(
+        DamageData->Category ==
+        EUpgradeCategory::Weapon
+    );
+
+    assert(DamageData->ValuePerLevel == 5.0f);
+    assert(DamageData->MaxLevel == 5);
+
+    // 이동 속도 강화 데이터 검색
+    const FUpgradeData* SpeedData =
+        UpgradeData::Find(
+            EUpgradeType::MoveSpeed
+        );
+
+    assert(SpeedData != nullptr);
+
+    // 패시브 강화 데이터 검사
+    assert(
+        SpeedData->Category ==
+        EUpgradeCategory::Passive
+    );
+
+    assert(SpeedData->ValuePerLevel == 30.0f);
+
+    // 유효하지 않은 강화 종류 검사
+    const FUpgradeData* InvalidData =
+        UpgradeData::Find(
+            EUpgradeType::Count
+        );
+
+    assert(InvalidData == nullptr);
+
+    // 전체 강화 아이템 이름 출력
+    for (const FUpgradeData& Data :
+        UpgradeData::UpgradeTable)
+    {
+        OutputDebugStringW(L"[Upgrade] ");
+        OutputDebugStringW(Data.Name);
+        OutputDebugStringW(L"\n");
+    }
+
+    OutputDebugStringW(
+        L"[Test] 강화 데이터 검증 통과\n"
     );
 
 #endif

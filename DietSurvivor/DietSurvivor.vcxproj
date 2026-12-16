@@ -170,6 +170,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClInclude Include="Game\Player.h" />
     <ClInclude Include="Game\Projectile.h" />
     <ClInclude Include="Game\ProjectileManager.h" />
+    <ClInclude Include="Game\UpgradeData.h" />
     <ClInclude Include="Graphics\ColorShader.h" />
     <ClInclude Include="Graphics\Renderer.h" />
     <ClInclude Include="Graphics\SpriteRenderer.h" />
