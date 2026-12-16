@@ -2,6 +2,7 @@
 
 #include "Projectile.h"
 #include "Collision.h"
+#include "UpgradeData.h"
 
 #include "../Core/ObjectPool.h"
 
@@ -23,6 +24,8 @@ class EnemyManager;
  * - EnemyManager를 통한 데미지 처리 요청
  * - 충돌 또는 수명 종료 시 오브젝트 풀 반환
  * - 투사체 기본 능력치 관리
+ * - 무기 강화에 따른 투사체 능력치 적용
+ * - 회전 변환 기반 다중 투사체 발사
  */
 class ProjectileManager
 {
@@ -72,12 +75,44 @@ public:
         return AttackCooldownTimer;
     }
 
+    // 무기 강화 보너스 적용
+    void ApplyUpgradeBonuses(
+        const FUpgradeBonuses& Bonuses
+    );
+
+    // 현재 공격력 반환
+    int GetAttackDamage() const
+    {
+        return ProjectileStats.Damage;
+    }
+
+    // 현재 공격 간격 반환
+    float GetAttackInterval() const
+    {
+        return AttackInterval;
+    }
+
+    // 한 번에 발사하는 투사체 개수 반환
+    int GetProjectilesPerAttack() const
+    {
+        return ProjectilesPerAttack;
+    }
+
 private:
     // 자동 공격 처리
     void UpdateAutoAttack(
         float DeltaTime,
         float PlayerX,
         float PlayerY,
+        EnemyManager& EnemySystem
+    );
+
+    // 목표 방향을 기준으로 다중 투사체 발사
+    bool FireProjectiles(
+        float PlayerX,
+        float PlayerY,
+        float TargetX,
+        float TargetY,
         EnemyManager& EnemySystem
     );
 
@@ -108,7 +143,25 @@ private:
     static constexpr std::size_t MaxProjectileCount = 100;
 
     // 기본 공격 간격
-    float AttackInterval = 0.5f;
+    static constexpr float BaseAttackInterval = 0.5f;
+
+    // 최소 공격 간격
+    static constexpr float MinAttackInterval = 0.1f;
+
+    // 강화가 적용된 공격 간격
+    float AttackInterval = BaseAttackInterval;
+
+    // 기본 투사체 발사 개수
+    static constexpr int BaseProjectileCount = 1;
+
+    // 한 번의 공격으로 발사하는 투사체 개수
+    int ProjectilesPerAttack = BaseProjectileCount;
+
+    // 추가 투사체 사이의 각도
+    static constexpr float SpreadAngleDegrees = 12.0f;
+
+    // 짝수 개 발사 시 추가 투사체 방향 전환
+    bool bFlipSpread = false;
 
     // 남은 공격 쿨타임
     float AttackCooldownTimer = 0.0f;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Collision.h"
+#include "UpgradeData.h"
 
 class Input;
 
@@ -24,6 +25,7 @@ class Input;
  * - 플레이어 사망 상태 관리
  * - 플레이어 경험치 및 레벨 관리
  * - 레벨업 및 강화 선택 횟수 관리
+ * - 패시브 강화에 따른 능력치 적용
  */
 class Player
 {
@@ -99,6 +101,17 @@ public:
 
     // 강화 선택 기회 1회 소비
     bool ConsumePendingUpgrade();
+
+    // 패시브 강화 보너스 적용
+    void ApplyUpgradeBonuses(
+        const FUpgradeBonuses& Bonuses
+    );
+
+    // 현재 이동 속도 반환
+    float GetMoveSpeed() const
+    {
+        return MoveSpeed;
+    }
 
     // 현재 체력 반환
     int GetHP() const
@@ -204,8 +217,11 @@ private:
     // 플레이어 충돌 반지름
     float CollisionRadius = 25.0f;
 
-    // 최대 체력
-    int MaxHP = 100;
+    // 기본 최대 체력
+    static constexpr int BaseMaxHP = 100;
+
+    // 강화가 적용된 최대 체력
+    int MaxHP = BaseMaxHP;
 
     // 현재 체력
     int HP = MaxHP;
@@ -228,8 +244,11 @@ private:
     // 피격 후 무적 지속 시간
     static constexpr float HitInvincibleTime = 1.0f;
 
-    // 일반 이동 속도
-    float MoveSpeed = 300.0f;
+    // 기본 이동 속도
+    static constexpr float BaseMoveSpeed = 300.0f;
+
+    // 강화가 적용된 이동 속도
+    float MoveSpeed = BaseMoveSpeed;
 
     // 현재 이동 상태
     EMovementState MovementState =

@@ -1157,6 +1157,9 @@ void Application::UpdateLevelUp()
         // 선택한 강화 레벨 증가
         if (UpgradeSystem.SelectChoice(Index))
         {
+            // 선택한 강화 효과 적용
+            ApplyUpgradeBonuses();
+
             // 강화 선택 기회 1회 소비
             MainPlayer.ConsumePendingUpgrade();
 
@@ -1172,6 +1175,48 @@ void Application::UpdateLevelUp()
         // 한 프레임에 하나의 선택만 처리
         return;
     }
+}
+
+// 현재 획득한 강화 효과를 각 게임 시스템에 적용
+void Application::ApplyUpgradeBonuses()
+{
+    // 전체 강화 보너스 계산
+    const FUpgradeBonuses Bonuses =
+        UpgradeSystem.CalculateBonuses();
+
+    // 플레이어 패시브 강화 적용
+    MainPlayer.ApplyUpgradeBonuses(Bonuses);
+
+    // 무기 강화 적용
+    ProjectileSystem.ApplyUpgradeBonuses(Bonuses);
+
+#ifdef _DEBUG
+
+    // 현재 강화 적용 결과 출력
+    wchar_t Message[512] = {};
+
+    swprintf_s(
+        Message,
+
+        L"\n========== Upgrade Stats ==========\n"
+        L"Damage            : %d\n"
+        L"Attack Interval   : %.2f\n"
+        L"Projectile Count  : %d\n"
+        L"HP                : %d / %d\n"
+        L"Move Speed        : %.1f\n"
+        L"===================================\n",
+
+        ProjectileSystem.GetAttackDamage(),
+        ProjectileSystem.GetAttackInterval(),
+        ProjectileSystem.GetProjectilesPerAttack(),
+        MainPlayer.GetHP(),
+        MainPlayer.GetMaxHP(),
+        MainPlayer.GetMoveSpeed()
+    );
+
+    OutputDebugStringW(Message);
+
+#endif
 }
 
 // 현재 게임 상태에 해당하는 문자열 반환

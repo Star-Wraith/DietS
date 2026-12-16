@@ -60,6 +60,35 @@ struct FUpgradeData
 };
 
 /**
+ * FUpgradeBonuses 구조체
+ *
+ * 현재 획득한 강화 아이템들의
+ * 누적 능력치 보너스를 관리한다.
+ *
+ * 주요 역할
+ * - 공격 관련 강화 수치 저장
+ * - 플레이어 관련 강화 수치 저장
+ * - 각 게임 시스템에 강화 결과 전달
+ */
+struct FUpgradeBonuses
+{
+    // 추가 공격력
+    int AttackDamageBonus = 0;
+
+    // 공격 간격 감소량
+    float AttackIntervalReduction = 0.0f;
+
+    // 추가 투사체 개수
+    int ExtraProjectileCount = 0;
+
+    // 추가 최대 체력
+    int MaxHPBonus = 0;
+
+    // 추가 이동 속도
+    float MoveSpeedBonus = 0.0f;
+};
+
+/**
  * UpgradeData 네임스페이스
  *
  * 게임에서 사용하는 전체 강화 데이터를 관리한다.

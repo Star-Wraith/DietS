@@ -73,6 +73,9 @@ private:
     // 레벨업 및 강화 선택 상태 업데이트
     void UpdateLevelUp();
 
+    // 현재 획득한 강화 효과를 각 게임 시스템에 적용
+    void ApplyUpgradeBonuses();
+
     // 현재 게임 상태에 해당하는 문자열 반환
     const wchar_t* GetGameStateText() const;
 

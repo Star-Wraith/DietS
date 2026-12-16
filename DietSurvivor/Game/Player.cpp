@@ -18,7 +18,11 @@ void Player::Initialize(
     Width = InWidth;
     Height = InHeight;
 
-    // 체력 초기화
+    // 기본 능력치 초기화
+    MaxHP = BaseMaxHP;
+    MoveSpeed = BaseMoveSpeed;
+
+    // 현재 체력 초기화
     HP = MaxHP;
 
     // 성장 정보 초기화
@@ -214,6 +218,33 @@ bool Player::ConsumePendingUpgrade()
     --PendingUpgradeCount;
 
     return true;
+}
+
+// 패시브 강화 보너스 적용
+void Player::ApplyUpgradeBonuses(
+    const FUpgradeBonuses& Bonuses)
+{
+    // 강화 적용 전 최대 체력 저장
+    const int PreviousMaxHP = MaxHP;
+
+    // 최대 체력 재계산
+    MaxHP = BaseMaxHP + Bonuses.MaxHPBonus;
+
+    // 이동 속도 재계산
+    MoveSpeed =
+        BaseMoveSpeed + Bonuses.MoveSpeedBonus;
+
+    // 증가한 최대 체력만큼 현재 체력도 증가
+    const int IncreasedHP =
+        MaxHP - PreviousMaxHP;
+
+    if (IncreasedHP > 0 && !IsDead())
+    {
+        HP += IncreasedHP;
+    }
+
+    // 현재 체력이 최대 체력을 초과하지 않도록 제한
+    HP = std::clamp(HP, 0, MaxHP);
 }
 
 // 키보드 입력으로 정규화된 이동 방향 계산

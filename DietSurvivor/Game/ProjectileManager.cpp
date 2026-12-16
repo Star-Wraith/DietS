@@ -4,6 +4,8 @@
 #include <Windows.h>
 #include <cassert>
 #include <cmath>
+#include <algorithm>
+#include <numbers>
 
 // 투사체 관리 시스템 초기화
 void ProjectileManager::Initialize()
@@ -15,9 +17,12 @@ void ProjectileManager::Initialize()
     ProjectileStats = FProjectileStats{};
 
     // 공격 관련 데이터 초기화
-    AttackInterval = 0.5f;
+    AttackInterval = BaseAttackInterval;
     AttackCooldownTimer = 0.0f;
 
+    ProjectilesPerAttack = BaseProjectileCount;
+
+    bFlipSpread = false;
 
 #ifdef _DEBUG
 
@@ -158,6 +163,37 @@ void ProjectileManager::Initialize()
 
 }
 
+// 무기 강화 보너스 적용
+void ProjectileManager::ApplyUpgradeBonuses(
+    const FUpgradeBonuses& Bonuses)
+{
+    // 기본 투사체 능력치 획득
+    const FProjectileStats BaseStats{};
+
+    // 공격력 재계산
+    ProjectileStats.Damage =
+        BaseStats.Damage +
+        Bonuses.AttackDamageBonus;
+
+    // 공격 간격 재계산 및 최소값 제한
+    AttackInterval = (std::max)(
+        MinAttackInterval,
+        BaseAttackInterval -
+        Bonuses.AttackIntervalReduction
+        );
+
+    // 한 번에 발사하는 투사체 개수 재계산
+    ProjectilesPerAttack =
+        BaseProjectileCount +
+        Bonuses.ExtraProjectileCount;
+
+    // 남은 쿨타임이 새로운 공격 간격을 초과하지 않도록 제한
+    AttackCooldownTimer = (std::min)(
+        AttackCooldownTimer,
+        AttackInterval
+        );
+}
+
 // 전체 투사체 및 자동 공격 업데이트
 void ProjectileManager::Update(
     float DeltaTime,
@@ -275,8 +311,8 @@ void ProjectileManager::UpdateAutoAttack(
         TargetY = PlayerY + 1.0f;
     }
 
-    // 투사체 획득 및 발사
-    const bool bLaunched = SpawnProjectile(
+    // 강화가 적용된 다중 투사체 발사
+    const bool bLaunched = FireProjectiles(
         PlayerX,
         PlayerY,
         TargetX,
@@ -293,6 +329,105 @@ void ProjectileManager::UpdateAutoAttack(
     {
         AttackCooldownTimer = 0.0f;
     }
+}
+
+// 목표 방향을 기준으로 다중 투사체 발사
+bool ProjectileManager::FireProjectiles(
+    float PlayerX,
+    float PlayerY,
+    float TargetX,
+    float TargetY,
+    EnemyManager& EnemySystem)
+{
+    // 플레이어에서 목표까지의 방향 벡터
+    const float DX = TargetX - PlayerX;
+    const float DY = TargetY - PlayerY;
+
+    // 각도를 라디안으로 변환
+    constexpr float DegreesToRadians =
+        std::numbers::pi_v<float> / 180.0f;
+
+    // 하나 이상의 투사체 발사 성공 여부
+    bool bAnyLaunched = false;
+
+    // 강화가 적용된 투사체 개수만큼 발사
+    for (int Index = 0;
+        Index < ProjectilesPerAttack;
+        ++Index)
+    {
+        // 오브젝트 풀에 여유가 없는 경우
+        if (ProjectilePool.IsFull())
+        {
+            break;
+        }
+
+        // 중앙 투사체를 기준으로 회전 단계 계산
+        const int AngleStep = (Index + 1) / 2;
+
+        // 양쪽으로 번갈아 발사
+        float DirectionSign =
+            (Index % 2 == 1) ? 1.0f : -1.0f;
+
+        // 짝수 개 발사 시 추가 투사체 방향 전환
+        if (bFlipSpread)
+        {
+            DirectionSign *= -1.0f;
+        }
+
+        // 현재 투사체의 회전 각도 계산
+        const float AngleDegrees =
+            static_cast<float>(AngleStep) *
+            SpreadAngleDegrees *
+            DirectionSign;
+
+        // 삼각함수 사용을 위한 라디안 변환
+        const float AngleRadians =
+            AngleDegrees * DegreesToRadians;
+
+        const float CosAngle =
+            std::cos(AngleRadians);
+
+        const float SinAngle =
+            std::sin(AngleRadians);
+
+        // 2차원 방향 벡터 회전
+        const float RotatedX =
+            DX * CosAngle - DY * SinAngle;
+
+        const float RotatedY =
+            DX * SinAngle + DY * CosAngle;
+
+        // 회전된 방향을 이용한 목표 위치 계산
+        const float NewTargetX =
+            PlayerX + RotatedX;
+
+        const float NewTargetY =
+            PlayerY + RotatedY;
+
+        // 기존 오브젝트 풀 기반 투사체 발사
+        const bool bLaunched =
+            SpawnProjectile(
+                PlayerX,
+                PlayerY,
+                NewTargetX,
+                NewTargetY,
+                EnemySystem
+            );
+
+        if (bLaunched)
+        {
+            bAnyLaunched = true;
+        }
+    }
+
+    // 짝수 개 발사 시 다음 공격의 방향 변경
+    if (bAnyLaunched &&
+        ProjectilesPerAttack % 2 == 0)
+    {
+        bFlipSpread = !bFlipSpread;
+    }
+
+    return bAnyLaunched;
 }
 
 // 오브젝트 풀에서 투사체를 획득하고 발사

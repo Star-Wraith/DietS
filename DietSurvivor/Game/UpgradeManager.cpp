@@ -1,6 +1,7 @@
 #include "UpgradeManager.h"
 
 #include <algorithm>
+#include <cmath>
 
 // 강화 시스템 초기화
 void UpgradeManager::Initialize()
@@ -146,4 +147,71 @@ bool UpgradeManager::SelectChoice(
     Choices.clear();
 
     return true;
+}
+
+// 현재 강화 레벨을 기반으로 전체 보너스 계산
+FUpgradeBonuses UpgradeManager::CalculateBonuses() const
+{
+    // 모든 보너스를 0으로 초기화
+    FUpgradeBonuses Bonuses{};
+
+    // 전체 강화 데이터 순회
+    for (const FUpgradeData& Data :
+        UpgradeData::UpgradeTable)
+    {
+        // 현재 강화 레벨 획득
+        const int CurrentLevel =
+            GetUpgradeLevel(Data.Type);
+
+        // 획득하지 않은 강화 제외
+        if (CurrentLevel <= 0)
+        {
+            continue;
+        }
+
+        // 현재 강화의 누적 효과 계산
+        const float TotalValue =
+            Data.ValuePerLevel *
+            static_cast<float>(CurrentLevel);
+
+        // 강화 종류별 누적 보너스 적용
+        switch (Data.Type)
+        {
+        case EUpgradeType::AttackDamage:
+            Bonuses.AttackDamageBonus +=
+                static_cast<int>(
+                    std::lround(TotalValue)
+                    );
+            break;
+
+        case EUpgradeType::AttackInterval:
+            Bonuses.AttackIntervalReduction +=
+                TotalValue;
+            break;
+
+        case EUpgradeType::ProjectileCount:
+            Bonuses.ExtraProjectileCount +=
+                static_cast<int>(
+                    std::lround(TotalValue)
+                    );
+            break;
+
+        case EUpgradeType::MaxHP:
+            Bonuses.MaxHPBonus +=
+                static_cast<int>(
+                    std::lround(TotalValue)
+                    );
+            break;
+
+        case EUpgradeType::MoveSpeed:
+            Bonuses.MoveSpeedBonus +=
+                TotalValue;
+            break;
+
+        default:
+            break;
+        }
+    }
+
+    return Bonuses;
 }

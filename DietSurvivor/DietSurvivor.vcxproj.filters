@@ -72,6 +72,9 @@
     <ClInclude Include="Game\UpgradeManager.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="Game\UpgradeData.h">
+      <Filter>Game</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Core\Application.cpp">

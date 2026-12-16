@@ -20,6 +20,7 @@
  * - 중복 없는 무작위 강화 선택지 생성
  * - 강화 선택 결과 처리
  * - 게임 재시작 시 강화 상태 초기화
+ * - 전체 강화 능력치 보너스 계산
  */
 class UpgradeManager
 {
@@ -55,6 +56,9 @@ public:
 
     // 강화 선택 및 강화 레벨 증가
     bool SelectChoice(std::size_t ChoiceIndex);
+
+    // 현재 강화 레벨을 기반으로 전체 보너스 계산
+    FUpgradeBonuses CalculateBonuses() const;
 
 private:
     // 한 번에 제공할 최대 강화 선택지 개수
