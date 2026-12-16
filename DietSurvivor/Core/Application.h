@@ -10,6 +10,7 @@
 #include "../Game/Player.h"
 #include "../Game/EnemyManager.h"
 #include "../Game/ProjectileManager.h"
+#include "../Game/UpgradeManager.h"
 
 /**
  * Application 클래스
@@ -36,6 +37,7 @@
  * - 게임 진행 상태 관리
  * - 레벨업 및 강화 선택 상태 관리
  * - 실제 게임 플레이 시간 관리
+ * - UpgradeManager를 통한 강화 선택지 관리
  */
 class Application
 {
@@ -115,6 +117,9 @@ private:
 
     // 투사체 및 자동 공격 관리 시스템
     ProjectileManager ProjectileSystem;
+
+    // 플레이어 강화 관리 시스템
+    UpgradeManager UpgradeSystem;
 
     // 이전 프레임의 적 충돌 상태
     bool bWasTouchingEnemy = false;

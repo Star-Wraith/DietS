@@ -193,6 +193,140 @@ int Application::Run(
         L"[Test] 강화 데이터 검증 통과\n"
     );
 
+    // 강화 시스템 검증용 매니저
+    UpgradeManager TestUpgradeSystem;
+
+    TestUpgradeSystem.Initialize();
+
+    // 전체 강화 가능 횟수 계산
+    int TotalUpgradeCount = 0;
+
+    for (const FUpgradeData& Data :
+        UpgradeData::UpgradeTable)
+    {
+        TotalUpgradeCount += Data.MaxLevel;
+    }
+
+    // 모든 강화가 최대 레벨에 도달할 때까지 검사
+    for (int Repeat = 0;
+        Repeat < TotalUpgradeCount;
+        ++Repeat)
+    {
+        // 무작위 선택지 생성
+        TestUpgradeSystem.GenerateChoices();
+
+        const std::size_t ChoiceCount =
+            TestUpgradeSystem.GetChoiceCount();
+
+        // 선택지 개수 검사
+        assert(ChoiceCount > 0);
+        assert(ChoiceCount <= 3);
+
+        // 잘못된 선택지 접근 검사
+        assert(
+            TestUpgradeSystem.GetChoice(
+                ChoiceCount
+            ) == nullptr
+        );
+
+        for (std::size_t Index = 0;
+            Index < ChoiceCount;
+            ++Index)
+        {
+            const FUpgradeData* Data =
+                TestUpgradeSystem.GetChoice(Index);
+
+            assert(Data != nullptr);
+
+            // 최대 레벨 아이템 포함 여부 검사
+            assert(
+                TestUpgradeSystem.CanUpgrade(
+                    Data->Type
+                )
+            );
+
+            // 선택지 중복 검사
+            for (std::size_t OtherIndex = Index + 1;
+                OtherIndex < ChoiceCount;
+                ++OtherIndex)
+            {
+                const FUpgradeData* OtherData =
+                    TestUpgradeSystem.GetChoice(
+                        OtherIndex
+                    );
+
+                assert(OtherData != nullptr);
+                assert(Data->Type != OtherData->Type);
+            }
+        }
+
+        // 첫 번째 선택지 정보 저장
+        const FUpgradeData* FirstChoice =
+            TestUpgradeSystem.GetChoice(0);
+
+        assert(FirstChoice != nullptr);
+
+        const EUpgradeType SelectedType =
+            FirstChoice->Type;
+
+        const int PreviousLevel =
+            TestUpgradeSystem.GetUpgradeLevel(
+                SelectedType
+            );
+
+        // 기존 선택지 유지 검사
+        TestUpgradeSystem.GenerateChoices();
+
+        assert(
+            TestUpgradeSystem.GetChoice(0) ==
+            FirstChoice
+        );
+
+        // 첫 번째 강화 선택
+        const bool bSelected =
+            TestUpgradeSystem.SelectChoice(0);
+
+        assert(bSelected);
+
+        // 강화 레벨 증가 검사
+        assert(
+            TestUpgradeSystem.GetUpgradeLevel(
+                SelectedType
+            ) == PreviousLevel + 1
+        );
+
+        // 선택 후 기존 선택지 제거 검사
+        assert(!TestUpgradeSystem.HasChoices());
+    }
+
+    // 모든 아이템 최대 레벨 검사
+    for (const FUpgradeData& Data :
+        UpgradeData::UpgradeTable)
+    {
+        assert(
+            TestUpgradeSystem.GetUpgradeLevel(
+                Data.Type
+            ) == Data.MaxLevel
+        );
+
+        assert(
+            !TestUpgradeSystem.CanUpgrade(
+                Data.Type
+            )
+        );
+    }
+
+    // 전체 강화 완료 후 선택지 생성 검사
+    TestUpgradeSystem.GenerateChoices();
+
+    assert(
+        TestUpgradeSystem.GetChoiceCount() == 0
+    );
+
+    OutputDebugStringW(
+        L"[Test] 강화 시스템 검증 통과\n"
+    );
+
 #endif
 
     // 적 이미지 출력 비율
@@ -210,6 +344,9 @@ int Application::Run(
 
     // 투사체 관리 시스템 초기화
     ProjectileSystem.Initialize();
+
+    // 강화 관리 시스템 초기화
+    UpgradeSystem.Initialize();
 
     // 5. 윈도우 표시
     MainWindow.Show(ShowCommand);
@@ -533,25 +670,101 @@ void Application::UpdatePlaying(float DeltaTime)
 // 레벨업 및 강화 선택 상태 업데이트
 void Application::UpdateLevelUp()
 {
-    // 임시 강화 선택 입력
-    if (!InputSystem.IsKeyPressed(VK_RETURN))
+    // 아직 강화 선택지가 생성되지 않은 경우
+    if (!UpgradeSystem.HasChoices())
     {
-        return;
-    }
+        // 무작위 강화 선택지 생성
+        UpgradeSystem.GenerateChoices();
 
-    // 강화 선택 기회 1회 소비
-    if (!MainPlayer.ConsumePendingUpgrade())
-    {
-        return;
-    }
+        // 모든 강화가 최대 레벨에 도달한 경우
+        if (!UpgradeSystem.HasChoices())
+        {
+            // 남은 강화 기회 1회 정리
+            MainPlayer.ConsumePendingUpgrade();
+
+            return;
+        }
 
 #ifdef _DEBUG
 
-    OutputDebugStringW(
-        L"[GameState] 강화 선택 기회 1회 소비\n"
-    );
+        OutputDebugStringW(
+            L"\n========== LEVEL UP ==========\n"
+        );
+
+        // 생성된 강화 선택지 출력
+        for (std::size_t Index = 0;
+            Index < UpgradeSystem.GetChoiceCount();
+            ++Index)
+        {
+            const FUpgradeData* Data =
+                UpgradeSystem.GetChoice(Index);
+
+            if (Data == nullptr)
+            {
+                continue;
+            }
+
+            const int CurrentLevel =
+                UpgradeSystem.GetUpgradeLevel(
+                    Data->Type
+                );
+
+            wchar_t Message[256] = {};
+
+            swprintf_s(
+                Message,
+                L"[%zu] %ls (Lv.%d -> Lv.%d)\n",
+                Index + 1,
+                Data->Name,
+                CurrentLevel,
+                CurrentLevel + 1
+            );
+
+            OutputDebugStringW(Message);
+        }
+
+        OutputDebugStringW(
+            L"==============================\n"
+        );
 
 #endif
+
+        // 선택지가 생성된 프레임에는 입력을 받지 않는다.
+        return;
+    }
+
+    // 선택 가능한 숫자 키 검사
+    for (std::size_t Index = 0;
+        Index < UpgradeSystem.GetChoiceCount();
+        ++Index)
+    {
+        // 숫자 키 1, 2, 3
+        const std::size_t Key = '1' + Index;
+
+        // 해당 선택지의 키가 눌리지 않은 경우
+        if (!InputSystem.IsKeyPressed(Key))
+        {
+            continue;
+        }
+
+        // 선택한 강화 레벨 증가
+        if (UpgradeSystem.SelectChoice(Index))
+        {
+            // 강화 선택 기회 1회 소비
+            MainPlayer.ConsumePendingUpgrade();
+
+#ifdef _DEBUG
+
+            OutputDebugStringW(
+                L"[Upgrade] 강화 선택 완료\n"
+            );
+
+#endif
+        }
+
+        // 한 프레임에 하나의 선택만 처리
+        return;
+    }
 }
 
 // 현재 게임 상태에 해당하는 문자열 반환
@@ -565,7 +778,7 @@ const wchar_t* Application::GetGameStateText() const
             : L"PLAYING";
 
     case EGameState::LevelUp:
-        return L"LEVEL UP - Press ENTER";
+        return L"LEVEL UP - Press 1 / 2 / 3";
 
     case EGameState::GameOver:
         return L"GAME OVER";

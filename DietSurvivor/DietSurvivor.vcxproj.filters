@@ -69,7 +69,7 @@
     <ClInclude Include="Core\ObjectPool.h">
       <Filter>Core</Filter>
     </ClInclude>
-    <ClInclude Include="Game\UpgradeData.h">
+    <ClInclude Include="Game\UpgradeManager.h">
       <Filter>Game</Filter>
     </ClInclude>
   </ItemGroup>
@@ -114,6 +114,9 @@
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="Game\ProjectileManager.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UpgradeManager.cpp">
       <Filter>Game</Filter>
     </ClCompile>
   </ItemGroup>
