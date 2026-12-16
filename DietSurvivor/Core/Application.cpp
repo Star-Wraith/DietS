@@ -162,6 +162,9 @@ int Application::Run(
     // 6. 게임 타이머 초기화
     FrameTimer.Reset();
 
+    // 생존 시간 초기화
+    SurvivalTime = 0.0;
+
     // 창 제목 갱신을 위한 누적 시간
     double TitleElapsedTime = 0.0;
 
@@ -267,6 +270,7 @@ int Application::Run(
             swprintf_s(
                 Title,
                 L"DietSurvivor | "
+                L"%ls | "
                 L"HP : %d / %d | "
                 L"LV : %d | "
                 L"EXP : %d / %d | "
@@ -276,9 +280,9 @@ int Application::Run(
                 L"Projectile : %zu | "
                 L"FPS : %.1f | "
                 L"Frame : %.2f ms | "
-                L"Time : %.1f s | "
-                L"%ls",
+                L"Time : %.1f s",
 
+                GetGameStateText(),
                 MainPlayer.GetHP(),
                 MainPlayer.GetMaxHP(),
                 MainPlayer.GetLevel(),
@@ -290,13 +294,7 @@ int Application::Run(
                 ProjectileSystem.GetProjectileCount(),
                 FrameTimer.GetFPS(),
                 FrameTimer.GetRawDeltaTime() * 1000.0f,
-                FrameTimer.GetTotalTime(),
-
-                MainPlayer.IsDead()
-                ? L"GAME OVER"
-                : MainPlayer.IsInvincible()
-                ? L"INVINCIBLE"
-                : L"PLAYING"
+                SurvivalTime
             );
 
             SetWindowTextW(
@@ -354,6 +352,25 @@ HRESULT Application::LoadTestTexture()
     );
 }
 
+// 현재 게임 진행 상태 반환
+Application::EGameState Application::GetGameState() const
+{
+    // 플레이어 사망 상태를 최우선으로 처리
+    if (MainPlayer.IsDead())
+    {
+        return EGameState::GameOver;
+    }
+
+    // 사용 가능한 강화 선택 기회가 남은 경우
+    if (MainPlayer.HasPendingUpgrade())
+    {
+        return EGameState::LevelUp;
+    }
+
+    // 일반 게임 진행 상태
+    return EGameState::Playing;
+}
+
 // 게임 로직 업데이트
 void Application::Update(float DeltaTime)
 {
@@ -378,13 +395,39 @@ void Application::Update(float DeltaTime)
         PrintObjectPoolStats();
     }
 
+    // F3 키 입력 시 레벨업 테스트 경험치 지급
+    if (InputSystem.IsKeyPressed(VK_F3) &&
+        GetGameState() == EGameState::Playing)
+    {
+        MainPlayer.AddExperience(100);
+    }
+
 #endif
 
-    // 플레이어 사망 시 게임 진행 중단
-    if (MainPlayer.IsDead())
+    // 현재 게임 상태에 따른 업데이트 처리
+    switch (GetGameState())
     {
-        return;
+    case EGameState::Playing:
+        UpdatePlaying(DeltaTime);
+        break;
+
+    case EGameState::LevelUp:
+        UpdateLevelUp();
+        break;
+
+    case EGameState::GameOver:
+        // 추후 게임 결과 및 재시작 처리
+        break;
     }
+}
+
+
+
+// 일반 게임 진행 상태 업데이트
+void Application::UpdatePlaying(float DeltaTime)
+{
+    // 실제 게임 진행 시간 누적
+    SurvivalTime += DeltaTime;
 
     // 현재 화면 크기 획득
     const float ScreenWidth =
@@ -430,6 +473,50 @@ void Application::Update(float DeltaTime)
 
     // 플레이어와 적의 충돌 처리
     CheckPlayerEnemyCollision();
+}
+
+// 레벨업 및 강화 선택 상태 업데이트
+void Application::UpdateLevelUp()
+{
+    // 임시 강화 선택 입력
+    if (!InputSystem.IsKeyPressed(VK_RETURN))
+    {
+        return;
+    }
+
+    // 강화 선택 기회 1회 소비
+    if (!MainPlayer.ConsumePendingUpgrade())
+    {
+        return;
+    }
+
+#ifdef _DEBUG
+
+    OutputDebugStringW(
+        L"[GameState] 강화 선택 기회 1회 소비\n"
+    );
+
+#endif
+}
+
+// 현재 게임 상태에 해당하는 문자열 반환
+const wchar_t* Application::GetGameStateText() const
+{
+    switch (GetGameState())
+    {
+    case EGameState::Playing:
+        return MainPlayer.IsInvincible()
+            ? L"INVINCIBLE"
+            : L"PLAYING";
+
+    case EGameState::LevelUp:
+        return L"LEVEL UP - Press ENTER";
+
+    case EGameState::GameOver:
+        return L"GAME OVER";
+    }
+
+    return L"UNKNOWN";
 }
 
 // 플레이어와 적의 충돌 처리

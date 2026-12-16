@@ -91,6 +91,15 @@ public:
         return PendingUpgradeCount;
     }
 
+    // 강화 선택 가능 여부 확인
+    bool HasPendingUpgrade() const
+    {
+        return PendingUpgradeCount > 0;
+    }
+
+    // 강화 선택 기회 1회 소비
+    bool ConsumePendingUpgrade();
+
     // 현재 체력 반환
     int GetHP() const
     {

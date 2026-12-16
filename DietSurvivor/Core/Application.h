@@ -33,9 +33,22 @@
  * - 플레이어 사망 시 게임 진행 제어
  * - ProjectileManager를 통한 자동 공격 관리
  * - 다중 투사체 업데이트 및 렌더링
+ * - 게임 진행 상태 관리
+ * - 레벨업 및 강화 선택 상태 관리
+ * - 실제 게임 플레이 시간 관리
  */
 class Application
 {
+
+private:
+    // 게임의 현재 진행 상태
+    enum class EGameState
+    {
+        Playing,    // 게임 진행 중
+        LevelUp,    // 레벨업 및 강화 선택 중
+        GameOver    // 게임 종료
+    };
+
 public:
     // 프로그램 초기화 및 실행
     int Run(HINSTANCE InstanceHandle, int ShowCommand);
@@ -46,6 +59,18 @@ private:
 
     // 게임 로직 업데이트
     void Update(float DeltaTime);
+
+    // 현재 게임 진행 상태 반환
+    EGameState GetGameState() const;
+
+    // 일반 게임 진행 상태 업데이트
+    void UpdatePlaying(float DeltaTime);
+
+    // 레벨업 및 강화 선택 상태 업데이트
+    void UpdateLevelUp();
+
+    // 현재 게임 상태에 해당하는 문자열 반환
+    const wchar_t* GetGameStateText() const;
 
     // 플레이어와 적의 충돌 처리
     void CheckPlayerEnemyCollision();
@@ -75,6 +100,9 @@ private:
 
     // 프레임 시간 관리
     Timer FrameTimer;
+
+    // 실제 게임이 진행된 누적 시간
+    double SurvivalTime = 0.0;
 
     // 스프라이트 출력 테스트용 텍스처
     Texture TestTexture;

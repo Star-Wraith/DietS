@@ -195,6 +195,27 @@ void Player::AddExperience(int Amount)
     }
 }
 
+// 강화 선택 기회 1회 소비
+bool Player::ConsumePendingUpgrade()
+{
+    // 플레이어 사망 여부 확인
+    if (IsDead())
+    {
+        return false;
+    }
+
+    // 사용 가능한 강화 기회 확인
+    if (!HasPendingUpgrade())
+    {
+        return false;
+    }
+
+    // 강화 선택 기회 감소
+    --PendingUpgradeCount;
+
+    return true;
+}
+
 // 키보드 입력으로 정규화된 이동 방향 계산
 Player::FDirection Player::GetMoveDirection(
     const Input& InputSystem) const
