@@ -22,6 +22,8 @@ class Input;
  * - 플레이어 체력 및 데미지 관리
  * - 구르기 무적 및 피격 무적 상태 관리
  * - 플레이어 사망 상태 관리
+ * - 플레이어 경험치 및 레벨 관리
+ * - 레벨업 및 강화 선택 횟수 관리
  */
 class Player
 {
@@ -60,6 +62,34 @@ public:
     // 플레이어 데미지 처리
     // 실제 데미지가 적용되면 true 반환
     bool TakeDamage(int Damage);
+
+    // 플레이어 경험치 획득 및 레벨업 처리
+    void AddExperience(int Amount);
+
+    // 현재 레벨 반환
+    int GetLevel() const
+    {
+        return Level;
+    }
+
+    // 현재 경험치 반환
+    int GetExperience() const
+    {
+        return Experience;
+    }
+
+    // 다음 레벨업에 필요한 경험치 반환
+    int GetRequiredExperience() const
+    {
+        return BaseRequiredExperience +
+            (Level - 1) * ExperienceIncrease;
+    }
+
+    // 남은 강화 선택 횟수 반환
+    int GetPendingUpgradeCount() const
+    {
+        return PendingUpgradeCount;
+    }
 
     // 현재 체력 반환
     int GetHP() const
@@ -170,6 +200,21 @@ private:
 
     // 현재 체력
     int HP = MaxHP;
+
+    // 현재 플레이어 레벨
+    int Level = 1;
+
+    // 현재 보유 경험치
+    int Experience = 0;
+
+    // 최초 레벨업 필요 경험치
+    static constexpr int BaseRequiredExperience = 30;
+
+    // 레벨당 필요 경험치 증가량
+    static constexpr int ExperienceIncrease = 10;
+
+    // 아직 사용하지 않은 강화 선택 횟수
+    int PendingUpgradeCount = 0;
 
     // 피격 후 무적 지속 시간
     static constexpr float HitInvincibleTime = 1.0f;

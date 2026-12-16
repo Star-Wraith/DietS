@@ -2,6 +2,7 @@
 
 #include <cwchar>
 #include <filesystem>
+#include <cassert>
 
 namespace
 {
@@ -88,6 +89,56 @@ int Application::Run(
             TestTexture.GetHeight()
             ) * PlayerScale
     );
+
+#ifdef _DEBUG
+
+    // 성장 시스템 검증용 플레이어
+    Player TestPlayer;
+
+    TestPlayer.Initialize(
+        100.0f,
+        100.0f,
+        50.0f,
+        50.0f
+    );
+
+    // 초기 상태 검사
+    assert(TestPlayer.GetLevel() == 1);
+    assert(TestPlayer.GetExperience() == 0);
+    assert(TestPlayer.GetRequiredExperience() == 30);
+
+    // 잘못된 경험치 검사
+    TestPlayer.AddExperience(-10);
+
+    assert(TestPlayer.GetExperience() == 0);
+
+    // 일반 경험치 획득 검사
+    TestPlayer.AddExperience(20);
+
+    assert(TestPlayer.GetLevel() == 1);
+    assert(TestPlayer.GetExperience() == 20);
+
+    // 레벨업 경계값 검사
+    TestPlayer.AddExperience(10);
+
+    assert(TestPlayer.GetLevel() == 2);
+    assert(TestPlayer.GetExperience() == 0);
+    assert(TestPlayer.GetRequiredExperience() == 40);
+    assert(TestPlayer.GetPendingUpgradeCount() == 1);
+
+    // 연속 레벨업 및 초과 경험치 검사
+    TestPlayer.AddExperience(100);
+
+    assert(TestPlayer.GetLevel() == 4);
+    assert(TestPlayer.GetExperience() == 10);
+    assert(TestPlayer.GetRequiredExperience() == 60);
+    assert(TestPlayer.GetPendingUpgradeCount() == 3);
+
+    OutputDebugStringW(
+        L"[Test] 경험치 및 레벨업 검증 통과\n"
+    );
+
+#endif
 
     // 적 이미지 출력 비율
     constexpr float EnemyScale = 0.15f;
@@ -217,6 +268,9 @@ int Application::Run(
                 Title,
                 L"DietSurvivor | "
                 L"HP : %d / %d | "
+                L"LV : %d | "
+                L"EXP : %d / %d | "
+                L"Upgrade : %d | "
                 L"Kill : %zu | "
                 L"Enemy : %zu | "
                 L"Projectile : %zu | "
@@ -227,6 +281,10 @@ int Application::Run(
 
                 MainPlayer.GetHP(),
                 MainPlayer.GetMaxHP(),
+                MainPlayer.GetLevel(),
+                MainPlayer.GetExperience(),
+                MainPlayer.GetRequiredExperience(),
+                MainPlayer.GetPendingUpgradeCount(),
                 EnemySystem.GetKillCount(),
                 EnemySystem.GetEnemyCount(),
                 ProjectileSystem.GetProjectileCount(),
@@ -359,6 +417,16 @@ void Application::Update(float DeltaTime)
         MainPlayer.GetY(),
         EnemySystem
     );
+
+    // 적 처치로 획득한 경험치 확인
+    const int GainedExperience =
+        EnemySystem.ConsumePendingExperience();
+
+    // 플레이어에게 경험치 지급
+    if (GainedExperience > 0)
+    {
+        MainPlayer.AddExperience(GainedExperience);
+    }
 
     // 플레이어와 적의 충돌 처리
     CheckPlayerEnemyCollision();

@@ -21,6 +21,11 @@ void Player::Initialize(
     // 체력 초기화
     HP = MaxHP;
 
+    // 성장 정보 초기화
+    Level = 1;
+    Experience = 0;
+    PendingUpgradeCount = 0;
+
     // 이동 상태 초기화
     MovementState = EMovementState::Normal;
 
@@ -148,6 +153,46 @@ bool Player::TakeDamage(int Damage)
     );
 
     return true;
+}
+
+// 플레이어 경험치 획득 및 레벨업 처리
+void Player::AddExperience(int Amount)
+{
+    // 잘못된 경험치 획득 방지
+    if (Amount <= 0)
+    {
+        return;
+    }
+
+    // 사망한 상태에서는 경험치 획득 불가
+    if (IsDead())
+    {
+        return;
+    }
+
+    // 경험치 누적
+    Experience += Amount;
+
+    // 연속 레벨업 처리
+    while (Experience >= GetRequiredExperience())
+    {
+        // 현재 레벨업에 필요한 경험치 차감
+        Experience -= GetRequiredExperience();
+
+        // 플레이어 레벨 증가
+        ++Level;
+
+        // 강화 선택 기회 증가
+        ++PendingUpgradeCount;
+
+#ifdef _DEBUG
+
+        OutputDebugStringW(
+            L"[Player] Level Up!\n"
+        );
+
+#endif
+    }
 }
 
 // 키보드 입력으로 정규화된 이동 방향 계산

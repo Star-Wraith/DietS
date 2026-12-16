@@ -20,6 +20,9 @@ void EnemyManager::Initialize(
     // 누적 적 처치 수 초기화
     KillCount = 0;
 
+    // 지급 대기 경험치 초기화
+    PendingExperience = 0;
+
 #ifdef _DEBUG
 
     // 테스트용 적 오브젝트 풀
@@ -339,11 +342,26 @@ bool EnemyManager::ApplyProjectileDamage(
         // 누적 처치 수 증가
         ++KillCount;
 
+        // 지급할 경험치 누적
+        PendingExperience += EnemyExperience;
+
         // 사망한 적을 오브젝트 풀에 반환
         EnemyPool.ReleaseAt(*HitActiveIndex);
     }
 
     return true;
+}
+
+// 누적된 처치 경험치를 반환하고 초기화
+int EnemyManager::ConsumePendingExperience()
+{
+    // 지급할 경험치 저장
+    const int Experience = PendingExperience;
+
+    // 중복 지급 방지를 위한 초기화
+    PendingExperience = 0;
+
+    return Experience;
 }
 
 // 화면 외부 랜덤 위치에 적 생성

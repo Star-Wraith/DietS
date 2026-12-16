@@ -87,6 +87,9 @@ public:
         return KillCount;
     }
 
+    // 누적된 처치 경험치를 반환하고 초기화
+    int ConsumePendingExperience();
+
     // 현재 활성화된 적 개수 반환
     std::size_t GetEnemyCount() const
     {
@@ -149,4 +152,10 @@ private:
 
     // 누적 적 처치 수
     std::size_t KillCount = 0;
+
+    // 일반 적 처치 시 획득 경험치
+    static constexpr int EnemyExperience = 10;
+
+    // 플레이어에게 지급할 누적 경험치
+    int PendingExperience = 0;
 };
