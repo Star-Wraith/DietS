@@ -4,6 +4,8 @@
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
+#include <d2d1_1.h>
+#include <dwrite.h>
 
 /**
  * Renderer 클래스
@@ -17,6 +19,9 @@
  * - Viewport 설정
  * - 프레임 시작 및 종료
  * - 윈도우 크기 변경 처리
+ * - Direct2D 기반 UI 렌더링 관리
+ * - DirectWrite 기반 텍스트 출력 관리
+ * - Direct3D와 Direct2D의 BackBuffer 공유
  */
 class Renderer
 {
@@ -36,6 +41,34 @@ public:
 
     // 렌더링 종료
     HRESULT EndFrame();
+
+    // UI 렌더링 시작
+    void BeginUI();
+
+    // UI 렌더링 종료
+    HRESULT EndUI();
+
+    // 사각형 UI 출력
+    void DrawUIRect(
+        float X,
+        float Y,
+        float Width,
+        float Height,
+        UINT32 Color,
+        float Alpha = 1.0f,
+        float Radius = 0.0f
+    );
+
+    // UI 텍스트 출력
+    void DrawUIText(
+        const wchar_t* Text,
+        float X,
+        float Y,
+        float Width,
+        float Height,
+        UINT32 Color,
+        bool bLargeText = false
+    );
 
     // 윈도우 크기 변경
     HRESULT Resize(UINT Width, UINT Height);
@@ -74,6 +107,12 @@ private:
     // 렌더링 대상 생성
     HRESULT CreateRenderTarget();
 
+    // Direct2D 및 DirectWrite 초기화
+    HRESULT CreateUIResources();
+
+    // Direct2D 렌더링 대상 생성
+    HRESULT CreateUIRenderTarget();
+
 private:
     // 그래픽 리소스 생성
     Microsoft::WRL::ComPtr<ID3D11Device>
@@ -93,4 +132,32 @@ private:
 
     // 렌더링 영역
     D3D11_VIEWPORT Viewport = {};
+
+    // Direct2D 그래픽 장치
+    Microsoft::WRL::ComPtr<ID2D1Device>
+        D2DDevice;
+
+    // Direct2D 렌더링 명령 관리
+    Microsoft::WRL::ComPtr<ID2D1DeviceContext>
+        D2DContext;
+
+    // Direct2D 렌더링 대상
+    Microsoft::WRL::ComPtr<ID2D1Bitmap1>
+        D2DTargetBitmap;
+
+    // UI 색상 표현용 브러시
+    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>
+        UIBrush;
+
+    // DirectWrite 텍스트 생성 인터페이스
+    Microsoft::WRL::ComPtr<IDWriteFactory>
+        WriteFactory;
+
+    // 일반 UI 텍스트 서식
+    Microsoft::WRL::ComPtr<IDWriteTextFormat>
+        NormalTextFormat;
+
+    // 큰 제목용 텍스트 서식
+    Microsoft::WRL::ComPtr<IDWriteTextFormat>
+        LargeTextFormat;
 };

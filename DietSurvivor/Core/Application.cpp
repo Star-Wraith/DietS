@@ -444,6 +444,69 @@ int Application::Run(
         // 11. 게임 오브젝트 렌더링
         Render();
 
+        // 레벨업 상태에서 UI 출력
+        if (GetGameState() == EGameState::LevelUp)
+        {
+            // UI 렌더링 시작
+            GraphicsRenderer.BeginUI();
+
+            const float UIWidth =
+                GraphicsRenderer.GetWidth();
+
+            const float UIHeight =
+                GraphicsRenderer.GetHeight();
+
+            // 화면 전체를 어둡게 처리
+            GraphicsRenderer.DrawUIRect(
+                0.0f,
+                0.0f,
+                UIWidth,
+                UIHeight,
+                0x000000,
+                0.65f
+            );
+
+            // 테스트용 UI 패널
+            GraphicsRenderer.DrawUIRect(
+                UIWidth * 0.5f - 250.0f,
+                UIHeight * 0.5f - 100.0f,
+                500.0f,
+                200.0f,
+                0x182235,
+                1.0f,
+                20.0f
+            );
+
+            // 레벨업 제목 출력
+            GraphicsRenderer.DrawUIText(
+                L"레벨 업!",
+                0.0f,
+                UIHeight * 0.5f - 70.0f,
+                UIWidth,
+                70.0f,
+                0xFFD166,
+                true
+            );
+
+            // 한글 출력 테스트
+            GraphicsRenderer.DrawUIText(
+                L"강화할 아이템을 선택하세요",
+                0.0f,
+                UIHeight * 0.5f,
+                UIWidth,
+                60.0f,
+                0xFFFFFF
+            );
+
+            // UI 렌더링 종료
+            Result = GraphicsRenderer.EndUI();
+
+            if (FAILED(Result))
+            {
+                return ShowGraphicsError(Result);
+            }
+        }
+
         // 12. 렌더링 결과 출력
         Result = GraphicsRenderer.EndFrame();
 
