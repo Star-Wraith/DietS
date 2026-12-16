@@ -29,21 +29,6 @@ class Input;
  */
 class Player
 {
-private:
-    // 플레이어 이동 상태
-    enum class EMovementState
-    {
-        Normal,
-        Rolling
-    };
-
-    // 2차원 이동 방향
-    struct FDirection
-    {
-        float X = 0.0f;
-        float Y = 0.0f;
-    };
-
 public:
     // 플레이어 초기화
     void Initialize(
@@ -67,6 +52,14 @@ public:
 
     // 플레이어 경험치 획득 및 레벨업 처리
     void AddExperience(int Amount);
+
+    // 강화 선택 기회 1회 소비
+    bool ConsumePendingUpgrade();
+
+    // 패시브 강화 보너스 적용
+    void ApplyUpgradeBonuses(
+        const FUpgradeBonuses& Bonuses
+    );
 
     // 현재 레벨 반환
     int GetLevel() const
@@ -98,14 +91,6 @@ public:
     {
         return PendingUpgradeCount > 0;
     }
-
-    // 강화 선택 기회 1회 소비
-    bool ConsumePendingUpgrade();
-
-    // 패시브 강화 보너스 적용
-    void ApplyUpgradeBonuses(
-        const FUpgradeBonuses& Bonuses
-    );
 
     // 현재 이동 속도 반환
     float GetMoveSpeed() const
@@ -179,6 +164,20 @@ public:
     }
 
 private:
+    // 플레이어 이동 상태
+    enum class EMovementState
+    {
+        Normal,
+        Rolling
+    };
+
+    // 2차원 이동 방향
+    struct FDirection
+    {
+        float X = 0.0f;
+        float Y = 0.0f;
+    };
+
     // 키보드 입력으로 이동 방향 계산
     FDirection GetMoveDirection(
         const Input& InputSystem
@@ -205,7 +204,27 @@ private:
         float ScreenHeight
     );
 
-private:
+    // 기본 최대 체력
+    static constexpr int BaseMaxHP = 100;
+
+    // 최초 레벨업 필요 경험치
+    static constexpr int BaseRequiredExperience = 30;
+
+    // 레벨당 필요 경험치 증가량
+    static constexpr int ExperienceIncrease = 10;
+
+    // 피격 후 무적 지속 시간
+    static constexpr float HitInvincibleTime = 1.0f;
+
+    // 기본 이동 속도
+    static constexpr float BaseMoveSpeed = 300.0f;
+
+    // 구르기 관련 설정값
+    static constexpr float RollSpeed = 900.0f;
+    static constexpr float RollDuration = 0.2f;
+    static constexpr float RollCooldown = 1.0f;
+    static constexpr float RollInvincibleTime = 0.15f;
+
     // 플레이어 중심 좌표
     float X = 0.0f;
     float Y = 0.0f;
@@ -216,9 +235,6 @@ private:
 
     // 플레이어 충돌 반지름
     float CollisionRadius = 25.0f;
-
-    // 기본 최대 체력
-    static constexpr int BaseMaxHP = 100;
 
     // 강화가 적용된 최대 체력
     int MaxHP = BaseMaxHP;
@@ -232,20 +248,8 @@ private:
     // 현재 보유 경험치
     int Experience = 0;
 
-    // 최초 레벨업 필요 경험치
-    static constexpr int BaseRequiredExperience = 30;
-
-    // 레벨당 필요 경험치 증가량
-    static constexpr int ExperienceIncrease = 10;
-
     // 아직 사용하지 않은 강화 선택 횟수
     int PendingUpgradeCount = 0;
-
-    // 피격 후 무적 지속 시간
-    static constexpr float HitInvincibleTime = 1.0f;
-
-    // 기본 이동 속도
-    static constexpr float BaseMoveSpeed = 300.0f;
 
     // 강화가 적용된 이동 속도
     float MoveSpeed = BaseMoveSpeed;
@@ -260,12 +264,6 @@ private:
     // 구르기 시작 시 고정되는 방향
     FDirection RollDirection;
 
-    // 구르기 관련 설정값
-    static constexpr float RollSpeed = 900.0f;
-    static constexpr float RollDuration = 0.2f;
-    static constexpr float RollCooldown = 1.0f;
-    static constexpr float RollInvincibleTime = 0.15f;
-
     // 남은 구르기 시간
     float RollTimer = 0.0f;
 
@@ -277,6 +275,4 @@ private:
 
     // 남은 피격 무적 시간
     float HitInvincibleTimer = 0.0f;
-
-
 };

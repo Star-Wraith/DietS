@@ -89,7 +89,6 @@ private:
     // 알파 블렌딩 상태 생성
     HRESULT CreateBlendState();
 
-private:
     // 그래픽 리소스 생성 인터페이스
     Microsoft::WRL::ComPtr<ID3D11Device>
         Device;

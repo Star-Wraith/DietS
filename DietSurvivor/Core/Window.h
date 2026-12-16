@@ -55,7 +55,6 @@ private:
         LPARAM LParam
     );
 
-private:
     // 외부에서 소유하고 있는 입력 시스템 참조
     Input& InputSystem;
 

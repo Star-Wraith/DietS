@@ -81,14 +81,14 @@ public:
         int Damage
     );
 
+    // 누적된 처치 경험치를 반환하고 초기화
+    int ConsumePendingExperience();
+
     // 누적 적 처치 수 반환
     std::size_t GetKillCount() const
     {
         return KillCount;
     }
-
-    // 누적된 처치 경험치를 반환하고 초기화
-    int ConsumePendingExperience();
 
     // 현재 활성화된 적 개수 반환
     std::size_t GetEnemyCount() const
@@ -123,15 +123,6 @@ private:
         float ScreenHeight
     );
 
-private:
-    // 적 오브젝트 풀
-    TObjectPool<Enemy> EnemyPool;
-
-    // 난수 생성 엔진
-    std::mt19937 RandomEngine{
-        std::random_device{}()
-    };
-
     // 적 생성 관련 설정값
     static constexpr float SpawnInterval = 1.0f;
     static constexpr float SpawnMargin = 20.0f;
@@ -143,6 +134,17 @@ private:
     static constexpr float EnemyMoveSpeed = 100.0f;
     static constexpr int EnemyMaxHP = 30;
 
+    // 일반 적 처치 시 획득 경험치
+    static constexpr int EnemyExperience = 10;
+
+    // 적 오브젝트 풀
+    TObjectPool<Enemy> EnemyPool;
+
+    // 난수 생성 엔진
+    std::mt19937 RandomEngine{
+        std::random_device{}()
+    };
+
     // 적 이미지 크기
     float EnemyWidth = 0.0f;
     float EnemyHeight = 0.0f;
@@ -152,9 +154,6 @@ private:
 
     // 누적 적 처치 수
     std::size_t KillCount = 0;
-
-    // 일반 적 처치 시 획득 경험치
-    static constexpr int EnemyExperience = 10;
 
     // 플레이어에게 지급할 누적 경험치
     int PendingExperience = 0;

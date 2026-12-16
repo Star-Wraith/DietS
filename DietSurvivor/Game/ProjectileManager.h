@@ -41,6 +41,11 @@ public:
         EnemyManager& EnemySystem
     );
 
+    // 무기 강화 보너스 적용
+    void ApplyUpgradeBonuses(
+        const FUpgradeBonuses& Bonuses
+    );
+
     // 현재 활성화된 투사체 개수 반환
     std::size_t GetProjectileCount() const
     {
@@ -74,11 +79,6 @@ public:
     {
         return AttackCooldownTimer;
     }
-
-    // 무기 강화 보너스 적용
-    void ApplyUpgradeBonuses(
-        const FUpgradeBonuses& Bonuses
-    );
 
     // 현재 공격력 반환
     int GetAttackDamage() const
@@ -132,13 +132,6 @@ private:
         EnemyManager& EnemySystem
     );
 
-private:
-    // 투사체 오브젝트 풀
-    TObjectPool<Projectile> ProjectilePool;
-
-    // 기본 투사체 능력치
-    FProjectileStats ProjectileStats;
-
     // 최대 투사체 개수
     static constexpr std::size_t MaxProjectileCount = 100;
 
@@ -148,17 +141,23 @@ private:
     // 최소 공격 간격
     static constexpr float MinAttackInterval = 0.1f;
 
-    // 강화가 적용된 공격 간격
-    float AttackInterval = BaseAttackInterval;
-
     // 기본 투사체 발사 개수
     static constexpr int BaseProjectileCount = 1;
 
-    // 한 번의 공격으로 발사하는 투사체 개수
-    int ProjectilesPerAttack = BaseProjectileCount;
-
     // 추가 투사체 사이의 각도
     static constexpr float SpreadAngleDegrees = 12.0f;
+
+    // 투사체 오브젝트 풀
+    TObjectPool<Projectile> ProjectilePool;
+
+    // 기본 투사체 능력치
+    FProjectileStats ProjectileStats;
+
+    // 강화가 적용된 공격 간격
+    float AttackInterval = BaseAttackInterval;
+
+    // 한 번의 공격으로 발사하는 투사체 개수
+    int ProjectilesPerAttack = BaseProjectileCount;
 
     // 짝수 개 발사 시 추가 투사체 방향 전환
     bool bFlipSpread = false;

@@ -120,7 +120,6 @@ private:
     // Direct2D 렌더링 대상 생성
     HRESULT CreateUIRenderTarget();
 
-private:
     // 그래픽 리소스 생성
     Microsoft::WRL::ComPtr<ID3D11Device>
         Device;

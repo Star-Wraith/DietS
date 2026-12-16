@@ -43,6 +43,9 @@
  */
 class Application
 {
+public:
+    // 프로그램 초기화 및 실행
+    int Run(HINSTANCE InstanceHandle, int ShowCommand);
 
 private:
     // 게임의 현재 진행 상태
@@ -53,19 +56,11 @@ private:
         GameOver    // 게임 종료
     };
 
-public:
-    // 프로그램 초기화 및 실행
-    int Run(HINSTANCE InstanceHandle, int ShowCommand);
-
-private:
     // 테스트 이미지 로드
     HRESULT LoadTestTexture();
 
     // 게임 로직 업데이트
     void Update(float DeltaTime);
-
-    // 현재 게임 진행 상태 반환
-    EGameState GetGameState() const;
 
     // 일반 게임 진행 상태 업데이트
     void UpdatePlaying(float DeltaTime);
@@ -75,9 +70,6 @@ private:
 
     // 현재 획득한 강화 효과를 각 게임 시스템에 적용
     void ApplyUpgradeBonuses();
-
-    // 현재 게임 상태에 해당하는 문자열 반환
-    const wchar_t* GetGameStateText() const;
 
     // 플레이어와 적의 충돌 처리
     void CheckPlayerEnemyCollision();
@@ -104,7 +96,15 @@ private:
 
 #endif
 
-private:
+    // 현재 게임 진행 상태 반환
+    EGameState GetGameState() const;
+
+    // 현재 게임 상태에 해당하는 문자열 반환
+    const wchar_t* GetGameStateText() const;
+
+    // 적 접촉 시 기본 데미지
+    static constexpr int EnemyContactDamage = 10;
+
     // 키보드 입력 상태 관리
     Input InputSystem;
 
@@ -125,7 +125,7 @@ private:
 
     // 스프라이트 출력 테스트용 텍스처
     Texture TestTexture;
-    
+
     // 플레이어 객체
     Player MainPlayer;
 
@@ -140,7 +140,4 @@ private:
 
     // 이전 프레임의 적 충돌 상태
     bool bWasTouchingEnemy = false;
-
-    // 적 접촉 시 기본 데미지
-    static constexpr int EnemyContactDamage = 10;
 };

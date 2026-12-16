@@ -25,6 +25,13 @@ Enemy TestEnemy;
 EMovementState MovementState = EMovementState::Normal;
 ```
 
+## 클래스 선언 순서
+
+- 접근 지정자는 `public:` → `protected:` → `private:` 순으로 각각 한 번만 쓴다. 해당하는 멤버가 없는 구역은 생략한다.
+- 각 구역에서는 내부 열거형과 구조체, 생성자와 소멸자, 일반 멤버 함수, 조회·설정 함수, 정적 상수, 멤버 변수 순으로 선언한다.
+- 같은 접근 권한 안에서는 빈 줄과 역할을 설명하는 주석으로 묶음을 구분한다.
+- 멤버 변수는 선언 순서대로 초기화된다. 예를 들어 [Application.h](DietSurvivor/Core/Application.h)에서는 `InputSystem`을 먼저 선언하고, 이를 참조하는 `MainWindow`를 그 뒤에 선언한다.
+
 ## 매개변수와 멤버 구분
 
 - 멤버나 타입과 이름이 겹치는 입력에는 `In`을 붙인다. `StartX`, `DeltaTime`처럼 의미가 분명하면 그대로 쓴다.
