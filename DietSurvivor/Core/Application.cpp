@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <cassert>
 #include <algorithm>
+#include <cmath>
 #include "../Game/UpgradeData.h"
 
 namespace
@@ -326,6 +327,81 @@ int Application::Run(
 
     OutputDebugStringW(
         L"[Test] 강화 시스템 검증 통과\n"
+    );
+
+    // 모든 강화를 획득한 상태의 보너스 계산
+    const FUpgradeBonuses MaxBonuses =
+        TestUpgradeSystem.CalculateBonuses();
+
+    // 테스트용 플레이어 초기화
+    TestPlayer.Initialize(
+        640.0f,
+        360.0f,
+        50.0f,
+        50.0f
+    );
+
+    // 체력이 60인 상태에서 최대 체력 강화
+    const bool bDamaged = TestPlayer.TakeDamage(40);
+
+    assert(bDamaged);
+
+    // 전체 강화 효과 적용
+    TestPlayer.ApplyUpgradeBonuses(MaxBonuses);
+
+    // 최대 체력 및 이동 속도 검사
+    assert(TestPlayer.GetMaxHP() == 200);
+    assert(TestPlayer.GetHP() == 160);
+    assert(TestPlayer.GetMoveSpeed() == 450.0f);
+
+    // 같은 보너스를 다시 적용해도
+    // 추가 회복이 발생하지 않아야 한다.
+    TestPlayer.ApplyUpgradeBonuses(MaxBonuses);
+
+    assert(TestPlayer.GetHP() == 160);
+
+    // 테스트용 투사체 관리 시스템
+    ProjectileManager TestProjectiles;
+
+    TestProjectiles.Initialize();
+
+    // 강화 효과 중복 적용 검사
+    TestProjectiles.ApplyUpgradeBonuses(MaxBonuses);
+    TestProjectiles.ApplyUpgradeBonuses(MaxBonuses);
+
+    // 최종 공격력 검사
+    assert(TestProjectiles.GetAttackDamage() == 35);
+
+    // 최대 투사체 개수 검사
+    assert(
+        TestProjectiles.GetProjectilesPerAttack() == 3
+    );
+
+    // 최종 공격 간격 검사
+    assert(
+        std::abs(
+            TestProjectiles.GetAttackInterval() - 0.25f
+        ) < 0.0001f
+    );
+
+    // 공격 간격 감소량이 지나치게 큰 경우
+    FUpgradeBonuses ExtremeBonuses{};
+
+    ExtremeBonuses.AttackIntervalReduction = 1.0f;
+
+    TestProjectiles.ApplyUpgradeBonuses(
+        ExtremeBonuses
+    );
+
+    // 최소 공격 간격 제한 검사
+    assert(
+        std::abs(
+            TestProjectiles.GetAttackInterval() - 0.1f
+        ) < 0.0001f
+    );
+
+    OutputDebugStringW(
+        L"[Test] 성장 시스템 통합 검증 통과\n"
     );
 
 #endif
