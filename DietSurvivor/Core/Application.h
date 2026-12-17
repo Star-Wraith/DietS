@@ -12,6 +12,7 @@
 #include "../Game/ProjectileManager.h"
 #include "../Game/UpgradeManager.h"
 #include "../Game/WeaponManager.h"
+#include "../Game/World.h"
 
 /**
  * Application 클래스
@@ -54,11 +55,14 @@ private:
      *
      * 프레임마다 Application::GetGameState가 어떤 입력과 갱신을 처리할지 결정한다.
      * 사망과 승리를 레벨업보다 먼저 확인하므로 전투가 끝난 뒤 강화 화면이 열리지 않는다.
-     * 생존 시간과 무기 쿨타임은 Playing 상태에서만 흐른다.
+     * 생존 시간과 무기 쿨타임은 Playing과 BossBattle에서만 흐른다.
      */
     enum class EGameState
     {
-        Playing,    // 게임 진행 중
+        Title,      // 첫 화면에서 시작 입력 대기
+        Playing,    // 일반 웨이브 진행
+        BossBattle, // 보스가 살아 있는 동안의 전투
+        Paused,     // 게임 진행을 멈추고 재개 입력 대기
         LevelUp,    // 레벨업 및 강화 선택 중
         Victory,    // 최종 보스 처치
         GameOver    // 플레이어 사망
@@ -66,6 +70,9 @@ private:
 
     // 테스트 이미지 로드
     HRESULT LoadTestTexture();
+
+    // 새 판의 전투 상태만 초기화하고 로드한 그래픽 리소스는 유지한다.
+    void StartRun();
 
     // 게임 로직 업데이트
     void Update(float DeltaTime);
@@ -80,7 +87,8 @@ private:
     void ApplyUpgradeBonuses();
 
     // 게임 오브젝트 렌더링
-    void Render();
+    HRESULT Render();
+    void RenderOverlay(EGameState State);
 
     void RenderWeapons();
 
@@ -103,6 +111,10 @@ private:
 
 #endif
 
+    // 현재 창 크기와 플레이어 위치에 맞는 월드 영역을 구한다.
+    FWorldView GetView() const;
+    bool IsInCombat() const;
+
     // 현재 게임 진행 상태 반환
     EGameState GetGameState() const;
 
@@ -123,6 +135,10 @@ private:
 
     // 프레임 시간 관리
     Timer FrameTimer;
+
+    // 타이틀과 일시정지는 입력으로 전환하고 나머지 상태는 전투 결과에서 판정한다.
+    bool bTitle = true;
+    bool bPaused = false;
 
     // 실제 게임이 진행된 누적 시간
     double SurvivalTime = 0.0;

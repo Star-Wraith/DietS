@@ -166,6 +166,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClInclude Include="Core\Window.h" />
     <ClInclude Include="Game\Collision.h" />
     <ClInclude Include="Game\EnemyData.h" />
+    <ClInclude Include="Game\World.h" />
     <ClInclude Include="Game\Enemy.h" />
     <ClInclude Include="Game\EnemyManager.h" />
     <ClInclude Include="Game\Player.h" />
@@ -176,6 +177,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClInclude Include="Game\UpgradeManager.h" />
     <ClInclude Include="Graphics\ColorShader.h" />
     <ClInclude Include="Graphics\EnemyRenderer.h" />
+    <ClInclude Include="Graphics\WorldRenderer.h" />
     <ClInclude Include="Graphics\Renderer.h" />
     <ClInclude Include="Graphics\SpriteRenderer.h" />
     <ClInclude Include="Graphics\Texture.h" />
@@ -185,6 +187,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClCompile Include="Core\Application.cpp" />
     <ClCompile Include="Core\Timer.cpp" />
     <ClCompile Include="Core\Window.cpp" />
+    <ClCompile Include="Game\World.cpp" />
     <ClCompile Include="Game\Enemy.cpp" />
     <ClCompile Include="Game\EnemyManager.cpp" />
     <ClCompile Include="Game\Player.cpp" />
@@ -194,6 +197,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClCompile Include="Game\UpgradeManager.cpp" />
     <ClCompile Include="Graphics\ColorShader.cpp" />
     <ClCompile Include="Graphics\EnemyRenderer.cpp" />
+    <ClCompile Include="Graphics\WorldRenderer.cpp" />
     <ClCompile Include="Graphics\Renderer.cpp" />
     <ClCompile Include="Graphics\SpriteRenderer.cpp" />
     <ClCompile Include="Graphics\Texture.cpp" />

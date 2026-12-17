@@ -39,6 +39,9 @@ public:
     // 렌더링 시작
     void BeginFrame();
 
+    // Direct2D 배경 위에 Direct3D 스프라이트를 그리기 위해 기존 화면을 다시 연결한다.
+    void BindFrameTarget();
+
     // 렌더링 종료
     HRESULT EndFrame();
 

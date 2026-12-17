@@ -1,5 +1,6 @@
 #include "Application.h"
 #include "../Graphics/EnemyRenderer.h"
+#include "../Graphics/WorldRenderer.h"
 
 #include <cwchar>
 #include <filesystem>
@@ -79,22 +80,20 @@ int Application::Run(
         return ShowGraphicsError(Result);
     }
 
-    // 플레이어 이미지 출력 비율
-    constexpr float PlayerScale = 0.25f;
-
-    // 플레이어 초기화
-    MainPlayer.Initialize(
-        GraphicsRenderer.GetWidth() * 0.5f,
-        GraphicsRenderer.GetHeight() * 0.5f,
-        static_cast<float>(
-            TestTexture.GetWidth()
-            ) * PlayerScale,
-        static_cast<float>(
-            TestTexture.GetHeight()
-            ) * PlayerScale
-    );
 
 #ifdef _DEBUG
+
+    // 월드 중앙, 모서리, 나무를 통과하는 긴 이동을 시작 시 함께 검사한다.
+    const auto CenterView = World::Follow(World::Center, World::Center, 1280, 720);
+    assert(CenterView.X == World::Center - 640 && CenterView.Y == World::Center - 360);
+    const auto CornerView = World::Follow(20, World::Size - 20, 1280, 720);
+    assert(CornerView.X == 0 && CornerView.Y == World::Size - 720);
+    const auto Tree = World::TreeAt(0, 0);
+    const FCircle Start{ Tree.X - 100, Tree.Y, 25 };
+    const auto Rolled = World::ResolveMove(Start, Tree.X + 80, Tree.Y);
+    const auto Dashed = World::DashEnd(Start, Tree.X + 80, Tree.Y);
+    assert(Rolled.X < Tree.X && !Collision::Intersects(Rolled, Tree));
+    assert(Dashed.X < Tree.X && !Collision::Intersects(Dashed, Tree));
 
     // 성장 시스템 검증용 플레이어
     Player TestPlayer;
@@ -228,15 +227,6 @@ int Application::Run(
 
 #endif
 
-    EnemySystem.Initialize();
-
-    // 투사체 관리 시스템 초기화
-    ProjectileSystem.Initialize();
-
-    // 강화 관리 시스템 초기화
-    UpgradeSystem.Initialize();
-    WeaponSystem.Initialize(UpgradeSystem);
-    ApplyUpgradeBonuses();
 
     // 5. 윈도우 표시
     MainWindow.Show(ShowCommand);
@@ -331,19 +321,8 @@ int Application::Run(
         // 10. 렌더링 시작
         GraphicsRenderer.BeginFrame();
 
-        // 11. 게임 오브젝트 렌더링
-        Render();
-
-        // 12. 무기와 레벨업 선택 화면 렌더링
-        GraphicsRenderer.BeginUI();
-        EnemyRenderer::DrawEnemies(GraphicsRenderer, EnemySystem);
-        RenderWeapons();
-        EnemyRenderer::DrawStatus(GraphicsRenderer, EnemySystem, SurvivalTime);
-        if (GetGameState() == EGameState::LevelUp && UpgradeSystem.HasChoices())
-        {
-            RenderLevelUpUI();
-        }
-        Result = GraphicsRenderer.EndUI();
+        // 11. 월드와 화면 UI 렌더링
+        Result = Render();
         if (FAILED(Result))
         {
             return ShowGraphicsError(Result);
@@ -356,11 +335,17 @@ int Application::Run(
             return ShowGraphicsError(Result);
         }
 
-        // 13. 약 0.2초마다 윈도우 제목 갱신
+        // 12. 약 0.2초마다 윈도우 제목 갱신
         TitleElapsedTime += FrameTimer.GetRawDeltaTime();
 
         if (TitleElapsedTime >= 0.2)
         {
+            if (bTitle)
+            {
+                SetWindowTextW(MainWindow.GetHandle(), L"DietSurvivor");
+                TitleElapsedTime = 0.0;
+                continue;
+            }
             wchar_t Title[256] = {};
 
             swprintf_s(
@@ -806,9 +791,48 @@ void Application::RenderUpgradeCard(
     );
 }
 
+// 한 판에 속하는 상태는 이 함수에서 함께 초기화한다.
+// 타이틀에서 시작하거나 결과 화면에서 재시작해도 같은 절차를 거친다.
+void Application::StartRun()
+{
+    bTitle = false;
+    bPaused = false;
+    SurvivalTime = 0.0;
+    constexpr float PlayerScale = 0.25f;
+    MainPlayer.Initialize(World::Center, World::Center,
+        TestTexture.GetWidth() * PlayerScale, TestTexture.GetHeight() * PlayerScale);
+    EnemySystem.Initialize();
+    ProjectileSystem.Initialize();
+    UpgradeSystem.Initialize();
+    WeaponSystem.Initialize(UpgradeSystem);
+    ApplyUpgradeBonuses();
+    FrameTimer.ResetFrameTime();
+}
+
+FWorldView Application::GetView() const
+{
+    return World::Follow(bTitle ? World::Center : MainPlayer.GetX(),
+        bTitle ? World::Center : MainPlayer.GetY(), GraphicsRenderer.GetWidth(), GraphicsRenderer.GetHeight());
+}
+
+bool Application::IsInCombat() const
+{
+    const auto State = GetGameState();
+    return State == EGameState::Playing || State == EGameState::BossBattle;
+}
+
 // 현재 게임 진행 상태 반환
 Application::EGameState Application::GetGameState() const
 {
+    if (bTitle)
+    {
+        return EGameState::Title;
+    }
+    if (bPaused)
+    {
+        return EGameState::Paused;
+    }
+
     // 플레이어 사망 상태를 최우선으로 처리
     if (MainPlayer.IsDead())
     {
@@ -826,8 +850,8 @@ Application::EGameState Application::GetGameState() const
         return EGameState::LevelUp;
     }
 
-    // 일반 게임 진행 상태
-    return EGameState::Playing;
+    // 카드 선택과 일시정지가 끝나면 현재 보스의 생존 여부로 복귀할 전투를 정한다.
+    return EnemySystem.GetBoss() ? EGameState::BossBattle : EGameState::Playing;
 }
 
 // 게임 로직 업데이트
@@ -846,6 +870,38 @@ void Application::Update(float DeltaTime)
         return;
     }
 
+    const auto State = GetGameState();
+    if (State == EGameState::Title)
+    {
+        if (InputSystem.IsKeyPressed(VK_RETURN))
+        {
+            StartRun();
+        }
+        return;
+    }
+    if (State == EGameState::Victory || State == EGameState::GameOver)
+    {
+        if (InputSystem.IsKeyPressed('R'))
+        {
+            StartRun();
+        }
+        else if (InputSystem.IsKeyPressed('T'))
+        {
+            bTitle = true;
+        }
+        return;
+    }
+    if (InputSystem.IsKeyPressed('P') && (IsInCombat() || bPaused))
+    {
+        bPaused = !bPaused;
+        FrameTimer.ResetFrameTime();
+        return;
+    }
+    if (bPaused)
+    {
+        return;
+    }
+
 #ifdef _DEBUG
 
     // F2 키 입력 시 오브젝트 풀 통계 출력
@@ -855,7 +911,7 @@ void Application::Update(float DeltaTime)
     }
 
     // 실제 생성 규칙을 그대로 사용하고 생존 시간만 앞으로 이동한다.
-    if (GetGameState() == EGameState::Playing)
+    if (IsInCombat())
     {
         constexpr double WarningStart = EnemyData::BossSeconds - EnemyData::WarningSeconds;
         if (InputSystem.IsKeyPressed(VK_F4) && SurvivalTime < WarningStart)
@@ -875,7 +931,7 @@ void Application::Update(float DeltaTime)
 
     // F3 키 입력 시 레벨업 테스트 경험치 지급
     if (InputSystem.IsKeyPressed(VK_F3) &&
-        GetGameState() == EGameState::Playing)
+        IsInCombat())
     {
         MainPlayer.AddExperience(100);
     }
@@ -886,6 +942,7 @@ void Application::Update(float DeltaTime)
     switch (GetGameState())
     {
     case EGameState::Playing:
+    case EGameState::BossBattle:
         UpdatePlaying(DeltaTime);
         break;
 
@@ -893,6 +950,8 @@ void Application::Update(float DeltaTime)
         UpdateLevelUp();
         break;
 
+    case EGameState::Title:
+    case EGameState::Paused:
     case EGameState::Victory:
     case EGameState::GameOver:
         break;
@@ -912,29 +971,14 @@ void Application::Update(float DeltaTime)
 // 일반 게임 진행 상태 업데이트
 void Application::UpdatePlaying(float DeltaTime)
 {
-    // 실제 게임 진행 시간 누적
     SurvivalTime += DeltaTime;
 
-    // 현재 화면 크기 획득
-    const float ScreenWidth =
-        GraphicsRenderer.GetWidth();
-
-    const float ScreenHeight =
-        GraphicsRenderer.GetHeight();
-
+    // 이동과 충돌은 월드 좌표에서 처리하고 카메라는 이동 후 위치를 따라간다.
     const auto PlayerStart = MainPlayer.GetCollisionCircle();
-
-    // 플레이어 상태 업데이트
-    MainPlayer.Update(
-        DeltaTime,
-        InputSystem,
-        ScreenWidth,
-        ScreenHeight
-    );
-
+    MainPlayer.Update(DeltaTime, InputSystem);
     const auto PlayerEnd = MainPlayer.GetCollisionCircle();
     const int ShotDamage = EnemySystem.Update(
-        DeltaTime, SurvivalTime, PlayerStart, PlayerEnd, ScreenWidth, ScreenHeight);
+        DeltaTime, SurvivalTime, PlayerStart, PlayerEnd, GetView());
 
     // 기존 투사체를 먼저 움직여 새로 발사된 탄이 같은 프레임에 이동하지 않게 한다.
     ProjectileSystem.Update(DeltaTime, EnemySystem);
@@ -1019,6 +1063,12 @@ const wchar_t* Application::GetGameStateText() const
 {
     switch (GetGameState())
     {
+    case EGameState::Title:
+        return L"TITLE";
+    case EGameState::Paused:
+        return L"PAUSED";
+    case EGameState::BossBattle:
+        return L"BOSS BATTLE";
     case EGameState::Playing:
         return MainPlayer.IsInvincible()
             ? L"INVINCIBLE"
@@ -1038,30 +1088,108 @@ const wchar_t* Application::GetGameStateText() const
 }
 
 
-// 게임 오브젝트 렌더링
-void Application::Render()
+// 바닥과 적, 플레이어, 공격 효과, 화면 UI 순으로 그린다.
+HRESULT Application::Render()
 {
-    // 현재 화면 크기 획득
-    const float ScreenWidth =
-        GraphicsRenderer.GetWidth();
+    const auto View = GetView();
+    const auto State = GetGameState();
+    GraphicsRenderer.BeginUI();
+    GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
+    WorldRenderer::Draw(GraphicsRenderer, View);
+    if (State != EGameState::Title)
+    {
+        EnemyRenderer::DrawEnemies(GraphicsRenderer, EnemySystem);
+        const HRESULT Result = GraphicsRenderer.EndUI();
+        if (FAILED(Result))
+        {
+            return Result;
+        }
 
-    const float ScreenHeight =
-        GraphicsRenderer.GetHeight();
+        // Direct3D 스프라이트는 화면 좌표를 받으므로 카메라 원점을 한 번만 뺀다.
+        GraphicsRenderer.BindFrameTarget();
+        SpriteDrawer.Begin(View.Width, View.Height);
+        SpriteDrawer.Draw(TestTexture, MainPlayer.GetX() - View.X, MainPlayer.GetY() - View.Y,
+            MainPlayer.GetWidth(), MainPlayer.GetHeight());
 
-    // 스프라이트 공통 렌더링 상태 설정
-    SpriteDrawer.Begin(
-        ScreenWidth,
-        ScreenHeight
-    );
+        GraphicsRenderer.BeginUI();
+        GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
+        RenderWeapons();
+    }
 
-    // 플레이어 렌더링
-    SpriteDrawer.Draw(
-        TestTexture,
-        MainPlayer.GetX(),
-        MainPlayer.GetY(),
-        MainPlayer.GetWidth(),
-        MainPlayer.GetHeight()
-    );
+    // 카메라 이동이 상태 표시와 카드 위치에 영향을 주지 않도록 변환을 복원한다.
+    GraphicsRenderer.SetUITransform(1.0f, 0.0f, 0.0f);
+    if (IsInCombat())
+    {
+        EnemyRenderer::DrawStatus(GraphicsRenderer, EnemySystem, SurvivalTime);
+    }
+    if (State == EGameState::LevelUp)
+    {
+        RenderLevelUpUI();
+    }
+    else
+    {
+        RenderOverlay(State);
+    }
+    return GraphicsRenderer.EndUI();
+}
+
+void Application::RenderOverlay(EGameState State)
+{
+    const float Width = GraphicsRenderer.GetWidth();
+    const float Height = GraphicsRenderer.GetHeight();
+    const float Scale = (std::min)(Width / 1280.0f, Height / 720.0f);
+    wchar_t Text[128]{};
+    if (IsInCombat())
+    {
+        // 1차 상태 표시. 상세 HUD는 DAY 11에서 확장한다.
+        GraphicsRenderer.SetUITransform(Scale, 12.0f * Scale, Height - 60.0f * Scale);
+        GraphicsRenderer.DrawUIRect(0, 0, 354, 48, 0x10212B, 0.9f, 12);
+        swprintf_s(Text, L"HP  %d / %d      여분 목숨  %d",
+            MainPlayer.GetHP(), MainPlayer.GetMaxHP(), MainPlayer.GetExtraLives());
+        GraphicsRenderer.DrawUIText(Text, 0, 0, 354, 48, 0xF8FFF2);
+        if (MainPlayer.IsReviving())
+        {
+            GraphicsRenderer.DrawUIRect(368, 0, 230, 48, 0x10212B, 0.9f, 12);
+            GraphicsRenderer.DrawUIText(L"부활!  잠시 무적", 368, 0, 230, 48, 0xFFEF92);
+        }
+        return;
+    }
+
+    const bool bStart = State == EGameState::Title;
+    const bool bPause = State == EGameState::Paused;
+    const bool bWin = State == EGameState::Victory;
+    const UINT32 Accent = State == EGameState::GameOver ? 0xFF947A : 0xA7F7A1;
+    GraphicsRenderer.DrawUIRect(0, 0, Width, Height, 0x071A22, 0.55f);
+    GraphicsRenderer.SetUITransform(Scale, (Width - 640 * Scale) * 0.5f, (Height - 394 * Scale) * 0.5f);
+    GraphicsRenderer.DrawUIRect(0, 9, 640, 394, 0x061520, 0.43f, 30);
+    GraphicsRenderer.DrawUIRect(0, 0, 640, 394, 0x102532, 0.98f, 30);
+
+    // 토마토 문양과 제목
+    GraphicsRenderer.DrawCircle(320, 53, 21, 0xFF655A);
+    GraphicsRenderer.DrawLine(320, 38, 306, 26, 7, Accent, 1);
+    GraphicsRenderer.DrawLine(320, 38, 336, 27, 7, Accent, 1);
+    GraphicsRenderer.DrawCircle(312, 49, 3, 0xFFD2A7);
+    const wchar_t* Title = bStart ? L"DIET SURVIVOR" :
+        (bPause ? L"일시정지" : (bWin ? L"최종 보스 처치!  승리" : L"게임 오버"));
+    GraphicsRenderer.DrawUIText(Title, 0, 83, 640, 60, Accent, true);
+    if (bStart)
+    {
+        swprintf_s(Text, L"공원에서 15분을 버티고 대형 햄버거를 처치하세요.");
+    }
+    else
+    {
+        const int Time = static_cast<int>(SurvivalTime);
+        swprintf_s(Text, L"생존  %02d:%02d     ·     레벨  %d     ·     처치  %zu",
+            Time / 60, Time % 60, MainPlayer.GetLevel(), EnemySystem.GetKillCount());
+    }
+    GraphicsRenderer.DrawUIText(Text, 0, 145, 640, 44, 0xFFFFFF);
+    GraphicsRenderer.DrawUIRect(110, 218, 420, 61, Accent, 1, 16);
+    GraphicsRenderer.DrawUIText(bStart ? L"ENTER     게임 시작" : (bPause ? L"P     계속하기" : L"R     다시 시작"),
+        110, 218, 420, 61, 0x112933);
+    GraphicsRenderer.DrawUIText(bStart || bPause ? L"WASD / 방향키   이동      SPACE   구르기" : L"T   타이틀로 돌아가기",
+        0, 298, 640, 38, 0xD8E8E9);
+    GraphicsRenderer.DrawUIText(bStart ? L"P   일시정지      ESC   종료" : L"ESC   종료",
+        0, 337, 640, 38, 0xAFBFC8);
 }
 
 // 전용 스프라이트 도입 전까지 같은 판정 좌표에 무기별 색과 형태를 그린다.
@@ -1074,7 +1202,7 @@ void Application::RenderWeapons()
 
 #ifdef _DEBUG
     // 자동 조준 대상은 작은 화살표로 표시한다.
-    if (GetGameState() == EGameState::Playing)
+    if (IsInCombat())
     {
         if (const auto Target = EnemySystem.FindNearestEnemy(Body.X, Body.Y))
         {

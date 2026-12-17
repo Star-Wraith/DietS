@@ -386,8 +386,8 @@ HRESULT Renderer::CreateRenderTarget()
     return CreateUIRenderTarget();
 }
 
-// 프레임 렌더링 시작
-void Renderer::BeginFrame()
+// 배경을 지우지 않고 렌더링 대상과 뷰포트만 복구한다.
+void Renderer::BindFrameTarget()
 {
     // 렌더링 대상 설정
     DeviceContext->OMSetRenderTargets(
@@ -401,6 +401,13 @@ void Renderer::BeginFrame()
         1,
         &Viewport
     );
+
+}
+
+// 프레임 시작 시 한 번만 배경색을 지운다.
+void Renderer::BeginFrame()
+{
+    BindFrameTarget();
 
     // 배경색 설정 (RGBA)
     constexpr float ClearColor[4] =

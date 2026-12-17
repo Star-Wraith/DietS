@@ -12,8 +12,9 @@ float FEnemyAttack::GetAngle(int Index) const
 FCircle FEnemyAttack::GetSummonPoint(int Index) const
 {
     const float Direction = GetAngle(Index);
-    return { X + 125.0f * std::cos(Direction), Y + 125.0f * std::sin(Direction),
+    const FCircle Point{ X + 125.0f * std::cos(Direction), Y + 125.0f * std::sin(Direction),
         EnemyData::Get(EEnemyType::Dumpling).Radius };
+    return World::ResolveMove(Point, Point.X, Point.Y);
 }
 
 void Enemy::Spawn(EEnemyType InType, float StartX, float StartY,
@@ -43,19 +44,24 @@ void Enemy::Despawn()
 }
 
 // 돌진은 예고한 끝점까지 이동한다. 도중에 플레이어가 움직여도 재조준하지 않는다.
-FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, float Width, float Height)
+FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, const FWorldView& View)
 {
     if (!bIsActive)
     {
         return {};
     }
     PreviousCircle = GetCollisionCircle();
+    // 플레이어가 이동 중이어도 보스가 카메라 밖에 영구히 남지 않도록 따라잡는다.
+    const bool bOnScreen = View.Contains(X, Y);
     if (bEntering)
     {
-        // 상단 체력바 아래로 완전히 들어와야 첫 예고와 공격을 시작한다.
-        const float EntryY = (std::min)(Height * 0.5f, CollisionRadius + 80.0f);
-        MoveTowardsTarget(DeltaTime, Width * 0.5f, EntryY);
-        bEntering = Y != EntryY;
+        const float InsetX = (std::min)(View.Width * 0.25f, CollisionRadius);
+        const float InsetY = (std::min)(View.Height * 0.35f, CollisionRadius + 80.0f);
+        const float GoalX = View.X + View.Width * 0.5f;
+        const float GoalY = View.Y + View.Height * 0.5f;
+        MoveTowardsTarget(DeltaTime, GoalX, GoalY, 550.0f);
+        bEntering = X < View.X + InsetX || X > View.X + View.Width - InsetX ||
+            Y < View.Y + InsetY || Y > View.Y + View.Height - InsetY;
         return {};
     }
     if (DashTime > 0.0f)
@@ -87,12 +93,11 @@ FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, float 
 
     Cooldown -= DeltaTime;
     const float Distance = std::hypot(TargetX - X, TargetY - Y);
-    const bool bOnScreen = X >= 0 && X <= Width && Y >= 0 && Y <= Height;
     if (bOnScreen && Cooldown <= 0.0f &&
         (IsBoss() || (Type == EEnemyType::Cola && Distance < 400.0f) ||
             (Type == EEnemyType::Noodles && Distance < 490.0f)))
     {
-        BeginWarning(TargetX, TargetY, Width, Height);
+        BeginWarning(TargetX, TargetY);
         return {};
     }
 
@@ -107,11 +112,12 @@ FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, float 
         TargetX += Offset;
         TargetY -= Offset * 0.5f;
     }
-    MoveTowardsTarget(DeltaTime, TargetX, TargetY);
+    const float Speed = IsBoss() && !bOnScreen ? 550.0f : MoveSpeed;
+    MoveTowardsTarget(DeltaTime, TargetX, TargetY, Speed);
     return {};
 }
 
-void Enemy::BeginWarning(float TargetX, float TargetY, float Width, float Height)
+void Enemy::BeginWarning(float TargetX, float TargetY)
 {
     Warning = {};
     Warning.X = X;
@@ -139,10 +145,11 @@ void Enemy::BeginWarning(float TargetX, float TargetY, float Width, float Height
     case EEnemyAttack::Dash:
     {
         const float Length = IsBoss() ? 540.0f : 370.0f;
-        const float MarginX = (std::min)(CollisionRadius, Width * 0.5f);
-        const float MarginY = (std::min)(CollisionRadius, Height * 0.5f);
-        Warning.X = std::clamp(X + Length * std::cos(Warning.Angle), MarginX, Width - MarginX);
-        Warning.Y = std::clamp(Y + Length * std::sin(Warning.Angle), MarginY, Height - MarginY);
+        // 돌진은 카메라 경계가 아닌 나무와 월드 경계에서 멈춘다.
+        const auto End = World::DashEnd(GetCollisionCircle(),
+            X + Length * std::cos(Warning.Angle), Y + Length * std::sin(Warning.Angle));
+        Warning.X = End.X;
+        Warning.Y = End.Y;
         break;
     }
     case EEnemyAttack::Barrage:
@@ -187,45 +194,20 @@ bool Enemy::TakeDamage(int Damage)
 }
 
 // 목표 위치를 향한 이동 처리
-void Enemy::MoveTowardsTarget(
-    float DeltaTime,
-    float TargetX,
-    float TargetY)
+void Enemy::MoveTowardsTarget(float DeltaTime, float TargetX, float TargetY, float Speed)
 {
-    // 적에서 목표 위치를 향하는 방향 벡터 계산
-    float DirectionX = TargetX - X;
-    float DirectionY = TargetY - Y;
-
-    // 목표까지의 거리 계산
-    const float Distance = std::sqrt(
-        DirectionX * DirectionX +
-        DirectionY * DirectionY
-    );
-
-    // 목표와 현재 위치가 동일한 경우
+    const float DX = TargetX - X;
+    const float DY = TargetY - Y;
+    const float Distance = std::hypot(DX, DY);
     if (Distance <= 0.0f)
     {
         return;
     }
 
-    // 현재 프레임의 이동 거리 계산
-    const float MoveDistance =
-        MoveSpeed * DeltaTime;
-
-    // 목표 위치를 지나치는 현상 방지
-    if (MoveDistance >= Distance)
-    {
-        X = TargetX;
-        Y = TargetY;
-
-        return;
-    }
-
-    // 방향 벡터 정규화
-    DirectionX /= Distance;
-    DirectionY /= Distance;
-
-    // 적 위치 갱신
-    X += DirectionX * MoveDistance;
-    Y += DirectionY * MoveDistance;
+    // 마지막 프레임의 이동을 남은 거리로 제한한 뒤 나무와 부딪히면 옆으로 우회한다.
+    const float Fraction = (std::min)(1.0f, Speed * DeltaTime / Distance);
+    const auto End = World::ResolveMove(GetCollisionCircle(),
+        X + DX * Fraction, Y + DY * Fraction, true);
+    X = End.X;
+    Y = End.Y;
 }

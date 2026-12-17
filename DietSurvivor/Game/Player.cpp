@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "World.h"
 #include "../Core/Input.h"
 
 #include <Windows.h>
@@ -24,6 +25,8 @@ void Player::Initialize(
 
     // 현재 체력 초기화
     HP = MaxHP;
+    ExtraLives = StartingLives;
+    RevivalTimer = 0.0f;
 
     // 성장 정보 초기화
     Level = 1;
@@ -47,13 +50,9 @@ void Player::Initialize(
 }
 
 // 플레이어 상태 업데이트
-void Player::Update(
-    float DeltaTime,
-    const Input& InputSystem,
-    float ScreenWidth,
-    float ScreenHeight)
+void Player::Update(float DeltaTime, const Input& InputSystem)
 {
-    // 사망 상태에서는 플레이어 업데이트 중단
+    const auto Start = GetCollisionCircle();
     if (IsDead())
     {
         return;
@@ -96,14 +95,16 @@ void Player::Update(
     // 쿨타임 및 무적 시간 갱신
     UpdateTimers(DeltaTime);
 
-    // 화면 영역 이탈 방지
-    ClampToScreen(
-        ScreenWidth,
-        ScreenHeight
-    );
+    const auto End = World::ResolveMove(Start, X, Y);
+
+    // 월드 외곽에서도 피격 원보다 큰 캐릭터 이미지가 잘리지 않게 한다.
+    const float HalfWidth = (std::max)(Width * 0.5f, CollisionRadius);
+    const float HalfHeight = (std::max)(Height * 0.5f, CollisionRadius);
+    X = std::clamp(End.X, HalfWidth, World::Size - HalfWidth);
+    Y = std::clamp(End.Y, HalfHeight, World::Size - HalfHeight);
 }
 
-// 플레이어 데미지 처리
+// 피해를 적용한 뒤 남은 목숨을 확인한다.
 bool Player::TakeDamage(int Damage)
 {
     // 유효하지 않은 데미지 검사
@@ -141,6 +142,15 @@ bool Player::TakeDamage(int Damage)
         RollCooldownTimer = 0.0f;
         RollInvincibleTimer = 0.0f;
         HitInvincibleTimer = 0.0f;
+
+        // 레벨과 장비는 이번 판에 유지한다. 새 판을 시작할 때만 Initialize를 호출한다.
+        if (ExtraLives > 0)
+        {
+            --ExtraLives;
+            HP = MaxHP;
+            RevivalTimer = RevivalTime;
+            return true;
+        }
 
         OutputDebugStringW(
             L"[Player] 플레이어 사망\n"
@@ -370,47 +380,11 @@ void Player::UpdateTimers(float DeltaTime)
         RollInvincibleTimer - DeltaTime
         );
 
+    RevivalTimer = (std::max)(0.0f, RevivalTimer - DeltaTime);
+
     // 피격 무적 시간 감소
     HitInvincibleTimer = (std::max)(
         0.0f,
         HitInvincibleTimer - DeltaTime
         );
-}
-
-// 화면 영역 이탈 방지
-void Player::ClampToScreen(
-    float ScreenWidth,
-    float ScreenHeight)
-{
-    // 플레이어 이미지 절반 크기
-    const float HalfWidth = Width * 0.5f;
-    const float HalfHeight = Height * 0.5f;
-
-    // 가로 영역 제한
-    if (ScreenWidth >= Width)
-    {
-        X = std::clamp(
-            X,
-            HalfWidth,
-            ScreenWidth - HalfWidth
-        );
-    }
-    else
-    {
-        X = ScreenWidth * 0.5f;
-    }
-
-    // 세로 영역 제한
-    if (ScreenHeight >= Height)
-    {
-        Y = std::clamp(
-            Y,
-            HalfHeight,
-            ScreenHeight - HalfHeight
-        );
-    }
-    else
-    {
-        Y = ScreenHeight * 0.5f;
-    }
 }

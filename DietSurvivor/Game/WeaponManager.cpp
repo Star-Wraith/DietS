@@ -169,8 +169,8 @@ bool WeaponManager::Fire(EUpgradeType Type, const FWeaponState& Weapon, const Pl
             Angle += ((Shot == 1) != bFlipSpread) ? Spread : -Spread;
         }
 
-        // 1픽셀 앞을 조준하면 적 중심과 겹쳐도 유효한 발사 방향이 생긴다.
-        if (!Projectiles.SpawnProjectile(X, Y, X + std::cos(Angle), Y + std::sin(Angle), Stats, Enemies))
+        // 큰 월드 좌표에서 반올림 오차가 방향을 바꾸지 않도록 충분히 먼 점을 조준한다.
+        if (!Projectiles.SpawnProjectile(X, Y, X + 1024.0f * std::cos(Angle), Y + 1024.0f * std::sin(Angle), Stats, Enemies))
         {
             break;
         }

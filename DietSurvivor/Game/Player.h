@@ -18,7 +18,7 @@ class Input;
  * - 플레이어 이동 상태 관리
  * - 구르기 및 쿨타임 관리
  * - 구르기 무적 시간 관리
- * - 화면 영역 이탈 방지
+ * - 월드 경계와 나무 충돌 처리
  * - 원형 충돌 영역 관리
  * - 플레이어 체력 및 데미지 관리
  * - 구르기 무적 및 피격 무적 상태 관리
@@ -39,12 +39,7 @@ public:
     );
 
     // 플레이어 상태 업데이트
-    void Update(
-        float DeltaTime,
-        const Input& InputSystem,
-        float ScreenWidth,
-        float ScreenHeight
-    );
+    void Update(float DeltaTime, const Input& InputSystem);
 
     // 플레이어 데미지 처리
     // 실제 데미지가 적용되면 true 반환
@@ -60,6 +55,10 @@ public:
     void ApplyUpgradeBonuses(
         const FUpgradeBonuses& Bonuses
     );
+
+    // 현재 HP 외에 남아 있는 부활 횟수
+    int GetExtraLives() const { return ExtraLives; }
+    bool IsReviving() const { return RevivalTimer > 0.0f; }
 
     // 현재 레벨 반환
     int GetLevel() const
@@ -157,7 +156,7 @@ public:
     // 구르기 또는 피격 무적 상태 확인
     bool IsInvincible() const
     {
-        return RollInvincibleTimer > 0.0f ||
+        return IsReviving() || RollInvincibleTimer > 0.0f ||
             HitInvincibleTimer > 0.0f;
     }
 
@@ -213,11 +212,9 @@ private:
     // 쿨타임 및 무적 시간 갱신
     void UpdateTimers(float DeltaTime);
 
-    // 화면 영역 이탈 방지
-    void ClampToScreen(
-        float ScreenWidth,
-        float ScreenHeight
-    );
+    // 한 판에서 처음 쓰러졌을 때 한 번 부활하고 2초 동안 피해를 받지 않는다.
+    static constexpr int StartingLives = 1;
+    static constexpr float RevivalTime = 2.0f;
 
     // 기본 최대 체력
     static constexpr int BaseMaxHP = 100;
@@ -287,6 +284,9 @@ private:
 
     // 남은 구르기 무적 시간
     float RollInvincibleTimer = 0.0f;
+
+    int ExtraLives = StartingLives;
+    float RevivalTimer = 0.0f;   // 부활 안내와 무적을 유지하는 남은 시간(초)
 
     // 남은 피격 무적 시간
     float HitInvincibleTimer = 0.0f;

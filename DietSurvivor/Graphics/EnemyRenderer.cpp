@@ -137,14 +137,6 @@ void EnemyRenderer::DrawWarning(Renderer& Canvas, const Enemy& Target)
 void EnemyRenderer::DrawStatus(Renderer& Canvas, const EnemyManager& Enemies, double Seconds)
 {
     const float Width = Canvas.GetWidth();
-    if (Enemies.IsBossDefeated())
-    {
-        Canvas.DrawUIRect(0, 0, Width, Canvas.GetHeight(), 0x071020, 0.72f);
-        Canvas.DrawUIText(L"최종 보스 처치!   승리", 0, Canvas.GetHeight() * 0.5f - 48,
-            Width, 64, 0xFFD166, true);
-        Canvas.DrawUIText(L"Esc 키로 종료", 0, Canvas.GetHeight() * 0.5f + 22, Width, 40, 0xFFFFFF);
-        return;
-    }
 
     wchar_t Text[96]{};
     const float BarWidth = (std::min)(Width * 0.8f, 520.0f);

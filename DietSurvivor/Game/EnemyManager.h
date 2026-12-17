@@ -100,7 +100,7 @@ public:
 
     // 기존 적 탄환을 먼저 이동하고 이번 프레임에 받은 최대 탄환 피해를 반환한다.
     int Update(float DeltaTime, double Seconds, const FCircle& PlayerStart,
-        const FCircle& PlayerEnd, float ScreenWidth, float ScreenHeight);
+        const FCircle& PlayerEnd, const FWorldView& View);
 
     int GetContactDamage(const FCircle& PlayerStart, const FCircle& PlayerEnd) const;
     const Enemy* GetBoss() const;
@@ -162,8 +162,8 @@ public:
     }
 
 private:
-    void UpdateWave(float DeltaTime, double Seconds, float Width, float Height);
-    void SpawnGroup(EEnemyType Type, int Count, float Width, float Height);
+    void UpdateWave(float DeltaTime, double Seconds, const FWorldView& View);
+    void SpawnGroup(EEnemyType Type, int Count, const FWorldView& View);
     void SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot = 0);
     void ExecuteAttack(const FEnemyAttack& Attack);
     int UpdateShots(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd);

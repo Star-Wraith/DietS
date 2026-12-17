@@ -4,6 +4,7 @@
 
 #include "Collision.h"
 #include "EnemyData.h"
+#include "World.h"
 
 /**
  * FEnemyAttack 구조체
@@ -53,7 +54,7 @@ public:
     void Despawn();
 
     // 예고가 끝나는 프레임에만 공격을 반환한다.
-    FEnemyAttack Update(float DeltaTime, float TargetX, float TargetY, float Width, float Height);
+    FEnemyAttack Update(float DeltaTime, float TargetX, float TargetY, const FWorldView& View);
 
     // 적 데미지 처리
     // 실제 데미지가 적용되면 true 반환
@@ -116,13 +117,14 @@ public:
     }
 
 private:
-    void BeginWarning(float TargetX, float TargetY, float Width, float Height);
+    void BeginWarning(float TargetX, float TargetY);
 
     // 목표 위치를 향한 이동 처리
     void MoveTowardsTarget(
         float DeltaTime,
         float TargetX,
-        float TargetY
+        float TargetY,
+        float Speed
     );
 
     // 풀 슬롯을 재사용하더라도 추적 중인 적을 구분한다.

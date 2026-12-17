@@ -64,7 +64,7 @@ void EnemyManager::Initialize()
     EnemyA->Spawn(EEnemyType::Burger, 100, 100, EnemyData::Waves[0], 1);
     EnemyB->Spawn(EEnemyType::Cola, 200, 200, EnemyData::Waves[0], 2);
     EnemyC->Spawn(EEnemyType::Burger, 300, 300, EnemyData::Waves[0], 3);
-    EnemyB->Update(1.0f, 350, 200, 1280, 720);
+    EnemyB->Update(1.0f, 350, 200, { 0, 0, 1280, 720 });
     assert(EnemyB->GetWarning().Type == EEnemyAttack::Dash);
 
     // 최대 용량 검사
@@ -113,21 +113,30 @@ void EnemyManager::Initialize()
 }
 
 int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerStart,
-    const FCircle& PlayerEnd, float ScreenWidth, float ScreenHeight)
+    const FCircle& PlayerEnd, const FWorldView& View)
 {
     if (bBossDefeated)
     {
         return 0;
     }
     const int Damage = UpdateShots(DeltaTime, PlayerStart, PlayerEnd);
-    UpdateWave(DeltaTime, Seconds, ScreenWidth, ScreenHeight);
+    // 멀리 남겨진 일반 적만 보상 없이 회수한다. 보스는 거리와 무관하게 유지한다.
+    for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
+    {
+        const auto& Current = GetActiveEnemy(Index - 1);
+        if (!Current.IsBoss() && !View.Contains(Current.GetX(), Current.GetY(), 1100.0f))
+        {
+            EnemyPool.ReleaseAt(Index - 1);
+        }
+    }
+    UpdateWave(DeltaTime, Seconds, View);
 
     // 소환된 적은 다음 프레임부터 행동한다.
     const auto ActiveCount = GetEnemyCount();
     for (std::size_t Index = 0; Index < ActiveCount; ++Index)
     {
         auto& Current = EnemyPool.GetActiveObject(Index);
-        const auto Attack = Current.Update(DeltaTime, PlayerEnd.X, PlayerEnd.Y, ScreenWidth, ScreenHeight);
+        const auto Attack = Current.Update(DeltaTime, PlayerEnd.X, PlayerEnd.Y, View);
         if (Attack.Type != EEnemyAttack::Idle)
         {
             ExecuteAttack(Attack);
@@ -334,7 +343,7 @@ int EnemyManager::ConsumePendingExperience()
 }
 
 // 일반 생성과 대량 등장은 서로 다른 타이머를 사용한다.
-void EnemyManager::UpdateWave(float DeltaTime, double Seconds, float Width, float Height)
+void EnemyManager::UpdateWave(float DeltaTime, double Seconds, const FWorldView& View)
 {
     if (bBossSpawned)
     {
@@ -349,8 +358,7 @@ void EnemyManager::UpdateWave(float DeltaTime, double Seconds, float Width, floa
     }
     if (Seconds >= EnemyData::BossSeconds)
     {
-        const float Radius = EnemyData::Get(EEnemyType::Boss).Radius;
-        SpawnAt(EEnemyType::Boss, Width * 0.5f, -Radius - 20.0f);
+        SpawnGroup(EEnemyType::Boss, 1, View);
         bBossSpawned = true;
         return;
     }
@@ -372,7 +380,7 @@ void EnemyManager::UpdateWave(float DeltaTime, double Seconds, float Width, floa
         {
             Type = EEnemyType::Burger;
         }
-        SpawnGroup(Type, Type == EEnemyType::Dumpling ? 3 : 1, Width, Height);
+        SpawnGroup(Type, Type == EEnemyType::Dumpling ? 3 : 1, View);
     }
 
     BurstTimer -= DeltaTime;
@@ -382,20 +390,40 @@ void EnemyManager::UpdateWave(float DeltaTime, double Seconds, float Width, floa
         for (int Index = 0; Index < Wave.BurstCount; ++Index)
         {
             const auto Type = (Index % 3 == 0) ? EEnemyType::Fries : EEnemyType::Burger;
-            SpawnGroup(Type, 1, Width, Height);
+            SpawnGroup(Type, 1, View);
         }
     }
 }
 
-void EnemyManager::SpawnGroup(EEnemyType Type, int Count, float Width, float Height)
+void EnemyManager::SpawnGroup(EEnemyType Type, int Count, const FWorldView& View)
 {
-    const int Side = std::uniform_int_distribution<int>(0, 3)(RandomEngine);
-    const float Margin = EnemyData::Get(Type).Radius + 20.0f;
-    const bool bHorizontal = Side < 2;
-    const float Along = std::uniform_real_distribution<float>(0.0f, bHorizontal ? Width : Height)(RandomEngine);
-    const float Outside = Side % 2 == 0 ? -Margin : (bHorizontal ? Height : Width) + Margin;
+    const bool bBoss = Type == EEnemyType::Boss;
+    const float Radius = EnemyData::Get(Type).Radius;
+    // 나무에 밀려도 화면 안에서 갑자기 나타나지 않도록 여유를 둔다.
+    const float Margin = Radius * 2 + 60.0f;
+    const float Space[] = { View.Y, World::Size - View.Y - View.Height,
+        View.X, World::Size - View.X - View.Width };
+    int Sides[4]{};
+    int SideCount = 0;
+    for (int Index = 0; Index < 4; ++Index)
+    {
+        if (Space[Index] >= Margin + Radius)
+        {
+            Sides[SideCount++] = Index;
+        }
+    }
 
-    for (int Index = 0; Index < Count && GetEnemyCount() < MaxRegularCount; ++Index)
+    // 일반 적은 열린 방향 중 임의로 선택하고 보스는 가능한 한 위쪽에서 진입한다.
+    const int Side = (bBoss || SideCount == 0) ? Sides[0] :
+        Sides[std::uniform_int_distribution<int>(0, SideCount - 1)(RandomEngine)];
+    const bool bHorizontal = Side < 2;
+    const float Length = bHorizontal ? View.Width : View.Height;
+    const float Along = (bHorizontal ? View.X : View.Y) +
+        (bBoss ? Length * 0.5f : std::uniform_real_distribution<float>(0.0f, Length)(RandomEngine));
+    const float Outside = (bHorizontal ? View.Y : View.X) +
+        (Side % 2 == 0 ? -Margin : (bHorizontal ? View.Height : View.Width) + Margin);
+
+    for (int Index = 0; Index < Count && (bBoss || GetEnemyCount() < MaxRegularCount); ++Index)
     {
         const int Slot = Index - Count / 2;
         const float Position = Along + Slot * 34.0f;
@@ -410,7 +438,8 @@ void EnemyManager::SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot)
         return;
     }
     Enemy* NewEnemy = EnemyPool.Acquire();
-    NewEnemy->Spawn(Type, X, Y, EnemyData::Waves[WaveIndex], NextSpawnId++, FormationSlot);
+    const auto Point = World::ResolveMove({ X, Y, EnemyData::Get(Type).Radius }, X, Y);
+    NewEnemy->Spawn(Type, Point.X, Point.Y, EnemyData::Waves[WaveIndex], NextSpawnId++, FormationSlot);
 }
 
 void EnemyManager::ExecuteAttack(const FEnemyAttack& Attack)
