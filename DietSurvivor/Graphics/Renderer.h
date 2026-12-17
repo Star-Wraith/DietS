@@ -55,6 +55,10 @@ public:
     // UI 렌더링 종료
     HRESULT EndUI();
 
+    // 무기 판정과 일치하는 원과 선을 화면 좌표로 표시한다.
+    void DrawCircle(float X, float Y, float Radius, UINT32 Color, float Alpha = 1.0f);
+    void DrawLine(float X1, float Y1, float X2, float Y2, float Width, UINT32 Color, float Alpha);
+
     // 사각형 UI 출력
     void DrawUIRect(
         float X,

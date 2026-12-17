@@ -8,6 +8,7 @@
 #include <random>
 #include <cstddef>
 #include <optional>
+#include <span>
 
 /**
  * FTargetInfo 구조체
@@ -27,6 +28,21 @@ struct FTargetInfo
 
     // 탐색 시작 위치로부터의 거리 제곱
     float DistanceSquared = 0.0f;
+    std::uint64_t SpawnId = 0;
+};
+
+// 관통 공격과 분열 경로에 공통으로 사용하는 구간
+struct FAttackPath
+{
+    FCircle Start;
+    FCircle End;
+};
+
+// 현재 프레임에서만 유효한 최초 충돌 정보
+struct FEnemyHit
+{
+    std::size_t Index;
+    float Time;
 };
 
 /**
@@ -71,15 +87,17 @@ public:
     // 지정한 위치에서 가장 가까운 활성 적 탐색
     std::optional<FTargetInfo> FindNearestEnemy(
         float OriginX,
-        float OriginY
+        float OriginY,
+        std::span<const std::uint64_t> Excluded = {}
     ) const;
 
-    // 투사체 이동 경로에서 최초 충돌한 적에게 데미지 적용
-    bool ApplyProjectileDamage(
-        const FCircle& StartCircle,
-        const FCircle& EndCircle,
-        int Damage
-    );
+    std::optional<FTargetInfo> FindTarget(std::uint64_t SpawnId) const;
+    std::optional<FEnemyHit> FindFirstHit(const FCircle& StartCircle, const FCircle& EndCircle) const;
+
+    // 모든 무기가 동일한 사망 및 경험치 처리를 거친다.
+    void DamageEnemyAt(std::size_t Index, int Damage);
+    void DamageArea(const FCircle& Area, int Damage);
+    void DamagePaths(std::span<const FAttackPath> Paths, int Damage);
 
     // 누적된 처치 경험치를 반환하고 초기화
     int ConsumePendingExperience();
@@ -139,6 +157,7 @@ private:
 
     // 적 오브젝트 풀
     TObjectPool<Enemy> EnemyPool;
+    std::uint64_t NextSpawnId = 1;
 
     // 난수 생성 엔진
     std::mt19937 RandomEngine{

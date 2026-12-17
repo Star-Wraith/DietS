@@ -34,6 +34,9 @@ public:
     // 해당 아이템의 추가 강화 가능 여부 확인
     bool CanUpgrade(EUpgradeType Type) const;
 
+    bool CanEvolve(EUpgradeType Type) const;
+    bool IsEvolved(EUpgradeType Type) const;
+
     // 무작위 강화 선택지 생성
     void GenerateChoices();
 
@@ -69,6 +72,9 @@ private:
         int,
         UpgradeData::UpgradeCount
     > UpgradeLevels{};
+
+    // 진화는 기존 무기 슬롯을 유지하며 공격 방식만 변경한다.
+    std::array<bool, UpgradeData::WeaponCount> Evolved{};
 
     // 현재 제공되는 강화 선택지
     std::vector<EUpgradeType> Choices;

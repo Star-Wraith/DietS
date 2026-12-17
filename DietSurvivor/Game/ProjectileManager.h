@@ -8,43 +8,34 @@
 
 #include <cstddef>
 
+#include <vector>
+
 class EnemyManager;
 
+// 폭발은 즉시 한 번, 브로콜리는 착탄 직후부터 0.4초마다 총 5회 피해를 준다.
+struct FImpactArea
+{
+    FCircle Circle;
+    int Damage;
+    bool bPersistent;
+    float Remaining;
+    float UntilTick = 0.4f;
+    int TicksLeft = 4;
+};
+
 /**
- * ProjectileManager 클래스
- *
- * 플레이어의 자동 공격과 다수의 투사체를 관리한다.
- *
- * 주요 역할
- * - TObjectPool 기반 투사체 객체 관리
- * - 자동 공격 쿨타임 관리
- * - 가장 가까운 적 탐색 및 투사체 발사
- * - 활성화된 투사체의 상태 업데이트
- * - 이동 경로 기반 투사체 충돌 검사
- * - EnemyManager를 통한 데미지 처리 요청
- * - 충돌 또는 수명 종료 시 오브젝트 풀 반환
- * - 투사체 기본 능력치 관리
- * - 무기 강화에 따른 투사체 능력치 적용
- * - 회전 변환 기반 다중 투사체 발사
+ * 발사된 투사체의 이동, 추적, 충돌, 착탄 효과와 풀 반환을 관리한다.
  */
 class ProjectileManager
 {
 public:
-    // 투사체 관리 시스템 초기화
     void Initialize();
+    void Update(float DeltaTime, EnemyManager& EnemySystem);
 
-    // 전체 투사체 및 자동 공격 업데이트
-    void Update(
-        float DeltaTime,
-        float PlayerX,
-        float PlayerY,
-        EnemyManager& EnemySystem
-    );
+    bool SpawnProjectile(float StartX, float StartY, float TargetX, float TargetY,
+        const FProjectileStats& ProjectileStats, EnemyManager& EnemySystem);
 
-    // 무기 강화 보너스 적용
-    void ApplyUpgradeBonuses(
-        const FUpgradeBonuses& Bonuses
-    );
+    const std::vector<FImpactArea>& GetAreas() const { return Areas; }
 
     // 현재 활성화된 투사체 개수 반환
     std::size_t GetProjectileCount() const
@@ -74,57 +65,7 @@ public:
         );
     }
 
-    // 남은 공격 쿨타임 반환
-    float GetAttackCooldown() const
-    {
-        return AttackCooldownTimer;
-    }
-
-    // 현재 공격력 반환
-    int GetAttackDamage() const
-    {
-        return ProjectileStats.Damage;
-    }
-
-    // 현재 공격 간격 반환
-    float GetAttackInterval() const
-    {
-        return AttackInterval;
-    }
-
-    // 한 번에 발사하는 투사체 개수 반환
-    int GetProjectilesPerAttack() const
-    {
-        return ProjectilesPerAttack;
-    }
-
 private:
-    // 자동 공격 처리
-    void UpdateAutoAttack(
-        float DeltaTime,
-        float PlayerX,
-        float PlayerY,
-        EnemyManager& EnemySystem
-    );
-
-    // 목표 방향을 기준으로 다중 투사체 발사
-    bool FireProjectiles(
-        float PlayerX,
-        float PlayerY,
-        float TargetX,
-        float TargetY,
-        EnemyManager& EnemySystem
-    );
-
-    // 투사체 생성 및 발사
-    bool SpawnProjectile(
-        float StartX,
-        float StartY,
-        float TargetX,
-        float TargetY,
-        EnemyManager& EnemySystem
-    );
-
     // 투사체 이동 경로와 적의 충돌 검사
     bool CheckProjectileCollision(
         const Projectile& CurrentProjectile,
@@ -135,33 +76,6 @@ private:
     // 최대 투사체 개수
     static constexpr std::size_t MaxProjectileCount = 100;
 
-    // 기본 공격 간격
-    static constexpr float BaseAttackInterval = 0.5f;
-
-    // 최소 공격 간격
-    static constexpr float MinAttackInterval = 0.1f;
-
-    // 기본 투사체 발사 개수
-    static constexpr int BaseProjectileCount = 1;
-
-    // 추가 투사체 사이의 각도
-    static constexpr float SpreadAngleDegrees = 12.0f;
-
-    // 투사체 오브젝트 풀
     TObjectPool<Projectile> ProjectilePool;
-
-    // 기본 투사체 능력치
-    FProjectileStats ProjectileStats;
-
-    // 강화가 적용된 공격 간격
-    float AttackInterval = BaseAttackInterval;
-
-    // 한 번의 공격으로 발사하는 투사체 개수
-    int ProjectilesPerAttack = BaseProjectileCount;
-
-    // 짝수 개 발사 시 추가 투사체 방향 전환
-    bool bFlipSpread = false;
-
-    // 남은 공격 쿨타임
-    float AttackCooldownTimer = 0.0f;
+    std::vector<FImpactArea> Areas;
 };

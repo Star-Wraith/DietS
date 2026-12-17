@@ -10,155 +10,86 @@
  */
 enum class EUpgradeType
 {
-    AttackDamage,       // 공격력 증가
-    AttackInterval,     // 공격 간격 감소
-    ProjectileCount,    // 투사체 개수 증가
-    MaxHP,              // 최대 체력 증가
-    MoveSpeed,          // 이동 속도 증가
-
-    Count               // 전체 강화 종류 개수
+    Tomato, Cabbage, Vitamin, Syringe, Carrot, Broccoli,
+    Protein, Shoes, Gloves, Water, Watch, Bag,
+    Count
 };
 
-/**
- * EUpgradeCategory 열거형
- *
- * 강화 효과의 적용 대상을 분류한다.
- */
 enum class EUpgradeCategory
 {
-    Weapon,             // 무기 강화
-    Passive             // 플레이어 패시브 강화
+    Weapon,
+    Passive
 };
 
-/**
- * FUpgradeData 구조체
- *
- * 강화 아이템 하나의 고정 데이터를 관리한다.
- *
- * 주요 역할
- * - 강화 종류 및 분류 관리
- * - 강화 아이템 이름 관리
- * - 강화 효과 수치 관리
- * - 최대 강화 레벨 관리
- */
+// 무기는 기본 피해와 발동 간격, 패시브는 단계별 증가량을 사용한다.
 struct FUpgradeData
 {
-    // 강화 효과 종류
     EUpgradeType Type;
-
-    // 강화 분류
     EUpgradeCategory Category;
-
-    // 강화 아이템 이름
     const wchar_t* Name;
+    const wchar_t* Description;
+    int ValuePerLevel;
+    int MaxLevel = 5;
+    int BaseDamage = 0;
+    float Interval = 0.0f;
+    EUpgradeType Partner = EUpgradeType::Count;
+    const wchar_t* EvolutionName = nullptr;
+    const wchar_t* EvolutionEffect = nullptr;
 
-    // 레벨당 강화 효과 수치
-    float ValuePerLevel;
+    // 카드 미리보기와 실제 발사에서 같은 수식을 사용한다.
+    constexpr int GetDamage(int Level, int Bonus) const
+    {
+        return BaseDamage + (Level - 1) * ValuePerLevel + Bonus;
+    }
 
-    // 최대 강화 레벨
-    int MaxLevel;
+    constexpr int GetShotCount(int Level, bool bEvolved) const
+    {
+        if (Type == EUpgradeType::Tomato)
+        {
+            return 1 + Level / 2;
+        }
+        return Type == EUpgradeType::Carrot && bEvolved ? 3 : 1;
+    }
 };
 
-/**
- * FUpgradeBonuses 구조체
- *
- * 현재 획득한 강화 아이템들의
- * 누적 능력치 보너스를 관리한다.
- *
- * 주요 역할
- * - 공격 관련 강화 수치 저장
- * - 플레이어 관련 강화 수치 저장
- * - 각 게임 시스템에 강화 결과 전달
- */
+// 현재 보유한 패시브의 누적 효과. 퍼센트는 정수로 저장한다.
 struct FUpgradeBonuses
 {
-    // 추가 공격력
     int AttackDamageBonus = 0;
-
-    // 공격 간격 감소량
-    float AttackIntervalReduction = 0.0f;
-
-    // 추가 투사체 개수
-    int ExtraProjectileCount = 0;
-
-    // 추가 최대 체력
+    int CooldownPercent = 0;
     int MaxHPBonus = 0;
-
-    // 추가 이동 속도
     float MoveSpeedBonus = 0.0f;
+    int ExperiencePercent = 0;
+    int RangePercent = 0;
 };
 
-/**
- * UpgradeData 네임스페이스
- *
- * 게임에서 사용하는 전체 강화 데이터를 관리한다.
- *
- * 주요 역할
- * - 강화 데이터 목록 관리
- * - 강화 종류에 따른 데이터 검색
- * - 강화 데이터 유효성 검증
- */
 namespace UpgradeData
 {
-    // 전체 강화 종류 개수
-    inline constexpr std::size_t UpgradeCount =
-        static_cast<std::size_t>(
-            EUpgradeType::Count
-            );
+    inline constexpr std::size_t UpgradeCount = static_cast<std::size_t>(EUpgradeType::Count);
+    inline constexpr std::size_t WeaponCount = static_cast<std::size_t>(EUpgradeType::Protein);
 
-    // 전체 강화 데이터 목록
-    inline constexpr std::array<
-        FUpgradeData,
-        UpgradeCount
-    > UpgradeTable =
-    { {
-            // 공격력 증가
-            {
-                EUpgradeType::AttackDamage,
-                EUpgradeCategory::Weapon,
-                L"토마토",
-                5.0f,
-                5
-            },
+    inline constexpr std::array<FUpgradeData, UpgradeCount> UpgradeTable =
+    {{
+        { EUpgradeType::Tomato, EUpgradeCategory::Weapon, L"토마토", L"가까운 적에게 직선 발사",
+            2, 5, 10, 0.5f, EUpgradeType::Protein, L"폭발 토마토", L"착탄 지점에 폭발 피해" },
+        { EUpgradeType::Cabbage, EUpgradeCategory::Weapon, L"양배추", L"주위를 돌며 접촉 공격",
+            2, 5, 12, 0.15f, EUpgradeType::Shoes, L"회오리 양배추", L"공전 속도와 범위 증가" },
+        { EUpgradeType::Vitamin, EUpgradeCategory::Weapon, L"비타민", L"주변의 모든 적 공격",
+            4, 5, 15, 2.0f, EUpgradeType::Gloves, L"종합 비타민", L"광역 공격을 두 번 발동" },
+        { EUpgradeType::Syringe, EUpgradeCategory::Weapon, L"주사기", L"마지막 이동 방향 관통",
+            4, 5, 18, 1.2f, EUpgradeType::Water, L"슈퍼 주사기", L"첫 관통 후 양쪽으로 분열" },
+        { EUpgradeType::Carrot, EUpgradeCategory::Weapon, L"당근", L"가장 가까운 적을 추적",
+            3, 5, 14, 0.9f, EUpgradeType::Watch, L"유도 당근", L"최대 세 적을 동시 추적" },
+        { EUpgradeType::Broccoli, EUpgradeCategory::Weapon, L"브로콜리", L"착탄 지점에 지속 피해",
+            2, 5, 6, 2.5f, EUpgradeType::Bag, L"채소 농장", L"지속 피해 반경 두 배" },
+        { EUpgradeType::Protein, EUpgradeCategory::Passive, L"단백질 쉐이크", L"모든 무기 공격력 +%d", 3 },
+        { EUpgradeType::Shoes, EUpgradeCategory::Passive, L"운동화", L"이동 속도 +%d", 30 },
+        { EUpgradeType::Gloves, EUpgradeCategory::Passive, L"헬스 장갑", L"공격 간격 -%d%%\n최소 간격 0.1초", 10 },
+        { EUpgradeType::Water, EUpgradeCategory::Passive, L"물통", L"최대 체력 +%d", 20 },
+        { EUpgradeType::Watch, EUpgradeCategory::Passive, L"스마트워치", L"처치 경험치 +%d%%", 10 },
+        { EUpgradeType::Bag, EUpgradeCategory::Passive, L"운동 가방", L"공격 범위 +%d%%", 10 }
+    }};
 
-        // 공격 간격 감소
-        {
-            EUpgradeType::AttackInterval,
-            EUpgradeCategory::Weapon,
-            L"비타민",
-            0.05f,
-            5
-        },
-
-        // 투사체 개수 증가
-        {
-            EUpgradeType::ProjectileCount,
-            EUpgradeCategory::Weapon,
-            L"단백질 쉐이크",
-            1.0f,
-            2
-        },
-
-        // 최대 체력 증가
-        {
-            EUpgradeType::MaxHP,
-            EUpgradeCategory::Passive,
-            L"양배추",
-            20.0f,
-            5
-        },
-
-        // 이동 속도 증가
-        {
-            EUpgradeType::MoveSpeed,
-            EUpgradeCategory::Passive,
-            L"운동화",
-            30.0f,
-            5
-        }
-    } };
-
-    // 강화 종류를 배열 인덱스로 변환
     constexpr std::size_t ToIndex(
         EUpgradeType Type)
     {
@@ -209,7 +140,18 @@ namespace UpgradeData
             }
 
             // 강화 수치 검사
-            if (Data.ValuePerLevel <= 0.0f)
+            const bool bWeapon = Data.Category == EUpgradeCategory::Weapon;
+            if (bWeapon != (Index < WeaponCount))
+            {
+                return false;
+            }
+            if (bWeapon && (Data.BaseDamage <= 0 || Data.Interval <= 0.0f ||
+                !IsValidType(Data.Partner) || ToIndex(Data.Partner) < WeaponCount ||
+                !Data.EvolutionName || !Data.EvolutionEffect))
+            {
+                return false;
+            }
+            if (!Data.Description || Data.ValuePerLevel <= 0)
             {
                 return false;
             }

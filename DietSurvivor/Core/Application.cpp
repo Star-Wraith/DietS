@@ -141,193 +141,48 @@ int Application::Run(
         L"[Test] 경험치 및 레벨업 검증 통과\n"
     );
 
-    // 공격력 강화 데이터 검색
-    const FUpgradeData* DamageData =
-        UpgradeData::Find(
-            EUpgradeType::AttackDamage
-        );
-
-    assert(DamageData != nullptr);
-
-    // 공격력 강화 데이터 검사
-    assert(
-        DamageData->Category ==
-        EUpgradeCategory::Weapon
-    );
-
-    assert(DamageData->ValuePerLevel == 5.0f);
-    assert(DamageData->MaxLevel == 5);
-
-    // 이동 속도 강화 데이터 검색
-    const FUpgradeData* SpeedData =
-        UpgradeData::Find(
-            EUpgradeType::MoveSpeed
-        );
-
-    assert(SpeedData != nullptr);
-
-    // 패시브 강화 데이터 검사
-    assert(
-        SpeedData->Category ==
-        EUpgradeCategory::Passive
-    );
-
-    assert(SpeedData->ValuePerLevel == 30.0f);
-
-    // 유효하지 않은 강화 종류 검사
-    const FUpgradeData* InvalidData =
-        UpgradeData::Find(
-            EUpgradeType::Count
-        );
-
-    assert(InvalidData == nullptr);
-
-    // 전체 강화 아이템 이름 출력
-    for (const FUpgradeData& Data :
-        UpgradeData::UpgradeTable)
-    {
-        OutputDebugStringW(L"[Upgrade] ");
-        OutputDebugStringW(Data.Name);
-        OutputDebugStringW(L"\n");
-    }
-
-    OutputDebugStringW(
-        L"[Test] 강화 데이터 검증 통과\n"
-    );
-
-    // 강화 시스템 검증용 매니저
     UpgradeManager TestUpgradeSystem;
-
     TestUpgradeSystem.Initialize();
+    assert(TestUpgradeSystem.GetUpgradeLevel(EUpgradeType::Tomato) == 1);
+    assert(!TestUpgradeSystem.CanUpgrade(EUpgradeType::Count));
 
-    // 전체 강화 가능 횟수 계산
-    int TotalUpgradeCount = 0;
-
-    for (const FUpgradeData& Data :
-        UpgradeData::UpgradeTable)
+    // 시작 토마토 1단계를 빼고 각 무기의 진화 선택을 한 번씩 더한다.
+    int TotalChoices = static_cast<int>(UpgradeData::WeaponCount) - 1;
+    for (const auto& Data : UpgradeData::UpgradeTable)
     {
-        TotalUpgradeCount += Data.MaxLevel;
+        TotalChoices += Data.MaxLevel;
     }
-
-    // 모든 강화가 최대 레벨에 도달할 때까지 검사
-    for (int Repeat = 0;
-        Repeat < TotalUpgradeCount;
-        ++Repeat)
+    for (int Step = 0; Step < TotalChoices; ++Step)
     {
-        // 무작위 선택지 생성
         TestUpgradeSystem.GenerateChoices();
-
-        const std::size_t ChoiceCount =
-            TestUpgradeSystem.GetChoiceCount();
-
-        // 선택지 개수 검사
-        assert(ChoiceCount > 0);
-        assert(ChoiceCount <= 3);
-
-        // 잘못된 선택지 접근 검사
-        assert(
-            TestUpgradeSystem.GetChoice(
-                ChoiceCount
-            ) == nullptr
-        );
-
-        for (std::size_t Index = 0;
-            Index < ChoiceCount;
-            ++Index)
+        const auto Count = TestUpgradeSystem.GetChoiceCount();
+        assert(Count > 0 && Count <= 3);
+        assert(!TestUpgradeSystem.SelectChoice(Count));
+        for (std::size_t Index = 0; Index < Count; ++Index)
         {
-            const FUpgradeData* Data =
-                TestUpgradeSystem.GetChoice(Index);
-
-            assert(Data != nullptr);
-
-            // 최대 레벨 아이템 포함 여부 검사
-            assert(
-                TestUpgradeSystem.CanUpgrade(
-                    Data->Type
-                )
-            );
-
-            // 선택지 중복 검사
-            for (std::size_t OtherIndex = Index + 1;
-                OtherIndex < ChoiceCount;
-                ++OtherIndex)
+            const auto* Card = TestUpgradeSystem.GetChoice(Index);
+            assert(Card && TestUpgradeSystem.CanUpgrade(Card->Type));
+            for (std::size_t Previous = 0; Previous < Index; ++Previous)
             {
-                const FUpgradeData* OtherData =
-                    TestUpgradeSystem.GetChoice(
-                        OtherIndex
-                    );
-
-                assert(OtherData != nullptr);
-                assert(Data->Type != OtherData->Type);
+                assert(TestUpgradeSystem.GetChoice(Previous) != Card);
             }
         }
-
-        // 첫 번째 선택지 정보 저장
-        const FUpgradeData* FirstChoice =
-            TestUpgradeSystem.GetChoice(0);
-
-        assert(FirstChoice != nullptr);
-
-        const EUpgradeType SelectedType =
-            FirstChoice->Type;
-
-        const int PreviousLevel =
-            TestUpgradeSystem.GetUpgradeLevel(
-                SelectedType
-            );
-
-        // 기존 선택지 유지 검사
-        TestUpgradeSystem.GenerateChoices();
-
-        assert(
-            TestUpgradeSystem.GetChoice(0) ==
-            FirstChoice
-        );
-
-        // 첫 번째 강화 선택
-        const bool bSelected =
-            TestUpgradeSystem.SelectChoice(0);
-
-        assert(bSelected);
-
-        // 강화 레벨 증가 검사
-        assert(
-            TestUpgradeSystem.GetUpgradeLevel(
-                SelectedType
-            ) == PreviousLevel + 1
-        );
-
-        // 선택 후 기존 선택지 제거 검사
-        assert(!TestUpgradeSystem.HasChoices());
+        const auto Type = TestUpgradeSystem.GetChoice(0)->Type;
+        const auto Level = TestUpgradeSystem.GetUpgradeLevel(Type);
+        const bool bEvolution = TestUpgradeSystem.CanEvolve(Type);
+        const bool bSelected = TestUpgradeSystem.SelectChoice(0);
+        assert(bSelected && !TestUpgradeSystem.HasChoices());
+        assert(TestUpgradeSystem.GetUpgradeLevel(Type) == Level + (bEvolution ? 0 : 1));
+        assert(TestUpgradeSystem.IsEvolved(Type) == bEvolution);
     }
 
-    // 모든 아이템 최대 레벨 검사
-    for (const FUpgradeData& Data :
-        UpgradeData::UpgradeTable)
-    {
-        assert(
-            TestUpgradeSystem.GetUpgradeLevel(
-                Data.Type
-            ) == Data.MaxLevel
-        );
-
-        assert(
-            !TestUpgradeSystem.CanUpgrade(
-                Data.Type
-            )
-        );
-    }
-
-    // 전체 강화 완료 후 선택지 생성 검사
     TestUpgradeSystem.GenerateChoices();
-
-    assert(
-        TestUpgradeSystem.GetChoiceCount() == 0
-    );
-
-    OutputDebugStringW(
-        L"[Test] 강화 시스템 검증 통과\n"
-    );
+    assert(!TestUpgradeSystem.HasChoices());
+    for (const auto& Data : UpgradeData::UpgradeTable)
+    {
+        assert(TestUpgradeSystem.GetUpgradeLevel(Data.Type) == Data.MaxLevel);
+        assert(TestUpgradeSystem.IsEvolved(Data.Type) == (Data.Category == EUpgradeCategory::Weapon));
+    }
 
     // 모든 강화를 획득한 상태의 보너스 계산
     const FUpgradeBonuses MaxBonuses =
@@ -360,49 +215,15 @@ int Application::Run(
 
     assert(TestPlayer.GetHP() == 160);
 
-    // 테스트용 투사체 관리 시스템
-    ProjectileManager TestProjectiles;
-
-    TestProjectiles.Initialize();
-
-    // 강화 효과 중복 적용 검사
-    TestProjectiles.ApplyUpgradeBonuses(MaxBonuses);
-    TestProjectiles.ApplyUpgradeBonuses(MaxBonuses);
-
-    // 최종 공격력 검사
-    assert(TestProjectiles.GetAttackDamage() == 35);
-
-    // 최대 투사체 개수 검사
-    assert(
-        TestProjectiles.GetProjectilesPerAttack() == 3
-    );
-
-    // 최종 공격 간격 검사
-    assert(
-        std::abs(
-            TestProjectiles.GetAttackInterval() - 0.25f
-        ) < 0.0001f
-    );
-
-    // 공격 간격 감소량이 지나치게 큰 경우
-    FUpgradeBonuses ExtremeBonuses{};
-
-    ExtremeBonuses.AttackIntervalReduction = 1.0f;
-
-    TestProjectiles.ApplyUpgradeBonuses(
-        ExtremeBonuses
-    );
-
-    // 최소 공격 간격 제한 검사
-    assert(
-        std::abs(
-            TestProjectiles.GetAttackInterval() - 0.1f
-        ) < 0.0001f
-    );
-
-    OutputDebugStringW(
-        L"[Test] 성장 시스템 통합 검증 통과\n"
-    );
+    WeaponManager TestWeapons;
+    TestWeapons.Initialize(TestUpgradeSystem);
+    TestWeapons.ApplyUpgrades(TestUpgradeSystem);
+    const auto& Tomato = TestWeapons.GetWeapon(EUpgradeType::Tomato);
+    assert(Tomato.Damage == 33 && Tomato.ShotCount == 3);
+    assert(Tomato.Interval == 0.25f);
+    assert(TestWeapons.GetWeapon(EUpgradeType::Cabbage).Interval == 0.1f);
+    assert(MaxBonuses.ExperiencePercent == 50 && MaxBonuses.RangePercent == 50);
+    OutputDebugStringW(L"[Test] 독립 무기, 패시브 및 진화 검증 통과\n");
 
 #endif
 
@@ -424,6 +245,8 @@ int Application::Run(
 
     // 강화 관리 시스템 초기화
     UpgradeSystem.Initialize();
+    WeaponSystem.Initialize(UpgradeSystem);
+    ApplyUpgradeBonuses();
 
     // 5. 윈도우 표시
     MainWindow.Show(ShowCommand);
@@ -521,26 +344,19 @@ int Application::Run(
         // 11. 게임 오브젝트 렌더링
         Render();
 
-        // 레벨업 UI 렌더링
-        if (GetGameState() == EGameState::LevelUp &&
-            UpgradeSystem.HasChoices())
+        // 12. 무기와 레벨업 선택 화면 렌더링
+        GraphicsRenderer.BeginUI();
+        RenderWeapons();
+        if (GetGameState() == EGameState::LevelUp && UpgradeSystem.HasChoices())
         {
-            // UI 렌더링 시작
-            GraphicsRenderer.BeginUI();
-
-            // 강화 선택 화면 출력
             RenderLevelUpUI();
-
-            // UI 렌더링 종료
-            Result = GraphicsRenderer.EndUI();
-
-            if (FAILED(Result))
-            {
-                return ShowGraphicsError(Result);
-            }
+        }
+        Result = GraphicsRenderer.EndUI();
+        if (FAILED(Result))
+        {
+            return ShowGraphicsError(Result);
         }
 
-        // 12. 렌더링 결과 출력
         Result = GraphicsRenderer.EndFrame();
 
         if (FAILED(Result))
@@ -802,9 +618,14 @@ void Application::RenderUpgradeCard(
     const bool bIsWeapon =
         Data->Category == EUpgradeCategory::Weapon;
 
+    const bool bEvolution = UpgradeSystem.CanEvolve(Data->Type);
+    const wchar_t* Category = bIsWeapon
+        ? (CurrentLevel == 0 ? L"새 무기" : L"무기 강화")
+        : (CurrentLevel == 0 ? L"새 패시브" : L"패시브 강화");
+
     // 강화 종류에 따른 강조 색상
     const UINT32 AccentColor =
-        bIsWeapon ? 0xFF8A65 : 0x65D6A6;
+        bEvolution ? 0xFFD166 : (bIsWeapon ? 0xFF8A65 : 0x65D6A6);
 
     // 카드 그림자
     GraphicsRenderer.DrawUIRect(
@@ -841,7 +662,7 @@ void Application::RenderUpgradeCard(
 
     // 강화 분류 출력
     GraphicsRenderer.DrawUIText(
-        bIsWeapon ? L"무기 강화" : L"패시브 강화",
+        bEvolution ? L"히든 진화" : Category,
         X,
         Y + 20.0f,
         Width,
@@ -851,7 +672,7 @@ void Application::RenderUpgradeCard(
 
     // 강화 아이템 이름 출력
     GraphicsRenderer.DrawUIText(
-        Data->Name,
+        bEvolution ? Data->EvolutionName : Data->Name,
         X,
         Y + 62.0f,
         Width,
@@ -862,13 +683,14 @@ void Application::RenderUpgradeCard(
 
     // 현재 레벨 및 다음 레벨 문자열 생성
     wchar_t LevelText[64] = {};
-
-    swprintf_s(
-        LevelText,
-        L"Lv. %d → %d",
-        CurrentLevel,
-        CurrentLevel + 1
-    );
+    if (bEvolution)
+    {
+        swprintf_s(LevelText, L"%ls + %ls", Data->Name, UpgradeData::Find(Data->Partner)->Name);
+    }
+    else
+    {
+        swprintf_s(LevelText, L"Lv. %d → %d", CurrentLevel, CurrentLevel + 1);
+    }
 
     // 강화 레벨 출력
     GraphicsRenderer.DrawUIText(
@@ -936,64 +758,29 @@ void Application::RenderUpgradeCard(
         );
     }
 
-    // 강화 효과 설명 문자열
     wchar_t EffectText[128] = {};
-
-    switch (Data->Type)
+    if (bEvolution)
     {
-    case EUpgradeType::AttackDamage:
-        swprintf_s(
-            EffectText,
-            L"공격력 +%.0f",
-            Data->ValuePerLevel
-        );
-        break;
-
-    case EUpgradeType::AttackInterval:
-        swprintf_s(
-            EffectText,
-            L"공격 간격 -%.2f초",
-            Data->ValuePerLevel
-        );
-        break;
-
-    case EUpgradeType::ProjectileCount:
-        swprintf_s(
-            EffectText,
-            L"투사체 개수 +%.0f",
-            Data->ValuePerLevel
-        );
-        break;
-
-    case EUpgradeType::MaxHP:
-        swprintf_s(
-            EffectText,
-            L"최대 체력 +%.0f",
-            Data->ValuePerLevel
-        );
-        break;
-
-    case EUpgradeType::MoveSpeed:
-        swprintf_s(
-            EffectText,
-            L"이동 속도 +%.0f",
-            Data->ValuePerLevel
-        );
-        break;
-
-    default:
-        break;
+        swprintf_s(EffectText, L"%ls", Data->EvolutionEffect);
     }
-
-    // 강화 효과 설명 출력
-    GraphicsRenderer.DrawUIText(
-        EffectText,
-        X,
-        Y + 205.0f,
-        Width,
-        50.0f,
-        0xFFFFFF
-    );
+    else if (bIsWeapon)
+    {
+        const int Damage = Data->GetDamage(CurrentLevel + 1, UpgradeSystem.CalculateBonuses().AttackDamageBonus);
+        if (Data->Type == EUpgradeType::Tomato)
+        {
+            swprintf_s(EffectText, L"%ls\n피해 %d  ·  %d발", Data->Description,
+                Damage, Data->GetShotCount(CurrentLevel + 1, false));
+        }
+        else
+        {
+            swprintf_s(EffectText, L"%ls\n피해 %d", Data->Description, Damage);
+        }
+    }
+    else
+    {
+        swprintf_s(EffectText, Data->Description, Data->ValuePerLevel);
+    }
+    GraphicsRenderer.DrawUIText(EffectText, X, Y + 196.0f, Width, 76.0f, 0xFFFFFF);
 
     // 선택 키 배경
     GraphicsRenderer.DrawUIRect(
@@ -1091,12 +878,19 @@ void Application::Update(float DeltaTime)
         break;
 
     case EGameState::GameOver:
-        // 추후 게임 결과 및 재시작 처리
         break;
     }
+
+    // 레벨업 직후와 연속 선택 직후에도 이번 프레임 안에 카드를 준비한다.
+    if (GetGameState() == EGameState::LevelUp && !UpgradeSystem.HasChoices())
+    {
+        UpgradeSystem.GenerateChoices();
+        while (!UpgradeSystem.HasChoices() && MainPlayer.HasPendingUpgrade())
+        {
+            MainPlayer.ConsumePendingUpgrade();
+        }
+    }
 }
-
-
 
 // 일반 게임 진행 상태 업데이트
 void Application::UpdatePlaying(float DeltaTime)
@@ -1128,13 +922,9 @@ void Application::UpdatePlaying(float DeltaTime)
         ScreenHeight
     );
 
-    // 투사체 및 자동 공격 업데이트
-    ProjectileSystem.Update(
-        DeltaTime,
-        MainPlayer.GetX(),
-        MainPlayer.GetY(),
-        EnemySystem
-    );
+    // 기존 투사체를 먼저 움직여 새로 발사된 탄이 같은 프레임에 이동하지 않게 한다.
+    ProjectileSystem.Update(DeltaTime, EnemySystem);
+    WeaponSystem.Update(DeltaTime, MainPlayer, EnemySystem, ProjectileSystem);
 
     // 적 처치로 획득한 경험치 확인
     const int GainedExperience =
@@ -1143,7 +933,7 @@ void Application::UpdatePlaying(float DeltaTime)
     // 플레이어에게 경험치 지급
     if (GainedExperience > 0)
     {
-        MainPlayer.AddExperience(GainedExperience);
+        MainPlayer.AddExperience(GainedExperience * (100 + ExperiencePercent) / 100);
     }
 
     // 플레이어와 적의 충돌 처리
@@ -1153,68 +943,6 @@ void Application::UpdatePlaying(float DeltaTime)
 // 레벨업 및 강화 선택 상태 업데이트
 void Application::UpdateLevelUp()
 {
-    // 아직 강화 선택지가 생성되지 않은 경우
-    if (!UpgradeSystem.HasChoices())
-    {
-        // 무작위 강화 선택지 생성
-        UpgradeSystem.GenerateChoices();
-
-        // 모든 강화가 최대 레벨에 도달한 경우
-        if (!UpgradeSystem.HasChoices())
-        {
-            // 남은 강화 기회 1회 정리
-            MainPlayer.ConsumePendingUpgrade();
-
-            return;
-        }
-
-#ifdef _DEBUG
-
-        OutputDebugStringW(
-            L"\n========== LEVEL UP ==========\n"
-        );
-
-        // 생성된 강화 선택지 출력
-        for (std::size_t Index = 0;
-            Index < UpgradeSystem.GetChoiceCount();
-            ++Index)
-        {
-            const FUpgradeData* Data =
-                UpgradeSystem.GetChoice(Index);
-
-            if (Data == nullptr)
-            {
-                continue;
-            }
-
-            const int CurrentLevel =
-                UpgradeSystem.GetUpgradeLevel(
-                    Data->Type
-                );
-
-            wchar_t Message[256] = {};
-
-            swprintf_s(
-                Message,
-                L"[%zu] %ls (Lv.%d -> Lv.%d)\n",
-                Index + 1,
-                Data->Name,
-                CurrentLevel,
-                CurrentLevel + 1
-            );
-
-            OutputDebugStringW(Message);
-        }
-
-        OutputDebugStringW(
-            L"==============================\n"
-        );
-
-#endif
-
-        // 선택지가 생성된 프레임에는 입력을 받지 않는다.
-        return;
-    }
 
     // 선택 가능한 숫자 키 검사
     for (std::size_t Index = 0;
@@ -1230,7 +958,7 @@ void Application::UpdateLevelUp()
             continue;
         }
 
-        // 선택한 강화 레벨 증가
+        // 선택한 강화 또는 진화 적용
         if (UpgradeSystem.SelectChoice(Index))
         {
             // 선택한 강화 효과 적용
@@ -1264,35 +992,8 @@ void Application::ApplyUpgradeBonuses()
     MainPlayer.ApplyUpgradeBonuses(Bonuses);
 
     // 무기 강화 적용
-    ProjectileSystem.ApplyUpgradeBonuses(Bonuses);
-
-#ifdef _DEBUG
-
-    // 현재 강화 적용 결과 출력
-    wchar_t Message[512] = {};
-
-    swprintf_s(
-        Message,
-
-        L"\n========== Upgrade Stats ==========\n"
-        L"Damage            : %d\n"
-        L"Attack Interval   : %.2f\n"
-        L"Projectile Count  : %d\n"
-        L"HP                : %d / %d\n"
-        L"Move Speed        : %.1f\n"
-        L"===================================\n",
-
-        ProjectileSystem.GetAttackDamage(),
-        ProjectileSystem.GetAttackInterval(),
-        ProjectileSystem.GetProjectilesPerAttack(),
-        MainPlayer.GetHP(),
-        MainPlayer.GetMaxHP(),
-        MainPlayer.GetMoveSpeed()
-    );
-
-    OutputDebugStringW(Message);
-
-#endif
+    WeaponSystem.ApplyUpgrades(UpgradeSystem);
+    ExperiencePercent = Bonuses.ExperiencePercent;
 }
 
 // 현재 게임 상태에 해당하는 문자열 반환
@@ -1306,7 +1007,7 @@ const wchar_t* Application::GetGameStateText() const
             : L"PLAYING";
 
     case EGameState::LevelUp:
-        return L"LEVEL UP - Press 1 / 2 / 3";
+        return L"LEVEL UP";
 
     case EGameState::GameOver:
         return L"GAME OVER";
@@ -1403,28 +1104,6 @@ void Application::Render()
         MainPlayer.GetHeight()
     );
 
-    // 현재 활성화된 투사체 개수 획득
-    const std::size_t ProjectileCount =
-        ProjectileSystem.GetProjectileCount();
-
-    // 활성화된 투사체만 렌더링
-    for (std::size_t Index = 0;
-        Index < ProjectileCount;
-        ++Index)
-    {
-        // 활성 투사체의 읽기 전용 참조 획득
-        const Projectile& CurrentProjectile =
-            ProjectileSystem.GetActiveProjectile(Index);
-
-        // 투사체 렌더링
-        SpriteDrawer.Draw(
-            TestTexture,
-            CurrentProjectile.GetX(),
-            CurrentProjectile.GetY(),
-            CurrentProjectile.GetWidth(),
-            CurrentProjectile.GetHeight()
-        );
-    }
 
 #ifdef _DEBUG
 
@@ -1456,6 +1135,46 @@ void Application::Render()
     }
 
 #endif
+}
+
+// 전용 스프라이트 도입 전까지 같은 판정 좌표에 무기별 색과 형태를 그린다.
+void Application::RenderWeapons()
+{
+    for (const auto& Area : ProjectileSystem.GetAreas())
+    {
+        const auto& Circle = Area.Circle;
+        GraphicsRenderer.DrawCircle(Circle.X, Circle.Y, Circle.Radius,
+            Area.bPersistent ? 0x48D597 : 0xFF724E, 0.22f);
+    }
+    const auto& Pulse = WeaponSystem.GetPulse();
+    if (Pulse.Radius > 0.0f)
+    {
+        GraphicsRenderer.DrawCircle(Pulse.X, Pulse.Y, Pulse.Radius, 0xFFD45C, 0.22f);
+    }
+    for (const auto& Path : WeaponSystem.GetPaths())
+    {
+        const auto& A = Path.Start;
+        const auto& B = Path.End;
+        GraphicsRenderer.DrawLine(A.X, A.Y, B.X, B.Y, A.Radius * 2.0f, 0x69DFFF, 0.32f);
+        GraphicsRenderer.DrawLine(A.X, A.Y, B.X, B.Y, 3.0f, 0xD4FAFF, 1.0f);
+    }
+
+    const auto& Leaf = WeaponSystem.GetCabbage();
+    if (Leaf.Radius > 0.0f)
+    {
+        GraphicsRenderer.DrawCircle(Leaf.X, Leaf.Y, Leaf.Radius, 0x7DBD53, 0.65f);
+        GraphicsRenderer.DrawCircle(Leaf.X, Leaf.Y, Leaf.Radius * 0.65f, 0xD5F797);
+        GraphicsRenderer.DrawCircle(Leaf.X + 3.0f, Leaf.Y, Leaf.Radius * 0.4f, 0x99D965);
+    }
+    for (std::size_t Index = 0; Index < ProjectileSystem.GetProjectileCount(); ++Index)
+    {
+        const auto& Shot = ProjectileSystem.GetActiveProjectile(Index);
+        const auto& Stats = Shot.GetStats();
+        const UINT32 Color = Stats.Source == EUpgradeType::Carrot ? 0xFFA136 :
+            (Stats.Source == EUpgradeType::Broccoli ? 0x36AD6A : 0xFF5548);
+        GraphicsRenderer.DrawCircle(Shot.GetX(), Shot.GetY(), Stats.CollisionRadius, Color);
+        GraphicsRenderer.DrawCircle(Shot.GetX() - 2.5f, Shot.GetY() - 3.0f, 1.5f, 0xFFF5DA);
+    }
 }
 
 #ifdef _DEBUG

@@ -1,13 +1,14 @@
 #include "UpgradeManager.h"
 
 #include <algorithm>
-#include <cmath>
 
 // 강화 시스템 초기화
 void UpgradeManager::Initialize()
 {
     // 모든 강화 레벨을 0으로 초기화
     UpgradeLevels.fill(0);
+    UpgradeLevels[UpgradeData::ToIndex(EUpgradeType::Tomato)] = 1;
+    Evolved.fill(false);
 
     // 기존 강화 선택지 제거
     Choices.clear();
@@ -51,8 +52,22 @@ bool UpgradeManager::CanUpgrade(
     const int CurrentLevel =
         GetUpgradeLevel(Type);
 
-    // 최대 레벨 미만인 경우에만 강화 가능
-    return CurrentLevel < Data->MaxLevel;
+    // 최대 레벨이라도 진화 조건을 충족하면 후보에 포함한다.
+    return CurrentLevel < Data->MaxLevel || CanEvolve(Type);
+}
+
+bool UpgradeManager::IsEvolved(EUpgradeType Type) const
+{
+    const auto Index = UpgradeData::ToIndex(Type);
+    return Index < Evolved.size() && Evolved[Index];
+}
+
+bool UpgradeManager::CanEvolve(EUpgradeType Type) const
+{
+    const auto* Data = UpgradeData::Find(Type);
+    return Data && Data->Category == EUpgradeCategory::Weapon &&
+        !IsEvolved(Type) && GetUpgradeLevel(Type) == Data->MaxLevel &&
+        GetUpgradeLevel(Data->Partner) > 0;
 }
 
 // 무작위 강화 선택지 생성
@@ -68,7 +83,7 @@ void UpgradeManager::GenerateChoices()
     for (const FUpgradeData& Data :
         UpgradeData::UpgradeTable)
     {
-        // 최대 레벨에 도달한 강화 제외
+        // 더 이상 강화하거나 진화할 수 없는 항목은 제외한다.
         if (!CanUpgrade(Data.Type))
         {
             continue;
@@ -90,6 +105,10 @@ void UpgradeManager::GenerateChoices()
         Choices.end(),
         RandomEngine
     );
+
+    // 섞은 순서는 유지하되 조건을 완성한 진화를 우선 제시한다.
+    std::stable_partition(Choices.begin(), Choices.end(),
+        [this](EUpgradeType Type) { return CanEvolve(Type); });
 
     // 최대 선택지 개수만 유지
     if (Choices.size() > MaxChoiceCount)
@@ -140,8 +159,15 @@ bool UpgradeManager::SelectChoice(
     const std::size_t Index =
         UpgradeData::ToIndex(Data->Type);
 
-    // 선택한 강화 레벨 증가
-    ++UpgradeLevels[Index];
+    // 진화 시 레벨은 유지하고 같은 슬롯의 공격 방식을 교체한다.
+    if (CanEvolve(Data->Type))
+    {
+        Evolved[Index] = true;
+    }
+    else
+    {
+        ++UpgradeLevels[Index];
+    }
 
     // 기존 강화 선택지 제거
     Choices.clear();
@@ -152,66 +178,17 @@ bool UpgradeManager::SelectChoice(
 // 현재 강화 레벨을 기반으로 전체 보너스 계산
 FUpgradeBonuses UpgradeManager::CalculateBonuses() const
 {
-    // 모든 보너스를 0으로 초기화
-    FUpgradeBonuses Bonuses{};
-
-    // 전체 강화 데이터 순회
-    for (const FUpgradeData& Data :
-        UpgradeData::UpgradeTable)
+    const auto Total = [this](EUpgradeType Type)
     {
-        // 현재 강화 레벨 획득
-        const int CurrentLevel =
-            GetUpgradeLevel(Data.Type);
+        return UpgradeData::Find(Type)->ValuePerLevel * GetUpgradeLevel(Type);
+    };
 
-        // 획득하지 않은 강화 제외
-        if (CurrentLevel <= 0)
-        {
-            continue;
-        }
-
-        // 현재 강화의 누적 효과 계산
-        const float TotalValue =
-            Data.ValuePerLevel *
-            static_cast<float>(CurrentLevel);
-
-        // 강화 종류별 누적 보너스 적용
-        switch (Data.Type)
-        {
-        case EUpgradeType::AttackDamage:
-            Bonuses.AttackDamageBonus +=
-                static_cast<int>(
-                    std::lround(TotalValue)
-                    );
-            break;
-
-        case EUpgradeType::AttackInterval:
-            Bonuses.AttackIntervalReduction +=
-                TotalValue;
-            break;
-
-        case EUpgradeType::ProjectileCount:
-            Bonuses.ExtraProjectileCount +=
-                static_cast<int>(
-                    std::lround(TotalValue)
-                    );
-            break;
-
-        case EUpgradeType::MaxHP:
-            Bonuses.MaxHPBonus +=
-                static_cast<int>(
-                    std::lround(TotalValue)
-                    );
-            break;
-
-        case EUpgradeType::MoveSpeed:
-            Bonuses.MoveSpeedBonus +=
-                TotalValue;
-            break;
-
-        default:
-            break;
-        }
-    }
-
+    FUpgradeBonuses Bonuses;
+    Bonuses.AttackDamageBonus = Total(EUpgradeType::Protein);
+    Bonuses.CooldownPercent = Total(EUpgradeType::Gloves);
+    Bonuses.MaxHPBonus = Total(EUpgradeType::Water);
+    Bonuses.MoveSpeedBonus = static_cast<float>(Total(EUpgradeType::Shoes));
+    Bonuses.ExperiencePercent = Total(EUpgradeType::Watch);
+    Bonuses.RangePercent = Total(EUpgradeType::Bag);
     return Bonuses;
 }

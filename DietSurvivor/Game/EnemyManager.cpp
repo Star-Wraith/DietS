@@ -1,6 +1,7 @@
 #include "EnemyManager.h"
 
 #include <cassert>
+#include <algorithm>
 
 // 적 관리 시스템 초기화
 void EnemyManager::Initialize(
@@ -215,7 +216,8 @@ bool EnemyManager::OverlapsAnyEnemy(
 // 지정한 위치에서 가장 가까운 활성 적 탐색
 std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
     float OriginX,
-    float OriginY) const
+    float OriginY,
+    std::span<const std::uint64_t> Excluded) const
 {
     // 현재까지 발견한 가장 가까운 적 정보
     std::optional<FTargetInfo> NearestTarget;
@@ -231,6 +233,11 @@ std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
     {
         const Enemy& CurrentEnemy =
             EnemyPool.GetActiveObject(Index);
+
+        if (std::find(Excluded.begin(), Excluded.end(), CurrentEnemy.GetSpawnId()) != Excluded.end())
+        {
+            continue;
+        }
 
         // 탐색 기준 위치에서 적을 향하는 벡터
         const float DX =
@@ -250,7 +257,8 @@ std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
             NearestTarget = FTargetInfo{
                 CurrentEnemy.GetX(),
                 CurrentEnemy.GetY(),
-                DistanceSquared
+                DistanceSquared,
+                CurrentEnemy.GetSpawnId()
             };
         }
     }
@@ -258,12 +266,21 @@ std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
     return NearestTarget;
 }
 
-// 최초 충돌한 적에게 데미지를 적용하고
-// 사망한 적을 오브젝트 풀에 반환한다.
-bool EnemyManager::ApplyProjectileDamage(
-    const FCircle& StartCircle,
-    const FCircle& EndCircle,
-    int Damage)
+std::optional<FTargetInfo> EnemyManager::FindTarget(std::uint64_t SpawnId) const
+{
+    for (std::size_t Index = 0; Index < GetEnemyCount(); ++Index)
+    {
+        const auto& Target = GetActiveEnemy(Index);
+        if (Target.GetSpawnId() == SpawnId)
+        {
+            return FTargetInfo{ Target.GetX(), Target.GetY(), 0.0f, SpawnId };
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<FEnemyHit> EnemyManager::FindFirstHit(
+    const FCircle& StartCircle, const FCircle& EndCircle) const
 {
     // 최초 충돌한 적의 활성 인덱스
     std::optional<std::size_t> HitActiveIndex;
@@ -316,40 +333,50 @@ bool EnemyManager::ApplyProjectileDamage(
         }
     }
 
-    // 충돌한 적이 없는 경우
-    if (!HitActiveIndex.has_value())
+    if (!HitActiveIndex)
     {
-        return false;
+        return std::nullopt;
     }
+    return FEnemyHit{ *HitActiveIndex, EarliestHitTime };
+}
 
-    // 최초 충돌한 적의 수정 가능한 참조 획득
-    Enemy& HitEnemy =
-        EnemyPool.GetActiveObject(*HitActiveIndex);
-
-    // 데미지 적용
-    const bool bDamageApplied =
-        HitEnemy.TakeDamage(Damage);
-
-    // 데미지 적용 실패
-    if (!bDamageApplied)
+void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage)
+{
+    Enemy& Target = EnemyPool.GetActiveObject(Index);
+    if (Target.TakeDamage(Damage) && Target.IsDead())
     {
-        return false;
-    }
-
-    // 적 사망 처리
-    if (HitEnemy.IsDead())
-    {
-        // 누적 처치 수 증가
         ++KillCount;
-
-        // 지급할 경험치 누적
         PendingExperience += EnemyExperience;
-
-        // 사망한 적을 오브젝트 풀에 반환
-        EnemyPool.ReleaseAt(*HitActiveIndex);
+        EnemyPool.ReleaseAt(Index);
     }
+}
 
-    return true;
+void EnemyManager::DamageArea(const FCircle& Area, int Damage)
+{
+    // 뒤에서부터 처리하면 사망한 자리에 이미 검사한 적이 들어온다.
+    for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
+    {
+        if (Collision::Intersects(Area, GetActiveEnemy(Index - 1).GetCollisionCircle()))
+        {
+            DamageEnemyAt(Index - 1, Damage);
+        }
+    }
+}
+
+void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage)
+{
+    for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
+    {
+        const auto Circle = GetActiveEnemy(Index - 1).GetCollisionCircle();
+        for (const auto& Path : Paths)
+        {
+            if (Collision::SweepCircle(Path.Start, Path.End, Circle))
+            {
+                DamageEnemyAt(Index - 1, Damage);
+                break; // 분열 지점에 겹쳐도 한 발당 한 번만 피격
+            }
+        }
+    }
 }
 
 // 누적된 처치 경험치를 반환하고 초기화
@@ -436,7 +463,7 @@ void EnemyManager::SpawnEnemy(
         EnemyWidth,
         EnemyHeight,
         EnemyMoveSpeed,
-        EnemyMaxHP
+        EnemyMaxHP,
+        NextSpawnId++
     );
 }
-

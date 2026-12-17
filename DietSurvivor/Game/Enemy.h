@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Collision.h"
 
 /**
@@ -29,7 +31,7 @@ public:
         float InWidth,
         float InHeight,
         float InMoveSpeed,
-        int InMaxHP
+        int InMaxHP, std::uint64_t InSpawnId = 0
     );
 
     // 적 비활성화
@@ -57,6 +59,8 @@ public:
     {
         return bIsActive;
     }
+
+    std::uint64_t GetSpawnId() const { return SpawnId; }
 
     // 적 위치 반환
     float GetX() const
@@ -111,6 +115,9 @@ private:
         float TargetX,
         float TargetY
     );
+
+    // 풀 슬롯을 재사용하더라도 추적 중인 적을 구분한다.
+    std::uint64_t SpawnId = 0;
 
     // 활성화 상태
     bool bIsActive = false;

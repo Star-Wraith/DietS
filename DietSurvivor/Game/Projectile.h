@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Collision.h"
+#include "UpgradeData.h"
+#include <cstdint>
 
 /**
  * FProjectileStats 구조체
@@ -27,6 +29,11 @@ struct FProjectileStats
 
     // 투사체 충돌 반지름
     float CollisionRadius = 8.0f;
+
+    // 발사 시점에 확정되는 착탄 효과와 추적 대상
+    EUpgradeType Source = EUpgradeType::Tomato;
+    float AreaRadius = 0.0f;
+    std::uint64_t TargetId = 0;
 };
 
 /**
@@ -58,9 +65,12 @@ public:
 
     // 투사체 상태 업데이트
     void Update(float DeltaTime);
+    void Track(float TargetX, float TargetY, std::uint64_t TargetId);
 
     // 투사체 비활성화
     void Despawn();
+
+    const FProjectileStats& GetStats() const { return Stats; }
 
     // 활성화 상태 반환
     bool IsActive() const

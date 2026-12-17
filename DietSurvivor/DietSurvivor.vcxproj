@@ -169,6 +169,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClInclude Include="Game\EnemyManager.h" />
     <ClInclude Include="Game\Player.h" />
     <ClInclude Include="Game\Projectile.h" />
+    <ClInclude Include="Game\WeaponManager.h" />
     <ClInclude Include="Game\ProjectileManager.h" />
     <ClInclude Include="Game\UpgradeData.h" />
     <ClInclude Include="Game\UpgradeManager.h" />
@@ -186,6 +187,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     <ClCompile Include="Game\EnemyManager.cpp" />
     <ClCompile Include="Game\Player.cpp" />
     <ClCompile Include="Game\Projectile.cpp" />
+    <ClCompile Include="Game\WeaponManager.cpp" />
     <ClCompile Include="Game\ProjectileManager.cpp" />
     <ClCompile Include="Game\UpgradeManager.cpp" />
     <ClCompile Include="Graphics\ColorShader.cpp" />

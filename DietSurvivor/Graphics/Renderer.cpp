@@ -627,3 +627,18 @@ HRESULT Renderer::Resize(UINT Width, UINT Height)
     return CreateRenderTarget();
 }
 
+
+void Renderer::DrawCircle(float X, float Y, float Radius, UINT32 Color, float Alpha)
+{
+    const auto Circle = D2D1::Ellipse(D2D1::Point2F(X, Y), Radius, Radius);
+    UIBrush->SetColor(D2D1::ColorF(Color, Alpha));
+    D2DContext->FillEllipse(Circle, UIBrush.Get());
+    UIBrush->SetColor(D2D1::ColorF(Color));
+    D2DContext->DrawEllipse(Circle, UIBrush.Get(), 1.5f);
+}
+
+void Renderer::DrawLine(float X1, float Y1, float X2, float Y2, float Width, UINT32 Color, float Alpha)
+{
+    UIBrush->SetColor(D2D1::ColorF(Color, Alpha));
+    D2DContext->DrawLine(D2D1::Point2F(X1, Y1), D2D1::Point2F(X2, Y2), UIBrush.Get(), Width);
+}

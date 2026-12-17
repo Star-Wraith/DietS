@@ -116,6 +116,10 @@ public:
         return HP <= 0;
     }
 
+    // 멈춰 있어도 마지막 이동 방향으로 주사기를 발사한다.
+    float GetFacingX() const { return LastDirection.X; }
+    float GetFacingY() const { return LastDirection.Y; }
+
     // 플레이어 위치 반환
     float GetX() const
     {

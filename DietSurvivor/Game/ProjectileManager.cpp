@@ -5,7 +5,7 @@
 #include <cassert>
 #include <cmath>
 #include <algorithm>
-#include <numbers>
+
 
 // 투사체 관리 시스템 초기화
 void ProjectileManager::Initialize()
@@ -13,16 +13,7 @@ void ProjectileManager::Initialize()
     // 투사체 오브젝트 풀 초기화
     ProjectilePool.Initialize(MaxProjectileCount);
 
-    // 투사체 기본 능력치 초기화
-    ProjectileStats = FProjectileStats{};
-
-    // 공격 관련 데이터 초기화
-    AttackInterval = BaseAttackInterval;
-    AttackCooldownTimer = 0.0f;
-
-    ProjectilesPerAttack = BaseProjectileCount;
-
-    bFlipSpread = false;
+    Areas.clear();
 
 #ifdef _DEBUG
 
@@ -163,44 +154,22 @@ void ProjectileManager::Initialize()
 
 }
 
-// 무기 강화 보너스 적용
-void ProjectileManager::ApplyUpgradeBonuses(
-    const FUpgradeBonuses& Bonuses)
+// 발사된 투사체와 이미 생성된 착탄 영역만 갱신한다.
+void ProjectileManager::Update(float DeltaTime, EnemyManager& EnemySystem)
 {
-    // 기본 투사체 능력치 획득
-    const FProjectileStats BaseStats{};
+    for (auto& Area : Areas)
+    {
+        Area.Remaining -= DeltaTime;
+        Area.UntilTick -= DeltaTime;
+        while (Area.bPersistent && Area.TicksLeft > 0 && Area.UntilTick <= 0.0f)
+        {
+            EnemySystem.DamageArea(Area.Circle, Area.Damage);
+            --Area.TicksLeft;
+            Area.UntilTick += 0.4f;
+        }
+    }
+    std::erase_if(Areas, [](const FImpactArea& Area) { return Area.Remaining <= 0.0f; });
 
-    // 공격력 재계산
-    ProjectileStats.Damage =
-        BaseStats.Damage +
-        Bonuses.AttackDamageBonus;
-
-    // 공격 간격 재계산 및 최소값 제한
-    AttackInterval = (std::max)(
-        MinAttackInterval,
-        BaseAttackInterval -
-        Bonuses.AttackIntervalReduction
-        );
-
-    // 한 번에 발사하는 투사체 개수 재계산
-    ProjectilesPerAttack =
-        BaseProjectileCount +
-        Bonuses.ExtraProjectileCount;
-
-    // 남은 쿨타임이 새로운 공격 간격을 초과하지 않도록 제한
-    AttackCooldownTimer = (std::min)(
-        AttackCooldownTimer,
-        AttackInterval
-        );
-}
-
-// 전체 투사체 및 자동 공격 업데이트
-void ProjectileManager::Update(
-    float DeltaTime,
-    float PlayerX,
-    float PlayerY,
-    EnemyManager& EnemySystem)
-{
     // 현재 검사할 활성 투사체 인덱스
     std::size_t Index = 0;
 
@@ -214,6 +183,20 @@ void ProjectileManager::Update(
         // 이동 전 충돌 영역 저장
         const FCircle StartCircle =
             CurrentProjectile.GetCollisionCircle();
+
+        const auto& Stats = CurrentProjectile.GetStats();
+        if (Stats.Source == EUpgradeType::Carrot)
+        {
+            auto Target = EnemySystem.FindTarget(Stats.TargetId);
+            if (!Target)
+            {
+                Target = EnemySystem.FindNearestEnemy(StartCircle.X, StartCircle.Y);
+            }
+            if (Target)
+            {
+                CurrentProjectile.Track(Target->X, Target->Y, Target->SpawnId);
+            }
+        }
 
         // 투사체 이동 및 수명 갱신
         CurrentProjectile.Update(DeltaTime);
@@ -241,13 +224,6 @@ void ProjectileManager::Update(
         ++Index;
     }
 
-    // 플레이어 자동 공격 처리
-    UpdateAutoAttack(
-        DeltaTime,
-        PlayerX,
-        PlayerY,
-        EnemySystem
-    );
 
 #ifdef _DEBUG
 
@@ -261,174 +237,6 @@ void ProjectileManager::Update(
 #endif
 }
 
-// 자동 공격 및 공격 쿨타임 관리
-void ProjectileManager::UpdateAutoAttack(
-    float DeltaTime,
-    float PlayerX,
-    float PlayerY,
-    EnemyManager& EnemySystem)
-{
-    // 공격 쿨타임 감소
-    AttackCooldownTimer -= DeltaTime;
-
-    // 아직 공격할 수 없는 경우
-    if (AttackCooldownTimer > 0.0f)
-    {
-        return;
-    }
-
-    // 투사체 풀에 여유 객체가 없는 경우
-    if (ProjectilePool.IsFull())
-    {
-        AttackCooldownTimer = 0.0f;
-        return;
-    }
-
-    // 가장 가까운 활성 적 탐색
-    const auto NearestTarget =
-        EnemySystem.FindNearestEnemy(
-            PlayerX,
-            PlayerY
-        );
-
-    // 공격 대상이 없는 경우
-    if (!NearestTarget.has_value())
-    {
-        AttackCooldownTimer = 0.0f;
-        return;
-    }
-
-    // 공격 목표 위치 설정
-    float TargetX = NearestTarget->X;
-    float TargetY = NearestTarget->Y;
-
-    // 플레이어와 적의 중심 좌표가 거의 같은 경우
-    constexpr float MinDistanceSquared = 0.0001f;
-
-    if (NearestTarget->DistanceSquared <= MinDistanceSquared)
-    {
-        TargetX = PlayerX;
-        TargetY = PlayerY + 1.0f;
-    }
-
-    // 강화가 적용된 다중 투사체 발사
-    const bool bLaunched = FireProjectiles(
-        PlayerX,
-        PlayerY,
-        TargetX,
-        TargetY,
-        EnemySystem
-    );
-
-    // 발사 성공 시 공격 쿨타임 적용
-    if (bLaunched)
-    {
-        AttackCooldownTimer += AttackInterval;
-    }
-    else
-    {
-        AttackCooldownTimer = 0.0f;
-    }
-}
-
-// 목표 방향을 기준으로 다중 투사체 발사
-bool ProjectileManager::FireProjectiles(
-    float PlayerX,
-    float PlayerY,
-    float TargetX,
-    float TargetY,
-    EnemyManager& EnemySystem)
-{
-    // 플레이어에서 목표까지의 방향 벡터
-    const float DX = TargetX - PlayerX;
-    const float DY = TargetY - PlayerY;
-
-    // 각도를 라디안으로 변환
-    constexpr float DegreesToRadians =
-        std::numbers::pi_v<float> / 180.0f;
-
-    // 하나 이상의 투사체 발사 성공 여부
-    bool bAnyLaunched = false;
-
-    // 강화가 적용된 투사체 개수만큼 발사
-    for (int Index = 0;
-        Index < ProjectilesPerAttack;
-        ++Index)
-    {
-        // 오브젝트 풀에 여유가 없는 경우
-        if (ProjectilePool.IsFull())
-        {
-            break;
-        }
-
-        // 중앙 투사체를 기준으로 회전 단계 계산
-        const int AngleStep = (Index + 1) / 2;
-
-        // 양쪽으로 번갈아 발사
-        float DirectionSign =
-            (Index % 2 == 1) ? 1.0f : -1.0f;
-
-        // 짝수 개 발사 시 추가 투사체 방향 전환
-        if (bFlipSpread)
-        {
-            DirectionSign *= -1.0f;
-        }
-
-        // 현재 투사체의 회전 각도 계산
-        const float AngleDegrees =
-            static_cast<float>(AngleStep) *
-            SpreadAngleDegrees *
-            DirectionSign;
-
-        // 삼각함수 사용을 위한 라디안 변환
-        const float AngleRadians =
-            AngleDegrees * DegreesToRadians;
-
-        const float CosAngle =
-            std::cos(AngleRadians);
-
-        const float SinAngle =
-            std::sin(AngleRadians);
-
-        // 2차원 방향 벡터 회전
-        const float RotatedX =
-            DX * CosAngle - DY * SinAngle;
-
-        const float RotatedY =
-            DX * SinAngle + DY * CosAngle;
-
-        // 회전된 방향을 이용한 목표 위치 계산
-        const float NewTargetX =
-            PlayerX + RotatedX;
-
-        const float NewTargetY =
-            PlayerY + RotatedY;
-
-        // 기존 오브젝트 풀 기반 투사체 발사
-        const bool bLaunched =
-            SpawnProjectile(
-                PlayerX,
-                PlayerY,
-                NewTargetX,
-                NewTargetY,
-                EnemySystem
-            );
-
-        if (bLaunched)
-        {
-            bAnyLaunched = true;
-        }
-    }
-
-    // 짝수 개 발사 시 다음 공격의 방향 변경
-    if (bAnyLaunched &&
-        ProjectilesPerAttack % 2 == 0)
-    {
-        bFlipSpread = !bFlipSpread;
-    }
-
-    return bAnyLaunched;
-}
 
 // 오브젝트 풀에서 투사체를 획득하고 발사
 bool ProjectileManager::SpawnProjectile(
@@ -436,6 +244,7 @@ bool ProjectileManager::SpawnProjectile(
     float StartY,
     float TargetX,
     float TargetY,
+    const FProjectileStats& ProjectileStats,
     EnemyManager& EnemySystem)
 {
     // 새 투사체가 등록될 활성 목록 위치
@@ -502,24 +311,27 @@ bool ProjectileManager::CheckProjectileCollision(
     const FCircle EndCircle =
         CurrentProjectile.GetCollisionCircle();
 
-    // 최초 충돌한 적에게 데미지 적용
-    const bool bHit =
-        EnemySystem.ApplyProjectileDamage(
-            StartCircle,
-            EndCircle,
-            CurrentProjectile.GetDamage()
-        );
-
-#ifdef _DEBUG
-
-    if (bHit)
+    const auto Hit = EnemySystem.FindFirstHit(StartCircle, EndCircle);
+    if (!Hit)
     {
-        OutputDebugStringW(
-            L"[Collision] 투사체 명중 및 데미지 적용\n"
-        );
+        return false;
     }
 
-#endif
+    const auto& Stats = CurrentProjectile.GetStats();
+    if (Stats.AreaRadius <= 0.0f)
+    {
+        EnemySystem.DamageEnemyAt(Hit->Index, Stats.Damage);
+        return true;
+    }
 
-    return bHit;
+    // 직격 대상도 폭발에 포함되므로 별도의 직격 피해를 더하지 않는다.
+    const FCircle Area{
+        std::lerp(StartCircle.X, EndCircle.X, Hit->Time),
+        std::lerp(StartCircle.Y, EndCircle.Y, Hit->Time),
+        Stats.AreaRadius
+    };
+    const bool bPersistent = Stats.Source == EUpgradeType::Broccoli;
+    EnemySystem.DamageArea(Area, Stats.Damage);
+    Areas.push_back({ Area, Stats.Damage, bPersistent, bPersistent ? 2.0f : 0.18f });
+    return true;
 }

@@ -108,3 +108,16 @@ void Projectile::Despawn()
 
     RemainingLifeTime = 0.0f;
 }
+// 목표를 바꿔도 발사 시점의 속력과 남은 수명은 유지한다.
+void Projectile::Track(float TargetX, float TargetY, std::uint64_t TargetId)
+{
+    Stats.TargetId = TargetId;
+    const float DX = TargetX - X;
+    const float DY = TargetY - Y;
+    const float Distance = std::sqrt(DX * DX + DY * DY);
+    if (Distance > 0.001f)
+    {
+        VelocityX = DX / Distance * Stats.MoveSpeed;
+        VelocityY = DY / Distance * Stats.MoveSpeed;
+    }
+}

@@ -11,6 +11,7 @@
 #include "../Game/EnemyManager.h"
 #include "../Game/ProjectileManager.h"
 #include "../Game/UpgradeManager.h"
+#include "../Game/WeaponManager.h"
 
 /**
  * Application 클래스
@@ -32,7 +33,7 @@
  * - 플레이어와 적 사이의 충돌 처리
  * - 적 접촉 데미지 처리
  * - 플레이어 사망 시 게임 진행 제어
- * - ProjectileManager를 통한 자동 공격 관리
+ * - WeaponManager를 통한 독립 무기 공격 관리
  * - 다중 투사체 업데이트 및 렌더링
  * - 게임 진행 상태 관리
  * - 레벨업 및 강화 선택 상태 관리
@@ -76,6 +77,8 @@ private:
 
     // 게임 오브젝트 렌더링
     void Render();
+
+    void RenderWeapons();
 
     // 레벨업 강화 선택 화면 렌더링
     void RenderLevelUpUI();
@@ -132,11 +135,13 @@ private:
     // 적 생성 및 관리 시스템
     EnemyManager EnemySystem;
 
-    // 투사체 및 자동 공격 관리 시스템
+    // 무기별 공격 및 투사체 관리 시스템
+    WeaponManager WeaponSystem;
     ProjectileManager ProjectileSystem;
 
     // 플레이어 강화 관리 시스템
     UpgradeManager UpgradeSystem;
+    int ExperiencePercent = 0;
 
     // 이전 프레임의 적 충돌 상태
     bool bWasTouchingEnemy = false;

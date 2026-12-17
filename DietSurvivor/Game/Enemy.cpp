@@ -10,9 +10,10 @@ void Enemy::Spawn(
     float InWidth,
     float InHeight,
     float InMoveSpeed,
-    int InMaxHP)
+    int InMaxHP, std::uint64_t InSpawnId)
 {
     // 적의 시작 위치 설정
+    SpawnId = InSpawnId;
     X = StartX;
     Y = StartY;
 
