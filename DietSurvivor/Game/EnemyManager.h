@@ -11,13 +11,20 @@
 #include <span>
 #include <vector>
 
-// 적 탄환은 플레이어만 공격하므로 아군 투사체와 별도로 관리한다.
+/**
+ * FHostileShot 구조체
+ *
+ * 짜장면의 단발 공격과 보스의 원형 탄막에 쓰는 적 탄환 한 발의 상태다.
+ * EnemyManager::UpdateShots가 이동 경로와 플레이어의 충돌을 검사하고
+ * 명중했거나 수명이 끝난 탄환을 목록에서 제거한다.
+ */
 struct FHostileShot
 {
     FCircle Circle;
+    // 초당 이동하는 거리와 방향을 각 축의 속도(px/s)로 저장한다.
     float VelocityX;
     float VelocityY;
-    float LifeTime;
+    float LifeTime;   // 남은 수명(초)
     int Damage;
 };
 
@@ -37,23 +44,37 @@ struct FTargetInfo
     // 목표 Y 좌표
     float Y = 0.0f;
 
-    // 탐색 시작 위치로부터의 거리 제곱
+    // 최근접 탐색에서 거리 비교와 조준에 사용한다. ID로 조회할 때는 0이다.
     float DistanceSquared = 0.0f;
+
+    // 같은 풀 슬롯에 다른 적이 생성되어도 유도 당근이 원래 목표를 구분할 수 있다.
     std::uint64_t SpawnId = 0;
 };
 
-// 관통 공격과 분열 경로에 공통으로 사용하는 구간
+/**
+ * FAttackPath 구조체
+ *
+ * 주사기의 관통 경로 한 구간을 시작 원과 끝 원으로 표현한다.
+ * 분열된 경로도 같은 형식으로 묶어 한 번에 검사하므로
+ * 여러 구간이 겹친 적도 한 번의 공격에 한 번만 피해를 받는다.
+ */
 struct FAttackPath
 {
     FCircle Start;
     FCircle End;
 };
 
-// 현재 프레임에서만 유효한 최초 충돌 정보
+/**
+ * FEnemyHit 구조체
+ *
+ * EnemyManager::FindFirstHit이 이동 경로에서 가장 먼저 맞은 적과 충돌 시점을 반환한다.
+ * 적을 풀에 반환하면 활성 목록의 순서가 바뀔 수 있으므로 Index는 즉시 사용한다.
+ * 여러 프레임에 걸친 추적에는 FTargetInfo의 SpawnId를 사용한다.
+ */
 struct FEnemyHit
 {
-    std::size_t Index;
-    float Time;
+    std::size_t Index;   // 현재 활성 적 목록에서의 위치
+    float Time;          // 이동 구간의 비율. 0은 시작점, 0.5는 중간, 1은 끝점이다.
 };
 
 /**

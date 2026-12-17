@@ -3,36 +3,74 @@
 #include <array>
 #include <cstddef>
 
+/**
+ * EEnemyType 열거형
+ *
+ * 적의 기본 능력치와 행동을 선택하는 식별자다.
+ * 열거값을 EnemyData::Types의 인덱스로 사용하므로 두 목록의 순서를 맞춘다.
+ * 일반 웨이브는 앞에서부터 TypeCount종만 뽑고 보스는 별도로 생성한다.
+ */
 enum class EEnemyType
 {
-    Burger, Fries, Dumpling, Pizza, Noodles, Cola, Chicken, Boss, Count
+    Burger,      // 햄버거는 플레이어를 향해 직선으로 접근한다.
+    Fries,       // 감자튀김은 이동 속도가 빠르고 체력이 낮다.
+    Dumpling,    // 만두는 무리 안에서 각자 다른 위치를 향해 접근한다.
+    Pizza,       // 피자는 느리지만 체력이 높다.
+    Noodles,     // 짜장면은 일정 거리 안에서 멈춰 탄환을 발사한다.
+    Cola,        // 콜라는 예고한 지점까지 돌진한다.
+    Chicken,     // 치킨은 등장 확률이 낮고 처치 경험치가 높은 엘리트다.
+    Boss,        // 대형 햄버거는 돌진, 탄막, 소환을 차례로 사용한다.
+    Count        // 능력치 배열의 크기로만 사용한다.
 };
 
+/**
+ * EEnemyAttack 열거형
+ *
+ * 적이 예고하거나 실행할 공격의 종류를 구분한다.
+ * EnemyRenderer와 전투 로직이 같은 값을 읽어 예고와 실제 공격을 일치시킨다.
+ */
 enum class EEnemyAttack
 {
-    Idle, Shot, Dash, Barrage, Summon
+    Idle,       // 예고하거나 실행할 공격이 없는 상태. 추적 이동은 가능하다.
+    Shot,       // 조준한 방향으로 한 발 발사
+    Dash,       // 예고할 때 정한 끝점까지 돌진
+    Barrage,    // 중심에서 같은 각도 간격으로 탄환 발사
+    Summon      // 예고한 원형 배치에 맞춰 만두 소환
 };
 
+/**
+ * FEnemyData 구조체
+ *
+ * 같은 종류의 적들이 공유하는 기본 능력치 한 행이다.
+ * Enemy::Spawn은 여기에 웨이브 배율을 적용해 개체별 체력과 이동 속도를 정한다.
+ * 전투 중 감소하는 현재 체력은 각 Enemy 객체에 저장한다.
+ */
 struct FEnemyData
 {
     const wchar_t* Name;
     int HP;
-    float Speed;
-    float Radius;
-    int ContactDamage;
-    int Experience;
+    float Speed;         // 초당 이동 거리(px)
+    float Radius;        // 접촉과 투사체 충돌에 쓰는 반지름(px)
+    int ContactDamage;   // 플레이어와 직접 부딪쳤을 때의 피해
+    int Experience;      // 경험치 획득 보너스를 적용하기 전의 처치 보상
 };
 
-// 시간대별로 새로 생성하는 적만 성장시킨다.
+/**
+ * FWaveData 구조체
+ *
+ * 특정 생존 시간 구간의 일반 생성 주기와 대량 등장 규칙을 정의한다.
+ * EnemyManager는 구간이 바뀌면 생성 타이머를 초기화한다.
+ * 체력과 속도 배율은 해당 구간에 새로 등장하는 일반 적에만 적용한다.
+ */
 struct FWaveData
 {
-    int StartSeconds;
-    float SpawnInterval;
-    int TypeCount;
-    int HPPercent;
-    int SpeedPercent;
-    int BurstCount;
-    float BurstInterval;
+    int StartSeconds;      // 게임 시작부터 이 구간에 진입할 때까지의 누적 시간(초)
+    float SpawnInterval;   // 일반 적 한 무리를 생성하는 간격(초)
+    int TypeCount;         // 예를 들어 3이면 햄버거, 감자튀김, 만두 중에서 선택한다.
+    int HPPercent;         // 100은 기본 체력, 125는 기본 체력의 1.25배
+    int SpeedPercent;      // 기본 이동 속도에 적용할 배율(%)
+    int BurstCount;        // 대량 등장 한 번에 생성할 적 수. 0이면 대량 등장 생략
+    float BurstInterval;   // 구간 진입 직후 첫 대량 등장부터 다음 등장까지의 간격(초)
 };
 
 namespace EnemyData

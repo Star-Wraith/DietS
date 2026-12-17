@@ -6,16 +6,22 @@
 class Player;
 class ProjectileManager;
 
-// 무기 한 종류의 현재 능력치와 다음 공격까지 남은 시간
+/**
+ * FWeaponState 구조체
+ *
+ * WeaponManager가 무기별로 하나씩 보관하는 이번 판의 전투 상태다.
+ * 강화 선택 시 레벨과 패시브를 반영해 능력치를 다시 계산하고,
+ * 전투 중에는 무기마다 남은 대기 시간을 독립적으로 줄인다.
+ */
 struct FWeaponState
 {
-    int Level = 0;
-    bool bEvolved = false;
+    int Level = 0;            // 0이면 아직 획득하지 않아 공격하지 않는다.
+    bool bEvolved = false;    // 같은 슬롯에서 진화형 공격을 사용할지 결정한다.
     int Damage = 0;
-    float Interval = 0.0f;
-    float Cooldown = 0.0f;
-    float RangeScale = 1.0f;
-    int ShotCount = 1;
+    float Interval = 0.0f;    // 공격 성공 후 다음 공격까지의 주기(초)
+    float Cooldown = 0.0f;    // 현재 남은 시간(초). 0 이하이면 공격을 시도한다.
+    float RangeScale = 1.0f;  // 공격 범위에 곱하는 배율. 1.5는 기본 범위의 150%다.
+    int ShotCount = 1;        // 한 번에 발사할 수 있는 최대 투사체 수
 };
 
 /**

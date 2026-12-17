@@ -49,7 +49,13 @@ public:
     int Run(HINSTANCE InstanceHandle, int ShowCommand);
 
 private:
-    // 게임의 현재 진행 상태
+    /**
+     * EGameState 열거형
+     *
+     * 프레임마다 Application::GetGameState가 어떤 입력과 갱신을 처리할지 결정한다.
+     * 사망과 승리를 레벨업보다 먼저 확인하므로 전투가 끝난 뒤 강화 화면이 열리지 않는다.
+     * 생존 시간과 무기 쿨타임은 Playing 상태에서만 흐른다.
+     */
     enum class EGameState
     {
         Playing,    // 게임 진행 중

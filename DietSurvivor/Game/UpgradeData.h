@@ -6,32 +6,54 @@
 /**
  * EUpgradeType 열거형
  *
- * 플레이어가 획득할 수 있는 강화 효과의 종류를 정의한다.
+ * 무기와 패시브의 종류를 식별한다. 같은 값을 강화 표와 레벨 배열의 인덱스로 쓴다.
+ * 첫 패시브인 Protein의 인덱스가 무기 개수이므로 무기를 추가할 때는
+ * Protein 앞에 넣고 UpgradeTable의 행 순서도 함께 맞춘다.
  */
 enum class EUpgradeType
 {
+    // 무기마다 독립적인 레벨과 공격 주기를 갖는다.
     Tomato, Cabbage, Vitamin, Syringe, Carrot, Broccoli,
+
+    // 패시브는 순서대로 공격력, 이동 속도, 공격 간격, 최대 체력, 경험치, 범위에 영향을 준다.
     Protein, Shoes, Gloves, Water, Watch, Bag,
-    Count
+    Count   // 전체 배열 크기와 진화 파트너가 없음을 나타내는 값으로 사용한다.
 };
 
+/**
+ * EUpgradeCategory 열거형
+ *
+ * 강화 카드를 선택했을 때 효과를 어디에 적용할지 구분한다.
+ * 진화한 무기도 기존 무기 슬롯에서 공격하므로 Weapon 분류를 유지한다.
+ */
 enum class EUpgradeCategory
 {
-    Weapon,
-    Passive
+    Weapon,    // 독립적으로 공격하며 최대 레벨에서 진화할 수 있다.
+    Passive    // 보유 레벨에 따라 능력치를 높이고 무기의 진화 조건을 충족한다.
 };
 
-// 무기는 기본 피해와 발동 간격, 패시브는 단계별 증가량을 사용한다.
+/**
+ * FUpgradeData 구조체
+ *
+ * 강화 카드 한 종류의 설명, 레벨별 효과와 진화 조건을 정의한다.
+ * 카드에 표시할 예상 피해와 실제 공격 피해를 같은 함수로 계산한다.
+ * 이번 판에 획득한 레벨과 진화 여부는 UpgradeManager가 따로 보관한다.
+ */
 struct FUpgradeData
 {
     EUpgradeType Type;
     EUpgradeCategory Category;
     const wchar_t* Name;
     const wchar_t* Description;
+    // 무기는 2레벨부터 더할 피해량, 패시브는 1레벨부터 더할 효과량이다.
     int ValuePerLevel;
     int MaxLevel = 5;
-    int BaseDamage = 0;
-    float Interval = 0.0f;
+
+    // 아래 항목은 무기에서만 사용하며 패시브는 기본값으로 둔다.
+    int BaseDamage = 0;       // 패시브 적용 전 1레벨 피해량
+    float Interval = 0.0f;    // 기본 공격 간격(초)
+
+    // 무기가 최대 레벨이고 이 패시브를 1레벨 이상 보유하면 진화 카드가 열린다.
     EUpgradeType Partner = EUpgradeType::Count;
     const wchar_t* EvolutionName = nullptr;
     const wchar_t* EvolutionEffect = nullptr;
@@ -52,15 +74,21 @@ struct FUpgradeData
     }
 };
 
-// 현재 보유한 패시브의 누적 효과. 퍼센트는 정수로 저장한다.
+/**
+ * FUpgradeBonuses 구조체
+ *
+ * UpgradeManager::CalculateBonuses가 이번 판의 패시브 레벨을 합산한 결과다.
+ * 매번 기본 능력치에 이 합계를 적용하면 같은 효과가 중복해서 더해지지 않는다.
+ * Percent로 끝나는 값은 10이 10%를 뜻한다.
+ */
 struct FUpgradeBonuses
 {
     int AttackDamageBonus = 0;
-    int CooldownPercent = 0;
+    int CooldownPercent = 0;   // 기본 공격 간격에서 줄일 비율
     int MaxHPBonus = 0;
     float MoveSpeedBonus = 0.0f;
-    int ExperiencePercent = 0;
-    int RangePercent = 0;
+    int ExperiencePercent = 0; // 처치 경험치에 더할 비율
+    int RangePercent = 0;      // 무기별 공격 범위를 늘릴 비율
 };
 
 namespace UpgradeData

@@ -11,7 +11,12 @@ Texture2D MainTexture : register(t0);
 // 텍스처 샘플러
 SamplerState MainSampler : register(s0);
 
-// 픽셀 셰이더 입력
+/**
+ * FPixelInput 구조체
+ *
+ * 래스터화 후 픽셀 셰이더가 받는 화면 위치, 색상과 UV다.
+ * UV로 텍스처에서 색상을 읽고 보간된 정점 색상을 곱해 최종 색상을 구한다.
+ */
 struct FPixelInput
 {
     float4 Position : SV_POSITION;

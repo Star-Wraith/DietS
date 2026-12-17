@@ -5,16 +5,25 @@
 #include "Collision.h"
 #include "EnemyData.h"
 
-// 예고할 때 결정된 공격 정보를 실행과 렌더링에서 함께 사용한다.
+/**
+ * FEnemyAttack 구조체
+ *
+ * Enemy::BeginWarning이 공격을 예고하는 순간에 정한 조준 정보를 보관한다.
+ * 화면에 그린 위험 영역과 실제 공격이 같은 좌표를 사용하므로
+ * 플레이어가 예고를 보고 이동해도 돌진 방향은 바뀌지 않는다.
+ */
 struct FEnemyAttack
 {
     EEnemyAttack Type = EEnemyAttack::Idle;
+
+    // 돌진이면 도착점, 발사와 소환이면 각 패턴의 중심 좌표다.
     float X = 0.0f;
     float Y = 0.0f;
-    float Angle = 0.0f;
-    int Count = 1;
-    bool bEnraged = false;
+    float Angle = 0.0f;       // 첫 탄환이나 소환 위치의 기준 각도(라디안)
+    int Count = 1;            // 한 번에 발사할 탄환 수 또는 소환할 적 수
+    bool bEnraged = false;    // 예고를 시작했을 때 보스가 2페이즈였는지 기록한다.
 
+    // 원을 Count등분해 Index번째 방향과 소환 위치를 계산한다.
     float GetAngle(int Index) const;
     FCircle GetSummonPoint(int Index) const;
 };

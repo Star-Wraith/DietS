@@ -168,14 +168,25 @@ public:
     }
 
 private:
-    // 플레이어 이동 상태
+    /**
+     * EMovementState 열거형
+     *
+     * Player::Update에서 이번 프레임의 이동 방향과 속도를 결정하는 기준이다.
+     * 구르기가 끝나면 Normal로 돌아가며 다음 구르기 가능 여부는 쿨타임으로 판단한다.
+     */
     enum class EMovementState
     {
-        Normal,
-        Rolling
+        Normal,    // 현재 입력에 따라 방향을 바꿀 수 있다.
+        Rolling    // 구르기를 시작할 때 저장한 방향으로 이동한다.
     };
 
-    // 2차원 이동 방향
+    /**
+     * FDirection 구조체
+     *
+     * 이동 속도와 분리해 방향만 저장한다. 입력이 없으면 (0, 0)을 사용하고,
+     * 입력이 있으면 대각선으로 더 빨리 움직이지 않도록 길이를 1로 맞춘다.
+     * 마지막 이동 방향은 정지 상태에서 구르기와 주사기 조준에도 사용한다.
+     */
     struct FDirection
     {
         float X = 0.0f;

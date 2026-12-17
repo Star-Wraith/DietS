@@ -43,11 +43,9 @@ EMovementState MovementState = EMovementState::Normal;
 ```cpp
 X = StartX;
 Y = StartY;
-Width = InWidth;
-Height = InHeight;
-MoveSpeed = InMoveSpeed;
-MaxHP = InMaxHP;
-HP = InMaxHP;
+Type = InType;
+SpawnId = InSpawnId;
+FormationSlot = InFormationSlot;
 bIsActive = true;
 ```
 
@@ -59,6 +57,10 @@ bIsActive = true;
 
 ## 새 코드를 작성할 때
 
-- 클래스 선언 위에 한국어 주석으로 클래스의 역할과 주요 책임을 적는다.
+- C++와 HLSL에서 직접 정의하는 `class`, `enum class`, `struct` 위에 `/** ... */` 형식의 한국어 설명을 적는다. 클래스 내부에 정의한 타입도 포함한다.
+- 첫 줄에 타입 이름과 종류를 쓰고, 어떤 역할을 하며 어디에서 언제 사용하는지 설명한다. 클래스는 주요 책임과 다른 클래스에 맡기는 일을 구분한다.
+- 열거형은 값에 따라 어떤 동작이 달라지는지 적는다. 선언 순서가 배열 인덱스나 등장 순서에 영향을 주면 그 관계도 설명한다.
+- 구조체는 누가 값을 채우고 언제까지 유효한지 설명한다. 시간이 초 단위인지 이동 구간의 비율인지, 0이 특별한 의미를 갖는지 등은 해당 멤버 옆에 적는다.
+- 동작이 바뀌면 관련 주석과 예제도 함께 갱신한다. [EnemyData.h](DietSurvivor/Game/EnemyData.h)와 [EnemyManager.h](DietSurvivor/Game/EnemyManager.h)를 예시로 참고한다.
 - 헤더 선언과 소스 정의에서 같은 매개변수 이름을 사용한다.
 - 이름만 정리하는 변경은 기능 변경과 구분하고, 참조하는 코드까지 갱신한 뒤 x64 Debug와 Release 빌드를 확인한다.

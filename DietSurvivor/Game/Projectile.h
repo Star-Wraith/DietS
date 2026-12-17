@@ -7,10 +7,9 @@
 /**
  * FProjectileStats 구조체
  *
- * 투사체의 기본 능력치와 설정값을 관리한다.
- *
- * 향후 무기 종류 및 강화 효과에 따라
- * 서로 다른 투사체 설정을 전달할 수 있도록 한다.
+ * WeaponManager가 발사할 때 정한 능력치를 Projectile::Launch가 복사한다.
+ * 비행 중 무기를 강화해도 이미 발사된 탄의 공격력과 착탄 범위는 유지된다.
+ * 유도 당근은 목표가 사라지면 새 목표를 찾아 TargetId를 갱신한다.
  */
 struct FProjectileStats
 {
@@ -30,10 +29,10 @@ struct FProjectileStats
     // 투사체 충돌 반지름
     float CollisionRadius = 8.0f;
 
-    // 발사 시점에 확정되는 착탄 효과와 추적 대상
+    // 발사한 무기 종류로 추적 여부와 착탄 효과를 구분한다.
     EUpgradeType Source = EUpgradeType::Tomato;
-    float AreaRadius = 0.0f;
-    std::uint64_t TargetId = 0;
+    float AreaRadius = 0.0f;       // 0이면 직격 피해만 적용하고 양수이면 해당 반경(px)에 피해를 준다.
+    std::uint64_t TargetId = 0;    // 추적 대상의 생성 번호. 0은 지정된 대상이 없음을 뜻한다.
 };
 
 /**

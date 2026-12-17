@@ -13,7 +13,12 @@ cbuffer TransformBuffer : register(b0)
     row_major float4x4 Transform;
 };
 
-// 정점 셰이더 입력
+/**
+ * FVertexInput 구조체
+ *
+ * 정점 버퍼에 저장한 FColorVertex 하나를 정점 셰이더가 입력으로 받는다.
+ * POSITION, COLOR, TEXCOORD0은 입력 레이아웃의 각 항목과 대응한다.
+ */
 struct FVertexInput
 {
     float3 Position : POSITION;
@@ -21,7 +26,12 @@ struct FVertexInput
     float2 UV : TEXCOORD0;
 };
 
-// 정점 셰이더 출력
+/**
+ * FVertexOutput 구조체
+ *
+ * 정점 셰이더가 변환한 클립 공간 위치와 정점별 색상, UV를 전달한다.
+ * 래스터화 과정에서 삼각형 내부의 각 픽셀에 맞게 색상과 UV가 보간된다.
+ */
 struct FVertexOutput
 {
     float4 Position : SV_POSITION;

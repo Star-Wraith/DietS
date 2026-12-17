@@ -12,15 +12,21 @@
 
 class EnemyManager;
 
-// 폭발은 즉시 한 번, 브로콜리는 착탄 직후부터 0.4초마다 총 5회 피해를 준다.
+/**
+ * FImpactArea 구조체
+ *
+ * 투사체를 풀에 반환한 뒤에도 화면에 남는 착탄 영역과 추가 피해 일정을 기록한다.
+ * 폭발 토마토와 브로콜리는 착탄 즉시 한 번 피해를 준다.
+ * 브로콜리만 이후 0.4초마다 4회를 더해 총 5회 피해를 준다.
+ */
 struct FImpactArea
 {
     FCircle Circle;
     int Damage;
-    bool bPersistent;
-    float Remaining;
-    float UntilTick = 0.4f;
-    int TicksLeft = 4;
+    bool bPersistent;         // 착탄 후 추가 피해를 줄지 결정한다.
+    float Remaining;          // 영역이 사라질 때까지 남은 시간(초)
+    float UntilTick = 0.4f;   // 다음 추가 피해까지 남은 시간(초)
+    int TicksLeft = 4;        // 최초 착탄 피해를 제외한 남은 횟수
 };
 
 /**
