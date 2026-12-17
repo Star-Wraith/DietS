@@ -2,21 +2,30 @@
 
 #include <cassert>
 #include <algorithm>
+#include <cmath>
 
-// 적 관리 시스템 초기화
-void EnemyManager::Initialize(
-    float InEnemyWidth,
-    float InEnemyHeight)
+namespace
 {
-    // 적 오브젝트 풀 초기화
+    // 플레이어의 이동량을 빼고 시작 위치를 기준으로 검사하면 고속 교차도 감지한다.
+    bool CrossesPlayer(const FCircle& Start, FCircle End,
+        const FCircle& PlayerStart, const FCircle& PlayerEnd)
+    {
+        End.X -= PlayerEnd.X - PlayerStart.X;
+        End.Y -= PlayerEnd.Y - PlayerStart.Y;
+        return Collision::SweepCircle(Start, End, PlayerStart).has_value();
+    }
+}
+
+void EnemyManager::Initialize()
+{
     EnemyPool.Initialize(MaxEnemyCount);
-
-    // 적 이미지 크기 설정
-    EnemyWidth = InEnemyWidth;
-    EnemyHeight = InEnemyHeight;
-
-    // 적 생성 타이머 초기화
+    Shots.clear();
+    Shots.reserve(MaxShotCount);
+    WaveIndex = 0;
     SpawnTimer = 0.0f;
+    BurstTimer = 0.0f;
+    bBossSpawned = false;
+    bBossDefeated = false;
 
     // 누적 적 처치 수 초기화
     KillCount = 0;
@@ -52,9 +61,11 @@ void EnemyManager::Initialize(
     assert(EnemyB != EnemyC);
 
     // 적 활성화
-    EnemyA->Spawn(100, 100, 50, 50, 100, 30);
-    EnemyB->Spawn(200, 200, 50, 50, 100, 30);
-    EnemyC->Spawn(300, 300, 50, 50, 100, 30);
+    EnemyA->Spawn(EEnemyType::Burger, 100, 100, EnemyData::Waves[0], 1);
+    EnemyB->Spawn(EEnemyType::Cola, 200, 200, EnemyData::Waves[0], 2);
+    EnemyC->Spawn(EEnemyType::Burger, 300, 300, EnemyData::Waves[0], 3);
+    EnemyB->Update(1.0f, 350, 200, 1280, 720);
+    assert(EnemyB->GetWarning().Type == EEnemyAttack::Dash);
 
     // 최대 용량 검사
     assert(TestPool.IsFull());
@@ -82,20 +93,14 @@ void EnemyManager::Initialize(
     assert(ReusedEnemy == EnemyB);
 
     // 새로운 데이터로 객체 초기화
-    ReusedEnemy->Spawn(
-        500.0f,
-        500.0f,
-        60.0f,
-        60.0f,
-        200.0f,
-        100
-    );
-
-    // 객체 상태 초기화 검사
+    ReusedEnemy->Spawn(EEnemyType::Pizza, 500, 500, EnemyData::Waves[0], 4);
+    const auto& Pizza = EnemyData::Get(EEnemyType::Pizza);
     assert(ReusedEnemy->IsActive());
-    assert(ReusedEnemy->GetHP() == 100);
+    assert(ReusedEnemy->GetHP() == Pizza.HP);
     assert(ReusedEnemy->GetX() == 500.0f);
-    assert(ReusedEnemy->GetMoveSpeed() == 200.0f);
+    assert(ReusedEnemy->GetMoveSpeed() == Pizza.Speed);
+    assert(ReusedEnemy->GetWarning().Type == EEnemyAttack::Idle);
+    assert(ReusedEnemy->GetSpawnId() == 4);
 
     // 전체 객체 반환
     TestPool.ReleaseAll();
@@ -107,113 +112,45 @@ void EnemyManager::Initialize(
 #endif
 }
 
-// 전체 적 상태 업데이트
-void EnemyManager::Update(
-    float DeltaTime,
-    float TargetX,
-    float TargetY,
-    float ScreenWidth,
-    float ScreenHeight)
+int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerStart,
+    const FCircle& PlayerEnd, float ScreenWidth, float ScreenHeight)
 {
-    // 오브젝트 풀에 여유 객체가 있는 경우
-    if (!EnemyPool.IsFull())
+    if (bBossDefeated)
     {
-        // 적 생성 시간 누적
-        SpawnTimer += DeltaTime;
+        return 0;
+    }
+    const int Damage = UpdateShots(DeltaTime, PlayerStart, PlayerEnd);
+    UpdateWave(DeltaTime, Seconds, ScreenWidth, ScreenHeight);
 
-        // 생성 주기에 도달한 경우
-        while (SpawnTimer >= SpawnInterval &&
-            !EnemyPool.IsFull())
+    // 소환된 적은 다음 프레임부터 행동한다.
+    const auto ActiveCount = GetEnemyCount();
+    for (std::size_t Index = 0; Index < ActiveCount; ++Index)
+    {
+        auto& Current = EnemyPool.GetActiveObject(Index);
+        const auto Attack = Current.Update(DeltaTime, PlayerEnd.X, PlayerEnd.Y, ScreenWidth, ScreenHeight);
+        if (Attack.Type != EEnemyAttack::Idle)
         {
-            SpawnTimer -= SpawnInterval;
-
-            // 새로운 적 생성
-            SpawnEnemy(
-                ScreenWidth,
-                ScreenHeight
-            );
+            ExecuteAttack(Attack);
         }
     }
-
-    // 현재 활성화된 적 개수 획득
-    const std::size_t ActiveCount =
-        EnemyPool.GetActiveCount();
-
-    // 활성화된 적만 업데이트
-    for (std::size_t Index = 0;
-        Index < ActiveCount;
-        ++Index)
-    {
-        Enemy& CurrentEnemy =
-            EnemyPool.GetActiveObject(Index);
-
-        CurrentEnemy.Update(
-            DeltaTime,
-            TargetX,
-            TargetY
-        );
-    }
-
-#ifdef _DEBUG
-
-    // 활성 객체 수와 비활성 객체 수의 합은
-    // 전체 풀 용량과 동일해야 한다.
-    assert(
-        EnemyPool.GetActiveCount() +
-        EnemyPool.GetFreeCount() ==
-        EnemyPool.GetCapacity()
-    );
-
-    // 활성 목록의 모든 적이 실제로 활성 상태인지 확인
-    for (std::size_t Index = 0;
-        Index < EnemyPool.GetActiveCount();
-        ++Index)
-    {
-        const Enemy& CurrentEnemy =
-            EnemyPool.GetActiveObject(Index);
-
-        assert(CurrentEnemy.IsActive());
-        assert(!CurrentEnemy.IsDead());
-    }
-
-#endif
-
+    assert(GetEnemyCount() + GetFreeEnemyCount() == MaxEnemyCount);
+    return Damage;
 }
 
-// 플레이어 충돌 영역과 활성 적의 충돌 여부 검사
-bool EnemyManager::OverlapsAnyEnemy(
-    const FCircle& Circle) const
+int EnemyManager::GetContactDamage(const FCircle& PlayerStart, const FCircle& PlayerEnd) const
 {
-    // 활성화된 적 개수 획득
-    const std::size_t ActiveCount =
-        EnemyPool.GetActiveCount();
-
-    // 활성 적 순회
-    for (std::size_t Index = 0;
-        Index < ActiveCount;
-        ++Index)
+    int Damage = 0;
+    for (std::size_t Index = 0; Index < GetEnemyCount(); ++Index)
     {
-        // 적의 읽기 전용 참조 획득
-        const Enemy& CurrentEnemy =
-            EnemyPool.GetActiveObject(Index);
-
-        // 적 충돌 영역 획득
-        const FCircle EnemyCircle =
-            CurrentEnemy.GetCollisionCircle();
-
-        // 원형 충돌 판정
-        if (Collision::Intersects(
-            Circle,
-            EnemyCircle))
+        const auto& Current = GetActiveEnemy(Index);
+        if (CrossesPlayer(Current.GetPreviousCircle(), Current.GetCollisionCircle(), PlayerStart, PlayerEnd))
         {
-            return true;
+            Damage = (std::max)(Damage, EnemyData::Get(Current.GetType()).ContactDamage);
         }
     }
-
-    return false;
+    return Damage;
 }
 
-// 지정한 위치에서 가장 가까운 활성 적 탐색
 std::optional<FTargetInfo> EnemyManager::FindNearestEnemy(
     float OriginX,
     float OriginY,
@@ -346,7 +283,12 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage)
     if (Target.TakeDamage(Damage) && Target.IsDead())
     {
         ++KillCount;
-        PendingExperience += EnemyExperience;
+        PendingExperience += EnemyData::Get(Target.GetType()).Experience;
+        if (Target.IsBoss())
+        {
+            bBossDefeated = true;
+            Shots.clear();
+        }
         EnemyPool.ReleaseAt(Index);
     }
 }
@@ -391,79 +333,167 @@ int EnemyManager::ConsumePendingExperience()
     return Experience;
 }
 
-// 화면 외부 랜덤 위치에 적 생성
-void EnemyManager::SpawnEnemy(
-    float ScreenWidth,
-    float ScreenHeight)
+// 일반 생성과 대량 등장은 서로 다른 타이머를 사용한다.
+void EnemyManager::UpdateWave(float DeltaTime, double Seconds, float Width, float Height)
 {
-    // 생성 방향 난수 범위
-    std::uniform_int_distribution<int>
-        SideDistribution(0, 3);
-
-    // 화면 가로 위치 난수 범위
-    std::uniform_real_distribution<float>
-        XDistribution(0.0f, ScreenWidth);
-
-    // 화면 세로 위치 난수 범위
-    std::uniform_real_distribution<float>
-        YDistribution(0.0f, ScreenHeight);
-
-    // 생성 방향 결정
-    const int SpawnSide =
-        SideDistribution(RandomEngine);
-
-    // 적의 중심 좌표
-    float SpawnX = 0.0f;
-    float SpawnY = 0.0f;
-
-    // 이미지 절반 크기
-    const float HalfWidth =
-        EnemyWidth * 0.5f;
-
-    const float HalfHeight =
-        EnemyHeight * 0.5f;
-
-    // 생성 방향에 따른 좌표 계산
-    switch (SpawnSide)
+    if (bBossSpawned)
     {
-    case 0: // 위쪽
-        SpawnX = XDistribution(RandomEngine);
-        SpawnY = -HalfHeight - SpawnMargin;
-        break;
-
-    case 1: // 아래쪽
-        SpawnX = XDistribution(RandomEngine);
-        SpawnY = ScreenHeight + HalfHeight + SpawnMargin;
-        break;
-
-    case 2: // 왼쪽
-        SpawnX = -HalfWidth - SpawnMargin;
-        SpawnY = YDistribution(RandomEngine);
-        break;
-
-    case 3: // 오른쪽
-        SpawnX = ScreenWidth + HalfWidth + SpawnMargin;
-        SpawnY = YDistribution(RandomEngine);
-        break;
+        return;
+    }
+    const auto NextWave = EnemyData::WaveIndex(Seconds);
+    if (WaveIndex != NextWave)
+    {
+        WaveIndex = NextWave;
+        SpawnTimer = 0.0f;
+        BurstTimer = 0.0f;
+    }
+    if (Seconds >= EnemyData::BossSeconds)
+    {
+        const float Radius = EnemyData::Get(EEnemyType::Boss).Radius;
+        SpawnAt(EEnemyType::Boss, Width * 0.5f, -Radius - 20.0f);
+        bBossSpawned = true;
+        return;
     }
 
-    // 오브젝트 풀에서 사용 가능한 적 획득
-    Enemy* NewEnemy = EnemyPool.Acquire();
+    const auto& Wave = EnemyData::Waves[WaveIndex];
+    SpawnTimer += DeltaTime;
+    while (SpawnTimer >= Wave.SpawnInterval)
+    {
+        SpawnTimer -= Wave.SpawnInterval;
+        if (GetEnemyCount() >= MaxRegularCount)
+        {
+            SpawnTimer = 0.0f;
+            break;
+        }
+        std::uniform_int_distribution<int> PickType(0, Wave.TypeCount - 1);
+        auto Type = static_cast<EEnemyType>(PickType(RandomEngine));
+        // 엘리트는 일반 적보다 드물게 등장한다.
+        if (Type == EEnemyType::Chicken && std::uniform_int_distribution<int>(0, 3)(RandomEngine) != 0)
+        {
+            Type = EEnemyType::Burger;
+        }
+        SpawnGroup(Type, Type == EEnemyType::Dumpling ? 3 : 1, Width, Height);
+    }
 
-    // 사용 가능한 객체가 없는 경우
-    if (NewEnemy == nullptr)
+    BurstTimer -= DeltaTime;
+    if (Wave.BurstCount > 0 && BurstTimer <= 0.0f)
+    {
+        BurstTimer = Wave.BurstInterval;
+        for (int Index = 0; Index < Wave.BurstCount; ++Index)
+        {
+            const auto Type = (Index % 3 == 0) ? EEnemyType::Fries : EEnemyType::Burger;
+            SpawnGroup(Type, 1, Width, Height);
+        }
+    }
+}
+
+void EnemyManager::SpawnGroup(EEnemyType Type, int Count, float Width, float Height)
+{
+    const int Side = std::uniform_int_distribution<int>(0, 3)(RandomEngine);
+    const float Margin = EnemyData::Get(Type).Radius + 20.0f;
+    const bool bHorizontal = Side < 2;
+    const float Along = std::uniform_real_distribution<float>(0.0f, bHorizontal ? Width : Height)(RandomEngine);
+    const float Outside = Side % 2 == 0 ? -Margin : (bHorizontal ? Height : Width) + Margin;
+
+    for (int Index = 0; Index < Count && GetEnemyCount() < MaxRegularCount; ++Index)
+    {
+        const int Slot = Index - Count / 2;
+        const float Position = Along + Slot * 34.0f;
+        SpawnAt(Type, bHorizontal ? Position : Outside, bHorizontal ? Outside : Position, Slot);
+    }
+}
+
+void EnemyManager::SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot)
+{
+    if (EnemyPool.IsFull())
+    {
+        return;
+    }
+    Enemy* NewEnemy = EnemyPool.Acquire();
+    NewEnemy->Spawn(Type, X, Y, EnemyData::Waves[WaveIndex], NextSpawnId++, FormationSlot);
+}
+
+void EnemyManager::ExecuteAttack(const FEnemyAttack& Attack)
+{
+    if (Attack.Type == EEnemyAttack::Summon)
+    {
+        for (int Index = 0; Index < Attack.Count; ++Index)
+        {
+            const auto Point = Attack.GetSummonPoint(Index);
+            SpawnAt(EEnemyType::Dumpling, Point.X, Point.Y);
+        }
+        return;
+    }
+    if (Attack.Type != EEnemyAttack::Shot && Attack.Type != EEnemyAttack::Barrage)
     {
         return;
     }
 
-    // 적 상태 초기화 및 활성화
-    NewEnemy->Spawn(
-        SpawnX,
-        SpawnY,
-        EnemyWidth,
-        EnemyHeight,
-        EnemyMoveSpeed,
-        EnemyMaxHP,
-        NextSpawnId++
-    );
+    const bool bBoss = Attack.Type == EEnemyAttack::Barrage;
+    const float Speed = Attack.bEnraged ? 320.0f : 235.0f;
+    for (int Index = 0; Index < Attack.Count && Shots.size() < MaxShotCount; ++Index)
+    {
+        const float Angle = Attack.GetAngle(Index);
+        Shots.push_back({ { Attack.X, Attack.Y, bBoss ? 10.0f : 7.0f },
+            Speed * std::cos(Angle), Speed * std::sin(Angle), 4.0f, bBoss ? 15 : 10 });
+    }
 }
+
+int EnemyManager::UpdateShots(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd)
+{
+    int Damage = 0;
+    for (std::size_t Index = Shots.size(); Index > 0; --Index)
+    {
+        auto& Shot = Shots[Index - 1];
+        const FCircle Start = Shot.Circle;
+        const float MoveTime = (std::min)(Shot.LifeTime, DeltaTime);
+        Shot.Circle.X += Shot.VelocityX * MoveTime;
+        Shot.Circle.Y += Shot.VelocityY * MoveTime;
+        Shot.LifeTime -= DeltaTime;
+        const float Fraction = DeltaTime > 0.0f ? MoveTime / DeltaTime : 1.0f;
+        const FCircle End{ std::lerp(PlayerStart.X, PlayerEnd.X, Fraction),
+            std::lerp(PlayerStart.Y, PlayerEnd.Y, Fraction), PlayerEnd.Radius };
+        const bool bHit = CrossesPlayer(Start, Shot.Circle, PlayerStart, End);
+        if (bHit)
+        {
+            Damage = (std::max)(Damage, Shot.Damage);
+        }
+        if (bHit || Shot.LifeTime <= 0.0f)
+        {
+            Shot = Shots.back();
+            Shots.pop_back();
+        }
+    }
+    return Damage;
+}
+
+const Enemy* EnemyManager::GetBoss() const
+{
+    if (bBossSpawned && !bBossDefeated)
+    {
+        for (std::size_t Index = 0; Index < GetEnemyCount(); ++Index)
+        {
+            if (GetActiveEnemy(Index).IsBoss())
+            {
+                return &GetActiveEnemy(Index);
+            }
+        }
+    }
+    return nullptr;
+}
+
+#ifdef _DEBUG
+void EnemyManager::DebugLowerBossHP()
+{
+    for (std::size_t Index = 0; Index < GetEnemyCount(); ++Index)
+    {
+        auto& Boss = EnemyPool.GetActiveObject(Index);
+        if (Boss.IsBoss())
+        {
+            const int TargetHP = Boss.IsEnraged() ? 1 : Boss.GetMaxHP() / 2;
+            Boss.TakeDamage(Boss.GetHP() - TargetHP);
+            return;
+        }
+    }
+}
+#endif

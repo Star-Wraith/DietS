@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "../Graphics/EnemyRenderer.h"
 
 #include <cwchar>
 #include <filesystem>
@@ -227,18 +228,7 @@ int Application::Run(
 
 #endif
 
-    // 적 이미지 출력 비율
-    constexpr float EnemyScale = 0.15f;
-
-    // 적 관리 시스템 초기화
-    EnemySystem.Initialize(
-        static_cast<float>(
-            TestTexture.GetWidth()
-            ) * EnemyScale,
-        static_cast<float>(
-            TestTexture.GetHeight()
-            ) * EnemyScale
-    );
+    EnemySystem.Initialize();
 
     // 투사체 관리 시스템 초기화
     ProjectileSystem.Initialize();
@@ -346,7 +336,9 @@ int Application::Run(
 
         // 12. 무기와 레벨업 선택 화면 렌더링
         GraphicsRenderer.BeginUI();
+        EnemyRenderer::DrawEnemies(GraphicsRenderer, EnemySystem);
         RenderWeapons();
+        EnemyRenderer::DrawStatus(GraphicsRenderer, EnemySystem, SurvivalTime);
         if (GetGameState() == EGameState::LevelUp && UpgradeSystem.HasChoices())
         {
             RenderLevelUpUI();
@@ -823,6 +815,11 @@ Application::EGameState Application::GetGameState() const
         return EGameState::GameOver;
     }
 
+    if (EnemySystem.IsBossDefeated())
+    {
+        return EGameState::Victory;
+    }
+
     // 사용 가능한 강화 선택 기회가 남은 경우
     if (MainPlayer.HasPendingUpgrade())
     {
@@ -857,6 +854,25 @@ void Application::Update(float DeltaTime)
         PrintObjectPoolStats();
     }
 
+    // 실제 생성 규칙을 그대로 사용하고 생존 시간만 앞으로 이동한다.
+    if (GetGameState() == EGameState::Playing)
+    {
+        constexpr double WarningStart = EnemyData::BossSeconds - EnemyData::WarningSeconds;
+        if (InputSystem.IsKeyPressed(VK_F4) && SurvivalTime < WarningStart)
+        {
+            const auto Next = EnemyData::WaveIndex(SurvivalTime) + 1;
+            SurvivalTime = Next < EnemyData::Waves.size() ? EnemyData::Waves[Next].StartSeconds : WarningStart;
+        }
+        if (InputSystem.IsKeyPressed(VK_F5) && SurvivalTime < WarningStart)
+        {
+            SurvivalTime = WarningStart;
+        }
+        if (InputSystem.IsKeyPressed(VK_F6))
+        {
+            EnemySystem.DebugLowerBossHP();
+        }
+    }
+
     // F3 키 입력 시 레벨업 테스트 경험치 지급
     if (InputSystem.IsKeyPressed(VK_F3) &&
         GetGameState() == EGameState::Playing)
@@ -877,6 +893,7 @@ void Application::Update(float DeltaTime)
         UpdateLevelUp();
         break;
 
+    case EGameState::Victory:
     case EGameState::GameOver:
         break;
     }
@@ -905,6 +922,8 @@ void Application::UpdatePlaying(float DeltaTime)
     const float ScreenHeight =
         GraphicsRenderer.GetHeight();
 
+    const auto PlayerStart = MainPlayer.GetCollisionCircle();
+
     // 플레이어 상태 업데이트
     MainPlayer.Update(
         DeltaTime,
@@ -913,14 +932,9 @@ void Application::UpdatePlaying(float DeltaTime)
         ScreenHeight
     );
 
-    // 적 생성 및 전체 상태 업데이트
-    EnemySystem.Update(
-        DeltaTime,
-        MainPlayer.GetX(),
-        MainPlayer.GetY(),
-        ScreenWidth,
-        ScreenHeight
-    );
+    const auto PlayerEnd = MainPlayer.GetCollisionCircle();
+    const int ShotDamage = EnemySystem.Update(
+        DeltaTime, SurvivalTime, PlayerStart, PlayerEnd, ScreenWidth, ScreenHeight);
 
     // 기존 투사체를 먼저 움직여 새로 발사된 탄이 같은 프레임에 이동하지 않게 한다.
     ProjectileSystem.Update(DeltaTime, EnemySystem);
@@ -936,8 +950,12 @@ void Application::UpdatePlaying(float DeltaTime)
         MainPlayer.AddExperience(GainedExperience * (100 + ExperiencePercent) / 100);
     }
 
-    // 플레이어와 적의 충돌 처리
-    CheckPlayerEnemyCollision();
+    // 보스 처치 프레임에는 승리를 확정한다. 접촉과 탄환이 겹치면 큰 피해 한 번만 적용한다.
+    if (!EnemySystem.IsBossDefeated())
+    {
+        const int ContactDamage = EnemySystem.GetContactDamage(PlayerStart, PlayerEnd);
+        MainPlayer.TakeDamage((std::max)(ShotDamage, ContactDamage));
+    }
 }
 
 // 레벨업 및 강화 선택 상태 업데이트
@@ -1009,6 +1027,9 @@ const wchar_t* Application::GetGameStateText() const
     case EGameState::LevelUp:
         return L"LEVEL UP";
 
+    case EGameState::Victory:
+        return L"VICTORY";
+
     case EGameState::GameOver:
         return L"GAME OVER";
     }
@@ -1016,45 +1037,6 @@ const wchar_t* Application::GetGameStateText() const
     return L"UNKNOWN";
 }
 
-// 플레이어와 적의 충돌 처리
-void Application::CheckPlayerEnemyCollision()
-{
-    // 플레이어 충돌 영역 획득
-    const FCircle PlayerCircle =
-        MainPlayer.GetCollisionCircle();
-
-    // 현재 프레임 충돌 여부 검사
-    const bool bIsTouchingEnemy =
-        EnemySystem.OverlapsAnyEnemy(
-            PlayerCircle
-        );
-
-    // 충돌 시작
-    if (bIsTouchingEnemy && !bWasTouchingEnemy)
-    {
-        OutputDebugStringW(
-            L"[Collision] 적과 충돌 시작\n"
-        );
-    }
-    // 충돌 종료
-    else if (!bIsTouchingEnemy && bWasTouchingEnemy)
-    {
-        OutputDebugStringW(
-            L"[Collision] 적과 충돌 종료\n"
-        );
-    }
-
-    // 적과 접촉 중인 경우 데미지 처리
-    if (bIsTouchingEnemy)
-    {
-        MainPlayer.TakeDamage(
-            EnemyContactDamage
-        );
-    }
-
-    // 현재 충돌 상태 저장
-    bWasTouchingEnemy = bIsTouchingEnemy;
-}
 
 // 게임 오브젝트 렌더링
 void Application::Render()
@@ -1072,29 +1054,6 @@ void Application::Render()
         ScreenHeight
     );
 
-    // 현재 활성화된 적 개수 획득
-    const std::size_t EnemyCount =
-        EnemySystem.GetEnemyCount();
-
-    // 활성화된 적만 렌더링
-    for (std::size_t Index = 0;
-        Index < EnemyCount;
-        ++Index)
-    {
-        // 활성 적의 읽기 전용 참조 획득
-        const Enemy& CurrentEnemy =
-            EnemySystem.GetActiveEnemy(Index);
-
-        // 적 렌더링
-        SpriteDrawer.Draw(
-            TestTexture,
-            CurrentEnemy.GetX(),
-            CurrentEnemy.GetY(),
-            CurrentEnemy.GetWidth(),
-            CurrentEnemy.GetHeight()
-        );
-    }
-
     // 플레이어 렌더링
     SpriteDrawer.Draw(
         TestTexture,
@@ -1103,43 +1062,30 @@ void Application::Render()
         MainPlayer.GetWidth(),
         MainPlayer.GetHeight()
     );
-
-
-#ifdef _DEBUG
-
-    // 플레이어 생존 상태에서만 공격 대상 표시
-    if (!MainPlayer.IsDead())
-    {
-        // 가장 가까운 적 탐색
-        const auto NearestTarget =
-            EnemySystem.FindNearestEnemy(
-                MainPlayer.GetX(),
-                MainPlayer.GetY()
-            );
-
-        if (NearestTarget.has_value())
-        {
-            constexpr float MarkerWidth = 16.0f;
-            constexpr float MarkerHeight = 12.0f;
-            constexpr float MarkerOffsetY = 35.0f;
-
-            // 공격 대상 디버그 마커 출력
-            SpriteDrawer.Draw(
-                TestTexture,
-                NearestTarget->X,
-                NearestTarget->Y - MarkerOffsetY,
-                MarkerWidth,
-                MarkerHeight
-            );
-        }
-    }
-
-#endif
 }
 
 // 전용 스프라이트 도입 전까지 같은 판정 좌표에 무기별 색과 형태를 그린다.
 void Application::RenderWeapons()
 {
+    // 적에게 둘러싸여도 플레이어의 실제 피격 범위가 보이게 한다.
+    const auto Body = MainPlayer.GetCollisionCircle();
+    GraphicsRenderer.DrawCircle(Body.X, Body.Y, Body.Radius,
+        MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
+
+#ifdef _DEBUG
+    // 자동 조준 대상은 작은 화살표로 표시한다.
+    if (GetGameState() == EGameState::Playing)
+    {
+        if (const auto Target = EnemySystem.FindNearestEnemy(Body.X, Body.Y))
+        {
+            const float X = Target->X;
+            const float Y = Target->Y - 32.0f;
+            GraphicsRenderer.DrawLine(X - 6, Y - 6, X, Y, 3, 0xFFF8B6, 1);
+            GraphicsRenderer.DrawLine(X + 6, Y - 6, X, Y, 3, 0xFFF8B6, 1);
+        }
+    }
+#endif
+
     for (const auto& Area : ProjectileSystem.GetAreas())
     {
         const auto& Circle = Area.Circle;

@@ -54,7 +54,8 @@ private:
     {
         Playing,    // 게임 진행 중
         LevelUp,    // 레벨업 및 강화 선택 중
-        GameOver    // 게임 종료
+        Victory,    // 최종 보스 처치
+        GameOver    // 플레이어 사망
     };
 
     // 테스트 이미지 로드
@@ -71,9 +72,6 @@ private:
 
     // 현재 획득한 강화 효과를 각 게임 시스템에 적용
     void ApplyUpgradeBonuses();
-
-    // 플레이어와 적의 충돌 처리
-    void CheckPlayerEnemyCollision();
 
     // 게임 오브젝트 렌더링
     void Render();
@@ -104,9 +102,6 @@ private:
 
     // 현재 게임 상태에 해당하는 문자열 반환
     const wchar_t* GetGameStateText() const;
-
-    // 적 접촉 시 기본 데미지
-    static constexpr int EnemyContactDamage = 10;
 
     // 키보드 입력 상태 관리
     Input InputSystem;
@@ -142,7 +137,4 @@ private:
     // 플레이어 강화 관리 시스템
     UpgradeManager UpgradeSystem;
     int ExperiencePercent = 0;
-
-    // 이전 프레임의 적 충돌 상태
-    bool bWasTouchingEnemy = false;
 };

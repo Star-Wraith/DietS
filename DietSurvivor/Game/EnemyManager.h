@@ -9,6 +9,17 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <vector>
+
+// 적 탄환은 플레이어만 공격하므로 아군 투사체와 별도로 관리한다.
+struct FHostileShot
+{
+    FCircle Circle;
+    float VelocityX;
+    float VelocityY;
+    float LifeTime;
+    int Damage;
+};
 
 /**
  * FTargetInfo 구조체
@@ -64,25 +75,20 @@ struct FEnemyHit
 class EnemyManager
 {
 public:
-    // 적 관리 시스템 초기화
-    void Initialize(
-        float InEnemyWidth,
-        float InEnemyHeight
-    );
+    void Initialize();
 
-    // 전체 적 상태 업데이트
-    void Update(
-        float DeltaTime,
-        float TargetX,
-        float TargetY,
-        float ScreenWidth,
-        float ScreenHeight
-    );
+    // 기존 적 탄환을 먼저 이동하고 이번 프레임에 받은 최대 탄환 피해를 반환한다.
+    int Update(float DeltaTime, double Seconds, const FCircle& PlayerStart,
+        const FCircle& PlayerEnd, float ScreenWidth, float ScreenHeight);
 
-    // 전달받은 원형 충돌 영역과 적의 충돌 여부 검사
-    bool OverlapsAnyEnemy(
-        const FCircle& Circle
-    ) const;
+    int GetContactDamage(const FCircle& PlayerStart, const FCircle& PlayerEnd) const;
+    const Enemy* GetBoss() const;
+    bool IsBossDefeated() const { return bBossDefeated; }
+    std::span<const FHostileShot> GetShots() const { return Shots; }
+
+#ifdef _DEBUG
+    void DebugLowerBossHP();
+#endif
 
     // 지정한 위치에서 가장 가까운 활성 적 탐색
     std::optional<FTargetInfo> FindNearestEnemy(
@@ -135,25 +141,16 @@ public:
     }
 
 private:
-    // 화면 외부에 적 생성
-    void SpawnEnemy(
-        float ScreenWidth,
-        float ScreenHeight
-    );
+    void UpdateWave(float DeltaTime, double Seconds, float Width, float Height);
+    void SpawnGroup(EEnemyType Type, int Count, float Width, float Height);
+    void SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot = 0);
+    void ExecuteAttack(const FEnemyAttack& Attack);
+    int UpdateShots(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd);
 
-    // 적 생성 관련 설정값
-    static constexpr float SpawnInterval = 1.0f;
-    static constexpr float SpawnMargin = 20.0f;
-
-    // 최대 적 개수
-    static constexpr std::size_t MaxEnemyCount = 30;
-
-    // 적 기본 능력치
-    static constexpr float EnemyMoveSpeed = 100.0f;
-    static constexpr int EnemyMaxHP = 30;
-
-    // 일반 적 처치 시 획득 경험치
-    static constexpr int EnemyExperience = 10;
+    // 보스와 첫 소환을 위해 일반 적이 사용할 수 있는 수를 제한한다.
+    static constexpr std::size_t MaxEnemyCount = 160;
+    static constexpr std::size_t MaxRegularCount = MaxEnemyCount - 9;
+    static constexpr std::size_t MaxShotCount = 256;
 
     // 적 오브젝트 풀
     TObjectPool<Enemy> EnemyPool;
@@ -164,12 +161,12 @@ private:
         std::random_device{}()
     };
 
-    // 적 이미지 크기
-    float EnemyWidth = 0.0f;
-    float EnemyHeight = 0.0f;
-
-    // 적 생성 누적 시간
+    std::vector<FHostileShot> Shots;
+    std::size_t WaveIndex = 0;
     float SpawnTimer = 0.0f;
+    float BurstTimer = 0.0f;
+    bool bBossSpawned = false;
+    bool bBossDefeated = false;
 
     // 누적 적 처치 수
     std::size_t KillCount = 0;
