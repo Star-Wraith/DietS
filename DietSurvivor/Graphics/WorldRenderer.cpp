@@ -31,12 +31,9 @@ void WorldRenderer::Draw(Renderer& Canvas, const FWorldView& View)
             const auto Tree = TreeAt(X, Y);
             if (View.Contains(Tree.X, Tree.Y, 55.0f))
             {
-                Canvas.DrawCircle(Tree.X + 5, Tree.Y + 9, Tree.Radius, 0x255448, 0.45f);
-                Canvas.DrawCircle(Tree.X, Tree.Y, Tree.Radius, 0x194C42);
-                Canvas.DrawCircle(Tree.X - 10, Tree.Y - 5, 21, 0x27765A);
-                Canvas.DrawCircle(Tree.X + 12, Tree.Y - 4, 19, 0x348956);
-                Canvas.DrawCircle(Tree.X, Tree.Y - 16, 18, 0x50A662);
-                Canvas.DrawUIRect(Tree.X - 9, Tree.Y - 27, 11, 5, 0x8DCD72, 1, 2);
+                Canvas.DrawUIRect(Tree.X - 32, Tree.Y + 19, 64, 20, 0x255448, 0.32f, 10);
+                Canvas.DrawSprite((X + Y) % 2 ? ESprite::AppleTree : ESprite::Tree,
+                    Tree.X, Tree.Y, Tree.Radius * 2.35f);
             }
         }
     }
@@ -63,9 +60,8 @@ void WorldRenderer::DrawTile(Renderer& Canvas, int Column, int Row)
     // 바닥을 1px 겹쳐 그려 소수점 카메라 좌표에서 타일 틈이 보이지 않게 한다.
     if (bHorizontal || bVertical)
     {
-        Canvas.DrawUIRect(X, Y, Side + 1, Side + 1, 0xA86D56);
-        Canvas.DrawUIRect(X + 2, Y + 2, Side - 3, Side - 3,
-            Seed % 2 ? 0xB87E62 : 0xBC8366, 1, 4);
+        Canvas.DrawSprite(Seed % 2 ? ESprite::RoadA : ESprite::RoadB,
+            X + Side * 0.5f, Y + Side * 0.5f, Side + 1);
         if (bVertical && !bHorizontal)
         {
             Canvas.DrawUIRect(X + (LocalX == 0 ? 74 : 2), Y, 4, Side + 1, 0xF5CA92);
@@ -79,14 +75,14 @@ void WorldRenderer::DrawTile(Renderer& Canvas, int Column, int Row)
         return;
     }
 
-    Canvas.DrawUIRect(X, Y, Side + 1, Side + 1, Seed % 3 == 0 ? 0x40855F : 0x438961);
-    const float PX = X + 14 + Seed % 50;
-    const float PY = Y + 15 + (Seed * 23) % 48;
-    Canvas.DrawLine(PX - 5, PY - 6, PX, PY, 3, 0x76B66C, 0.8f);
-    Canvas.DrawLine(PX, PY, PX + 4, PY - 8, 3, 0x76B66C, 0.8f);
-    if (Seed % 7 == 0)
-    {
-        Canvas.DrawCircle(PX + 8, PY - 5, 4, Seed % 2 ? 0xFFB8A1 : 0xFFF1BF);
-        Canvas.DrawCircle(PX + 8, PY - 5, 1, 0xFFAA43);
-    }
+    Canvas.DrawSprite(Seed % 2 ? ESprite::GrassA : ESprite::GrassB,
+        X + Side * 0.5f, Y + Side * 0.5f, Side + 1);
+
+    // 장식은 월드 좌표로 고정한다. 나무와 구별하도록 충돌이 없는 소품은 작게 표시한다.
+    const float PX = X + 16 + Seed % 48;
+    const float PY = Y + 16 + (Seed * 23) % 48;
+    if (Seed % 23 == 0) Canvas.DrawSprite(ESprite::Bush, PX, PY, 32);
+    else if (Seed % 13 == 0) Canvas.DrawSprite(ESprite::Stones, PX, PY, 20);
+    else if (Seed % 7 == 0) Canvas.DrawSprite(ESprite::Flowers, PX, PY, 21);
+    else if (Seed % 3 == 0) Canvas.DrawSprite(ESprite::GrassTuft, PX, PY, 16);
 }

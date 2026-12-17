@@ -11,6 +11,7 @@
 cbuffer TransformBuffer : register(b0)
 {
     row_major float4x4 Transform;
+    float4 UVRect;  // xy는 한 칸의 시작 UV, zw는 전체에서 차지하는 비율
 };
 
 /**
@@ -60,7 +61,7 @@ FVertexOutput main(FVertexInput Input)
     Output.Color = Input.Color;
 
     // 텍스처 좌표 전달
-    Output.UV = Input.UV;
+    Output.UV = UVRect.xy + Input.UV * UVRect.zw;
 
     return Output;
 }

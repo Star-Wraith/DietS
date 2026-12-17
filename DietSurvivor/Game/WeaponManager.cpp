@@ -132,6 +132,7 @@ bool WeaponManager::Fire(EUpgradeType Type, const FWeaponState& Weapon, const Pl
 
     FProjectileStats Stats;
     Stats.Source = Type;
+    Stats.bEvolved = Weapon.bEvolved;
     Stats.Damage = Weapon.Damage;
     Stats.CollisionRadius *= Weapon.RangeScale;
     if (Type == EUpgradeType::Broccoli)

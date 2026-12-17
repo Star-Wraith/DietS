@@ -6,6 +6,9 @@
 #include <wrl/client.h>
 #include <d2d1_1.h>
 #include <dwrite.h>
+#include "SpriteAtlas.h"
+
+class Texture;
 
 /**
  * Renderer 클래스
@@ -36,6 +39,9 @@ public:
     // DirectX 초기화
     HRESULT Initialize(HWND WindowHandle);
 
+    // Direct3D의 아틀라스를 Direct2D에서도 읽도록 연결한다.
+    HRESULT SetAtlas(const Texture& Atlas);
+
     // 렌더링 시작
     void BeginFrame();
 
@@ -61,6 +67,9 @@ public:
     // 무기 판정과 일치하는 원과 선을 화면 좌표로 표시한다.
     void DrawCircle(float X, float Y, float Radius, UINT32 Color, float Alpha = 1.0f);
     void DrawLine(float X1, float Y1, float X2, float Y2, float Width, UINT32 Color, float Alpha);
+
+    // 현재 변환을 적용해 중심 좌표에 정사각형 스프라이트를 그린다.
+    void DrawSprite(ESprite Sprite, float X, float Y, float Size);
 
     // 사각형 UI 출력
     void DrawUIRect(
@@ -157,6 +166,9 @@ private:
     // Direct2D 렌더링 대상
     Microsoft::WRL::ComPtr<ID2D1Bitmap1>
         D2DTargetBitmap;
+
+    // 창 크기가 바뀌어도 아틀라스의 GPU 리소스는 그대로 유지한다.
+    Microsoft::WRL::ComPtr<ID2D1Bitmap1> AtlasBitmap;
 
     // UI 색상 표현용 브러시
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush>

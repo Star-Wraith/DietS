@@ -1,4 +1,5 @@
 #include "Renderer.h"
+#include "Texture.h"
 
 #include <cwchar>
 
@@ -648,4 +649,40 @@ void Renderer::DrawLine(float X1, float Y1, float X2, float Y2, float Width, UIN
 {
     UIBrush->SetColor(D2D1::ColorF(Color, Alpha));
     D2DContext->DrawLine(D2D1::Point2F(X1, Y1), D2D1::Point2F(X2, Y2), UIBrush.Get(), Width);
+}
+
+HRESULT Renderer::SetAtlas(const Texture& Atlas)
+{
+    if (!Atlas.GetSRV() || Atlas.GetWidth() != SpriteAtlas::Width || Atlas.GetHeight() != SpriteAtlas::Height)
+    {
+        return E_INVALIDARG;
+    }
+
+    // SRV가 바라보는 표면을 직접 사용해 PNG 디코딩과 GPU 업로드를 한 번만 한다.
+    Microsoft::WRL::ComPtr<ID3D11Resource> Resource;
+    Atlas.GetSRV()->GetResource(Resource.GetAddressOf());
+    Microsoft::WRL::ComPtr<IDXGISurface> Surface;
+    const HRESULT Result = Resource.As(&Surface);
+    if (FAILED(Result))
+    {
+        return Result;
+    }
+
+    D2D1_BITMAP_PROPERTIES1 Properties{};
+    Properties.pixelFormat = { DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED };
+    Properties.dpiX = Properties.dpiY = 96.0f;
+    return D2DContext->CreateBitmapFromDxgiSurface(
+        Surface.Get(), &Properties, AtlasBitmap.ReleaseAndGetAddressOf());
+}
+
+void Renderer::DrawSprite(ESprite Sprite, float X, float Y, float Size)
+{
+    const auto Region = SpriteAtlas::GetRegion(Sprite);
+    const D2D1_RECT_F Source{ Region.X, Region.Y, Region.X + SpriteAtlas::Side, Region.Y + SpriteAtlas::Side };
+    const float Half = Size * 0.5f;
+    const D2D1_RECT_F Destination{ X - Half, Y - Half, X + Half, Y + Half };
+
+    // 확대할 때 주변 픽셀을 섞지 않아 작은 아이콘의 윤곽도 선명하게 유지한다.
+    D2DContext->DrawBitmap(AtlasBitmap.Get(), &Destination, 1.0f,
+        D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, &Source, nullptr);
 }

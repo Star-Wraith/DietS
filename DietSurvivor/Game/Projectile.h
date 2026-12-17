@@ -32,6 +32,7 @@ struct FProjectileStats
     // 발사한 무기 종류로 추적 여부와 착탄 효과를 구분한다.
     EUpgradeType Source = EUpgradeType::Tomato;
     float AreaRadius = 0.0f;       // 0이면 직격 피해만 적용하고 양수이면 해당 반경(px)에 피해를 준다.
+    bool bEvolved = false;         // 비행 중 진화하더라도 발사 당시의 그림을 유지한다.
     std::uint64_t TargetId = 0;    // 추적 대상의 생성 번호. 0은 지정된 대상이 없음을 뜻한다.
 };
 

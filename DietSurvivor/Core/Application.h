@@ -68,8 +68,8 @@ private:
         GameOver    // 플레이어 사망
     };
 
-    // 테스트 이미지 로드
-    HRESULT LoadTestTexture();
+    // 공용 스프라이트 아틀라스 로드
+    HRESULT LoadAtlas();
 
     // 새 판의 전투 상태만 초기화하고 로드한 그래픽 리소스는 유지한다.
     void StartRun();
@@ -143,8 +143,8 @@ private:
     // 실제 게임이 진행된 누적 시간
     double SurvivalTime = 0.0;
 
-    // 스프라이트 출력 테스트용 텍스처
-    Texture TestTexture;
+    // 캐릭터, 맵, 아이콘에 공통으로 쓰는 텍스처
+    Texture AtlasTexture;
 
     // 플레이어 객체
     Player MainPlayer;

@@ -154,4 +154,12 @@
     <FxCompile Include="Shaders\ColorPS.hlsl" />
     <FxCompile Include="Shaders\ColorVS.hlsl" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Graphics\SpriteAtlas.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <Image Include="Assets\Textures\DietAtlas.png">
+      <Filter>리소스 파일</Filter>
+    </Image>
+  </ItemGroup>
 </Project>

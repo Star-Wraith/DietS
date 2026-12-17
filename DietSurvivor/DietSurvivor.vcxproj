@@ -92,7 +92,7 @@
     </Manifest>
     <PostBuildEvent>
       <Command>if not exist "$(OutDir)Assets\Textures" mkdir "$(OutDir)Assets\Textures"
-copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.png"</Command>
+copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\DietAtlas.png"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -114,7 +114,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     </Manifest>
     <PostBuildEvent>
       <Command>if not exist "$(OutDir)Assets\Textures" mkdir "$(OutDir)Assets\Textures"
-copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.png"</Command>
+copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\DietAtlas.png"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -134,7 +134,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     </Manifest>
     <PostBuildEvent>
       <Command>if not exist "$(OutDir)Assets\Textures" mkdir "$(OutDir)Assets\Textures"
-copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.png"</Command>
+copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\DietAtlas.png"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -156,7 +156,7 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
     </Manifest>
     <PostBuildEvent>
       <Command>if not exist "$(OutDir)Assets\Textures" mkdir "$(OutDir)Assets\Textures"
-copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.png"</Command>
+copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\DietAtlas.png"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -229,4 +229,8 @@ copy /Y "$(ProjectDir)Assets\Textures\Test.png" "$(OutDir)Assets\Textures\Test.p
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <ItemGroup>
+    <ClInclude Include="Graphics\SpriteAtlas.h" />
+    <Image Include="Assets\Textures\DietAtlas.png" />
+  </ItemGroup>
 </Project>

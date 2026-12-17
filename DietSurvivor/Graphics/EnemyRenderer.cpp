@@ -19,85 +19,24 @@ void EnemyRenderer::DrawEnemies(Renderer& Canvas, const EnemyManager& Enemies)
     for (const auto& Shot : Enemies.GetShots())
     {
         const auto& C = Shot.Circle;
-        Canvas.DrawCircle(C.X, C.Y, C.Radius, 0xFF345A);
-        Canvas.DrawCircle(C.X, C.Y, C.Radius * 0.5f, 0xFFF4AA);
+        Canvas.DrawSprite(ESprite::EnemyShot, C.X, C.Y, C.Radius * 2.6f);
     }
 }
 
-// DAY 8 전용 스프라이트 적용 전까지 실루엣과 색으로 종류를 구별한다.
 void EnemyRenderer::DrawFood(Renderer& Canvas, const Enemy& Target)
 {
+    // 아틀라스에서 햄버거부터 보스까지는 EEnemyType의 순서와 같다.
+    static_assert(static_cast<int>(EEnemyType::Count) ==
+        static_cast<int>(ESprite::Boss) - static_cast<int>(ESprite::Burger) + 1);
+    const auto Sprite = static_cast<ESprite>(
+        static_cast<int>(ESprite::Burger) + static_cast<int>(Target.GetType()));
     const auto [X, Y, R] = Target.GetCollisionCircle();
-    const auto Type = Target.GetType();
-    const auto Box = [&](float Left, float Top, float W, float H, UINT32 Color, float Radius)
+    if (Target.IsEnraged())
     {
-        Canvas.DrawUIRect(X + Left * R, Y + Top * R, W * R, H * R, Color, 1.0f, Radius * R);
-    };
-    constexpr UINT32 Ink = 0x351C29;
-    switch (Type)
-    {
-    case EEnemyType::Burger:
-    case EEnemyType::Boss:
-        Box(-0.98f, -0.35f, 1.96f, 1.19f, 0xE88E39, 0.38f);
-        Box(-1.0f, 0.04f, 2.0f, 0.50f, 0x713429, 0.23f);
-        Box(-1.04f, -0.03f, 2.08f, 0.24f, 0x91D75B, 0.1f);
-        Box(-0.96f, -0.88f, 1.92f, 0.92f, Target.IsEnraged() ? 0xFF5743 : 0xFFBE59, 0.42f);
-        for (int Index = -1; Index <= 1; ++Index)
-        {
-            Box(0.37f * Index - 0.08f, -0.74f, 0.16f, 0.07f, 0xFFF4C3, 0.04f);
-        }
-        if (Target.IsBoss())
-        {
-            Box(-0.73f, 0.27f, 1.46f, 0.13f, 0xFFCC4A, 0.04f);
-            Canvas.DrawLine(X - 34, Y - 38, X - 9, Y - 28, 6, Ink, 1);
-            Canvas.DrawLine(X + 34, Y - 38, X + 9, Y - 28, 6, Ink, 1);
-        }
-        break;
-    case EEnemyType::Fries:
-        for (int Index = -2; Index <= 2; ++Index)
-        {
-            Box(Index * 0.31f - 0.13f, -1.0f + 0.12f * std::abs(Index), 0.26f, 1.4f, 0xFFDB54, 0.08f);
-        }
-        Box(-0.81f, -0.49f, 1.62f, 1.37f, 0xFF5349, 0.24f);
-        break;
-    case EEnemyType::Dumpling:
-        Canvas.DrawCircle(X, Y, R, 0xFFF2DB);
-        Box(-0.4f, -0.94f, 0.8f, 0.34f, 0xE9BD96, 0.14f);
-        break;
-    case EEnemyType::Pizza:
-        Canvas.DrawCircle(X, Y, R, 0xD87B37);
-        Canvas.DrawCircle(X, Y, R * 0.8f, 0xFFDF75);
-        for (int Index = -1; Index <= 1; ++Index)
-        {
-            Canvas.DrawCircle(X + R * 0.45f * Index, Y + R * (Index == 0 ? 0.53f : 0.31f), R * 0.18f, 0xD34235);
-        }
-        break;
-    case EEnemyType::Noodles:
-        Box(-0.93f, -0.32f, 1.86f, 1.13f, 0x8DE1F0, 0.45f);
-        Box(-0.91f, -0.69f, 1.82f, 0.78f, 0x804430, 0.36f);
-        Box(-1.02f, 0.05f, 2.04f, 0.17f, 0xECFFFF, 0.07f);
-        break;
-    case EEnemyType::Cola:
-        Box(-0.64f, -1.0f, 1.28f, 2.0f, 0xC3E1F5, 0.19f);
-        Box(-0.66f, -0.8f, 1.32f, 1.6f, 0xD8214C, 0.08f);
-        Box(-0.55f, 0.18f, 1.1f, 0.18f, 0xFFFFFF, 0.09f);
-        break;
-    case EEnemyType::Chicken:
-        Box(-0.18f, 0, 0.36f, 1.04f, 0xFFEFCC, 0.13f);
-        Box(-0.4f, 0.7f, 0.8f, 0.37f, 0xFFEFCC, 0.18f);
-        Canvas.DrawCircle(X, Y - R * 0.16f, R * 0.83f, 0xCC642E);
-        Box(-0.7f, -0.72f, 1.4f, 0.16f, 0xFFD94F, 0.05f);
-        break;
-    default:
-        return;
+        Canvas.DrawCircle(X, Y, R * 1.2f, 0xFF2947, 0.55f);
     }
-
-    for (float Side : { -1.0f, 1.0f })
-    {
-        const float EyeX = X + Side * R * 0.31f;
-        Canvas.DrawCircle(EyeX, Y - R * 0.26f, R * 0.155f, 0xFFFFFF);
-        Canvas.DrawCircle(EyeX, Y - R * 0.26f, R * 0.09f, Ink);
-    }
+    Canvas.DrawUIRect(X - R * 0.8f, Y + R * 0.59f, R * 1.6f, R * 0.46f, 0x183438, 0.32f, R * 0.23f);
+    Canvas.DrawSprite(Sprite, X, Y, R * 2.3f);
 }
 
 void EnemyRenderer::DrawWarning(Renderer& Canvas, const Enemy& Target)

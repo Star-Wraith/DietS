@@ -196,7 +196,7 @@ HRESULT SpriteRenderer::CreateSamplerState()
     D3D11_SAMPLER_DESC Desc = {};
 
     Desc.Filter =
-        D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        D3D11_FILTER_MIN_MAG_MIP_POINT;
 
     Desc.AddressU =
         D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -230,8 +230,9 @@ HRESULT SpriteRenderer::CreateBlendState()
 
     Target.BlendEnable = TRUE;
 
+    // WIC가 이미 RGB에 알파를 곱했으므로 다시 곱하면 외곽선이 어두워진다.
     Target.SrcBlend =
-        D3D11_BLEND_SRC_ALPHA;
+        D3D11_BLEND_ONE;
 
     Target.DestBlend =
         D3D11_BLEND_INV_SRC_ALPHA;
@@ -330,6 +331,7 @@ void SpriteRenderer::Begin(
 // 지정한 위치와 크기, 회전으로 스프라이트 출력
 void SpriteRenderer::Draw(
     const Texture& InTexture,
+    ESprite Sprite,
     float X,
     float Y,
     float Width,
@@ -385,6 +387,13 @@ void SpriteRenderer::Draw(
         &BufferData.Transform,
         Transform
     );
+
+    // 사각형 전체를 덮는 0~1 UV를 선택한 한 칸 안으로 옮긴다.
+    const auto Region = SpriteAtlas::GetRegion(Sprite);
+    BufferData.UVRect = {
+        Region.X / SpriteAtlas::Width, Region.Y / SpriteAtlas::Height,
+        1.0f / SpriteAtlas::Columns, 1.0f / SpriteAtlas::Rows
+    };
 
     // 8. Constant Buffer 갱신
     DeviceContext->UpdateSubresource(

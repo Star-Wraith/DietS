@@ -5,7 +5,7 @@ class EnemyManager;
 class Enemy;
 
 /**
- * 적의 임시 외형과 공격 예고, 보스 체력을 전투 판정 좌표에 그린다.
+ * 음식 스프라이트과 공격 예고, 보스 체력을 전투 판정 좌표에 그린다.
  */
 class EnemyRenderer
 {

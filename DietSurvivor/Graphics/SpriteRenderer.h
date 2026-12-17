@@ -6,17 +6,21 @@
 
 #include "ColorShader.h"
 #include "Texture.h"
+#include "SpriteAtlas.h"
 
 /**
  * FSpriteConstantBuffer 구조체
  *
- * CPU에서 계산한 스프라이트 변환 행렬을
+ * CPU에서 계산한 스프라이트 변환 행렬과 아틀라스 영역을
  * GPU의 Vertex Shader에 전달하기 위한 구조체.
  */
 struct alignas(16) FSpriteConstantBuffer
 {
     // 최종 변환 행렬
     DirectX::XMFLOAT4X4 Transform;
+
+    // ColorVS의 UVRect와 같은 순서로 시작 U, 시작 V, 너비, 높이를 보낸다.
+    DirectX::XMFLOAT4 UVRect;
 };
 
 // Constant Buffer 크기 검증
@@ -69,6 +73,7 @@ public:
     // Rotation은 라디안 단위
     void Draw(
         const Texture& InTexture,
+        ESprite Sprite,
         float X,
         float Y,
         float Width,

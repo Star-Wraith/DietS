@@ -11,6 +11,18 @@
 
 namespace
 {
+    // 카드와 전투가 같은 그림을 사용한다. 패시브 앞에는 진화 무기 여섯 칸이 있다.
+    ESprite GetUpgradeSprite(EUpgradeType Type, bool bEvolved)
+    {
+        constexpr int WeaponCount = static_cast<int>(UpgradeData::WeaponCount);
+        static_assert(WeaponCount == static_cast<int>(ESprite::FireTomato) - static_cast<int>(ESprite::Tomato));
+        static_assert(static_cast<int>(EUpgradeType::Count) + WeaponCount ==
+            static_cast<int>(ESprite::Experience) - static_cast<int>(ESprite::Tomato));
+        const int Index = static_cast<int>(Type);
+        const int Offset = (Index >= WeaponCount || bEvolved) ? WeaponCount : 0;
+        return static_cast<ESprite>(static_cast<int>(ESprite::Tomato) + Index + Offset);
+    }
+
     // DirectX 오류 코드 출력
     int ShowGraphicsError(HRESULT Result)
     {
@@ -72,8 +84,8 @@ int Application::Run(
         return ShowGraphicsError(Result);
     }
 
-    // 4. 테스트 이미지 로드
-    Result = LoadTestTexture();
+    // 4. 공용 스프라이트 아틀라스 로드
+    Result = LoadAtlas();
 
     if (FAILED(Result))
     {
@@ -388,8 +400,8 @@ int Application::Run(
     }
 }
 
-// 테스트용 텍스처 로드
-HRESULT Application::LoadTestTexture()
+// 실행 파일과 함께 배포된 공용 아틀라스 로드
+HRESULT Application::LoadAtlas()
 {
     wchar_t ExecutablePath[MAX_PATH] = {};
 
@@ -424,13 +436,14 @@ HRESULT Application::LoadTestTexture()
         Directory /
         L"Assets" /
         L"Textures" /
-        L"Test.png";
+        L"DietAtlas.png";
 
-    // PNG 이미지 로드
-    return TestTexture.LoadFromFile(
-        GraphicsRenderer.GetDevice(),
-        TexturePath.c_str()
-    );
+    const HRESULT Result = AtlasTexture.LoadFromFile(GraphicsRenderer.GetDevice(), TexturePath.c_str());
+    if (FAILED(Result))
+    {
+        return Result;
+    }
+    return GraphicsRenderer.SetAtlas(AtlasTexture);
 }
 
 // 레벨업 강화 선택 화면 렌더링
@@ -637,6 +650,9 @@ void Application::RenderUpgradeCard(
         16.0f
     );
 
+    // 진화가 가능한 카드는 선택 후 사용할 무기 그림을 미리 보여 준다.
+    GraphicsRenderer.DrawSprite(GetUpgradeSprite(Data->Type, bEvolution), X + 42, Y + 42, 54);
+
     // 강화 분류 출력
     GraphicsRenderer.DrawUIText(
         bEvolution ? L"히든 진화" : Category,
@@ -798,9 +814,10 @@ void Application::StartRun()
     bTitle = false;
     bPaused = false;
     SurvivalTime = 0.0;
-    constexpr float PlayerScale = 0.25f;
-    MainPlayer.Initialize(World::Center, World::Center,
-        TestTexture.GetWidth() * PlayerScale, TestTexture.GetHeight() * PlayerScale);
+    // 기존 이동 경계 크기를 유지한다. 아틀라스 해상도가 바뀌어도 맵 가장자리에서 멈추는 위치는 같다.
+    constexpr float PlayerBoundsWidth = 99.5f;
+    constexpr float PlayerBoundsHeight = 71.25f;
+    MainPlayer.Initialize(World::Center, World::Center, PlayerBoundsWidth, PlayerBoundsHeight);
     EnemySystem.Initialize();
     ProjectileSystem.Initialize();
     UpgradeSystem.Initialize();
@@ -1088,7 +1105,7 @@ const wchar_t* Application::GetGameStateText() const
 }
 
 
-// 바닥과 적, 플레이어, 공격 효과, 화면 UI 순으로 그린다.
+// 바닥과 적, 공격 효과, 플레이어, 화면 UI 순으로 그린다.
 HRESULT Application::Render()
 {
     const auto View = GetView();
@@ -1098,7 +1115,10 @@ HRESULT Application::Render()
     WorldRenderer::Draw(GraphicsRenderer, View);
     if (State != EGameState::Title)
     {
+        GraphicsRenderer.DrawUIRect(MainPlayer.GetX() - 23, MainPlayer.GetY() + 19,
+            46, 14, 0x183438, 0.34f, 7);
         EnemyRenderer::DrawEnemies(GraphicsRenderer, EnemySystem);
+        RenderWeapons();
         const HRESULT Result = GraphicsRenderer.EndUI();
         if (FAILED(Result))
         {
@@ -1108,12 +1128,26 @@ HRESULT Application::Render()
         // Direct3D 스프라이트는 화면 좌표를 받으므로 카메라 원점을 한 번만 뺀다.
         GraphicsRenderer.BindFrameTarget();
         SpriteDrawer.Begin(View.Width, View.Height);
-        SpriteDrawer.Draw(TestTexture, MainPlayer.GetX() - View.X, MainPlayer.GetY() - View.Y,
-            MainPlayer.GetWidth(), MainPlayer.GetHeight());
+
+        // 발사 위치가 플레이어 중심이므로 투사체를 먼저 그려 얼굴이 가려지지 않게 한다.
+        for (std::size_t Index = 0; Index < ProjectileSystem.GetProjectileCount(); ++Index)
+        {
+            const auto& Shot = ProjectileSystem.GetActiveProjectile(Index);
+            const auto& Stats = Shot.GetStats();
+            const float Size = Stats.CollisionRadius * 2.6f;
+            SpriteDrawer.Draw(AtlasTexture, GetUpgradeSprite(Stats.Source, Stats.bEvolved),
+                Shot.GetX() - View.X, Shot.GetY() - View.Y, Size, Size);
+        }
+
+        constexpr float PlayerSize = 66.0f;
+        SpriteDrawer.Draw(AtlasTexture, ESprite::Player, MainPlayer.GetX() - View.X,
+            MainPlayer.GetY() - View.Y, PlayerSize, PlayerSize);
 
         GraphicsRenderer.BeginUI();
         GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
-        RenderWeapons();
+        const auto Body = MainPlayer.GetCollisionCircle();
+        GraphicsRenderer.DrawCircle(Body.X, Body.Y, Body.Radius,
+            MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
     }
 
     // 카메라 이동이 상태 표시와 카드 위치에 영향을 주지 않도록 변환을 복원한다.
@@ -1144,9 +1178,10 @@ void Application::RenderOverlay(EGameState State)
         // 1차 상태 표시. 상세 HUD는 DAY 11에서 확장한다.
         GraphicsRenderer.SetUITransform(Scale, 12.0f * Scale, Height - 60.0f * Scale);
         GraphicsRenderer.DrawUIRect(0, 0, 354, 48, 0x10212B, 0.9f, 12);
-        swprintf_s(Text, L"HP  %d / %d      여분 목숨  %d",
+        swprintf_s(Text, L"HP %d / %d   ·   여분 목숨 %d",
             MainPlayer.GetHP(), MainPlayer.GetMaxHP(), MainPlayer.GetExtraLives());
-        GraphicsRenderer.DrawUIText(Text, 0, 0, 354, 48, 0xF8FFF2);
+        GraphicsRenderer.DrawSprite(ESprite::Heart, 26, 24, 28);
+        GraphicsRenderer.DrawUIText(Text, 38, 0, 310, 48, 0xF8FFF2);
         if (MainPlayer.IsReviving())
         {
             GraphicsRenderer.DrawUIRect(368, 0, 230, 48, 0x10212B, 0.9f, 12);
@@ -1164,13 +1199,12 @@ void Application::RenderOverlay(EGameState State)
     GraphicsRenderer.DrawUIRect(0, 9, 640, 394, 0x061520, 0.43f, 30);
     GraphicsRenderer.DrawUIRect(0, 0, 640, 394, 0x102532, 0.98f, 30);
 
-    // 토마토 문양과 제목
-    GraphicsRenderer.DrawCircle(320, 53, 21, 0xFF655A);
-    GraphicsRenderer.DrawLine(320, 38, 306, 26, 7, Accent, 1);
-    GraphicsRenderer.DrawLine(320, 38, 336, 27, 7, Accent, 1);
-    GraphicsRenderer.DrawCircle(312, 49, 3, 0xFFD2A7);
+    // 플레이어와 대표 무기, 보스를 제목 위에 배치한다.
     const wchar_t* Title = bStart ? L"DIET SURVIVOR" :
         (bPause ? L"일시정지" : (bWin ? L"최종 보스 처치!  승리" : L"게임 오버"));
+    GraphicsRenderer.DrawSprite(ESprite::Tomato, 246, 53, 42);
+    GraphicsRenderer.DrawSprite(ESprite::Player, 320, 47, 80);
+    GraphicsRenderer.DrawSprite(ESprite::Boss, 394, 53, 54);
     GraphicsRenderer.DrawUIText(Title, 0, 83, 640, 60, Accent, true);
     if (bStart)
     {
@@ -1192,15 +1226,11 @@ void Application::RenderOverlay(EGameState State)
         0, 337, 640, 38, 0xAFBFC8);
 }
 
-// 전용 스프라이트 도입 전까지 같은 판정 좌표에 무기별 색과 형태를 그린다.
+// 공격 범위와 관통 경로는 도형으로 유지하고, 무기 종류와 진화 상태는 그림으로 구분한다.
 void Application::RenderWeapons()
 {
-    // 적에게 둘러싸여도 플레이어의 실제 피격 범위가 보이게 한다.
-    const auto Body = MainPlayer.GetCollisionCircle();
-    GraphicsRenderer.DrawCircle(Body.X, Body.Y, Body.Radius,
-        MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
-
 #ifdef _DEBUG
+    const auto Body = MainPlayer.GetCollisionCircle();
     // 자동 조준 대상은 작은 화살표로 표시한다.
     if (IsInCombat())
     {
@@ -1214,16 +1244,23 @@ void Application::RenderWeapons()
     }
 #endif
 
+    const auto WeaponSprite = [this](EUpgradeType Type)
+    {
+        return GetUpgradeSprite(Type, UpgradeSystem.IsEvolved(Type));
+    };
     for (const auto& Area : ProjectileSystem.GetAreas())
     {
         const auto& Circle = Area.Circle;
         GraphicsRenderer.DrawCircle(Circle.X, Circle.Y, Circle.Radius,
             Area.bPersistent ? 0x48D597 : 0xFF724E, 0.22f);
+        GraphicsRenderer.DrawSprite(Area.bPersistent ? WeaponSprite(EUpgradeType::Broccoli) : ESprite::Impact,
+            Circle.X, Circle.Y, 28);
     }
     const auto& Pulse = WeaponSystem.GetPulse();
     if (Pulse.Radius > 0.0f)
     {
         GraphicsRenderer.DrawCircle(Pulse.X, Pulse.Y, Pulse.Radius, 0xFFD45C, 0.22f);
+        GraphicsRenderer.DrawSprite(WeaponSprite(EUpgradeType::Vitamin), Pulse.X, Pulse.Y - 50, 32);
     }
     for (const auto& Path : WeaponSystem.GetPaths())
     {
@@ -1231,23 +1268,14 @@ void Application::RenderWeapons()
         const auto& B = Path.End;
         GraphicsRenderer.DrawLine(A.X, A.Y, B.X, B.Y, A.Radius * 2.0f, 0x69DFFF, 0.32f);
         GraphicsRenderer.DrawLine(A.X, A.Y, B.X, B.Y, 3.0f, 0xD4FAFF, 1.0f);
+        GraphicsRenderer.DrawSprite(WeaponSprite(EUpgradeType::Syringe),
+            (A.X + B.X) * 0.5f, (A.Y + B.Y) * 0.5f, 36);
     }
 
     const auto& Leaf = WeaponSystem.GetCabbage();
     if (Leaf.Radius > 0.0f)
     {
-        GraphicsRenderer.DrawCircle(Leaf.X, Leaf.Y, Leaf.Radius, 0x7DBD53, 0.65f);
-        GraphicsRenderer.DrawCircle(Leaf.X, Leaf.Y, Leaf.Radius * 0.65f, 0xD5F797);
-        GraphicsRenderer.DrawCircle(Leaf.X + 3.0f, Leaf.Y, Leaf.Radius * 0.4f, 0x99D965);
-    }
-    for (std::size_t Index = 0; Index < ProjectileSystem.GetProjectileCount(); ++Index)
-    {
-        const auto& Shot = ProjectileSystem.GetActiveProjectile(Index);
-        const auto& Stats = Shot.GetStats();
-        const UINT32 Color = Stats.Source == EUpgradeType::Carrot ? 0xFFA136 :
-            (Stats.Source == EUpgradeType::Broccoli ? 0x36AD6A : 0xFF5548);
-        GraphicsRenderer.DrawCircle(Shot.GetX(), Shot.GetY(), Stats.CollisionRadius, Color);
-        GraphicsRenderer.DrawCircle(Shot.GetX() - 2.5f, Shot.GetY() - 3.0f, 1.5f, 0xFFF5DA);
+        GraphicsRenderer.DrawSprite(WeaponSprite(EUpgradeType::Cabbage), Leaf.X, Leaf.Y, Leaf.Radius * 2.2f);
     }
 }
 

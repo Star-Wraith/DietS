@@ -126,12 +126,12 @@ HRESULT Texture::LoadFromFile(
     }
 
     // ========================================
-    // 6. RGBA 32비트 형식으로 변환
+    // 6. 두 렌더러에서 쓸 수 있도록 색상에 알파를 미리 곱한 BGRA로 변환
     // ========================================
 
     Result = Converter->Initialize(
         Frame.Get(),
-        GUID_WICPixelFormat32bppRGBA,
+        GUID_WICPixelFormat32bppPBGRA,
         WICBitmapDitherTypeNone,
         nullptr,
         0.0,
@@ -195,17 +195,17 @@ HRESULT Texture::LoadFromFile(
     // 단일 텍스처
     TextureDesc.ArraySize = 1;
 
-    // RGBA 8비트씩 사용
+    // BGRA 8비트씩 사용
     TextureDesc.Format =
-        DXGI_FORMAT_R8G8B8A8_UNORM;
+        DXGI_FORMAT_B8G8R8A8_UNORM;
 
     // 멀티샘플링 미사용
     TextureDesc.SampleDesc.Count = 1;
     TextureDesc.SampleDesc.Quality = 0;
 
-    // 생성 이후 데이터 수정 없음
+    // Direct2D와 같은 GPU 표면을 공유한다.
     TextureDesc.Usage =
-        D3D11_USAGE_IMMUTABLE;
+        D3D11_USAGE_DEFAULT;
 
     // 셰이더에서 읽을 리소스로 지정
     TextureDesc.BindFlags =
