@@ -23,6 +23,7 @@ struct FImpactArea
 {
     FCircle Circle;
     int Damage;
+    EUpgradeType Source;      // 투사체가 풀로 돌아간 뒤에도 추가 피해에 원래 무기를 기록한다.
     bool bPersistent;         // 착탄 후 추가 피해를 줄지 결정한다.
     float Remaining;          // 영역이 사라질 때까지 남은 시간(초)
     float UntilTick = 0.4f;   // 다음 추가 피해까지 남은 시간(초)

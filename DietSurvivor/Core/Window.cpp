@@ -1,5 +1,7 @@
 #include "Window.h"
 #include <windowsx.h>
+#include <imm.h>
+#pragma comment(lib, "imm32.lib")
 #include <algorithm>
 
 namespace
@@ -130,6 +132,34 @@ bool Window::SetDisplay(bool bBorderless, int ClientWidth)
     return false;
 }
 
+void Window::SetNaming(bool bEnable)
+{
+    bNaming = bEnable;
+    Nickname.clear();
+    Composition.clear();
+    if (!bEnable)
+    {
+        if (HIMC Context = ImmGetContext(Handle))
+        {
+            ImmNotifyIME(Context, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+            ImmReleaseContext(Handle, Context);
+        }
+    }
+}
+
+void Window::AppendName(wchar_t Ch)
+{
+    if (Ch == L'\b')
+    {
+        if (!Nickname.empty()) Nickname.pop_back();
+        return;
+    }
+    const bool bHangul = (Ch >= 0xAC00 && Ch <= 0xD7A3) || (Ch >= 0x3131 && Ch <= 0x3163);
+    const bool bLatin = (Ch >= L'A' && Ch <= L'Z') || (Ch >= L'a' && Ch <= L'z');
+    if (Nickname.size() < 10 && (bHangul || bLatin || (Ch >= L'0' && Ch <= L'9')))
+        Nickname.push_back(Ch);
+}
+
 // Windows 메시지 처리
 LRESULT CALLBACK Window::WndProc(
     HWND WindowHandle,
@@ -168,6 +198,36 @@ LRESULT CALLBACK Window::WndProc(
         break;
     }
 
+    case WM_CHAR:
+        if (WindowObject && WindowObject->bNaming)
+        {
+            WindowObject->AppendName(static_cast<wchar_t>(WParam));
+            return 0;
+        }
+        break;
+    case WM_IME_COMPOSITION:
+        if (WindowObject && WindowObject->bNaming)
+        {
+            // IME가 보낸 확정 문자열과 조합 중인 음절을 분리하여 중복 입력을 막는다.
+            if (HIMC Context = ImmGetContext(WindowHandle))
+            {
+                const auto Read = [Context](DWORD Kind)
+                {
+                    wchar_t Text[64]{};
+                    const LONG Bytes = ImmGetCompositionStringW(Context, Kind, Text, sizeof(Text));
+                    return Bytes > 0 ? std::wstring(Text, Bytes / sizeof(wchar_t)) : std::wstring{};
+                };
+                if (LParam & GCS_RESULTSTR)
+                    for (wchar_t Ch : Read(GCS_RESULTSTR)) WindowObject->AppendName(Ch);
+                WindowObject->Composition = (LParam & GCS_COMPSTR) ? Read(GCS_COMPSTR) : L"";
+                ImmReleaseContext(WindowHandle, Context);
+            }
+            return 0;
+        }
+        break;
+    case WM_IME_ENDCOMPOSITION:
+        if (WindowObject) WindowObject->Composition.clear();
+        break;
     case WM_MOUSEMOVE:
         if (WindowObject)
         {

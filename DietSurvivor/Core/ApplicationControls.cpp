@@ -17,6 +17,7 @@ void Application::CheckFocus()
 {
     if (!InputSystem.ConsumeFocusLoss()) return;
     CancelDrag();
+    if (Menu == EMenu::Settings && bPaused) Sound.SetPaused(true);
     if (IsInCombat()) PauseGame(true);
 }
 
@@ -40,10 +41,21 @@ void Application::ReturnToTitle()
 bool Application::UpdateControls(float DeltaTime)
 {
     const auto Key = [this](int Code) { return InputSystem.IsKeyPressed(Code); };
+    // 설정 확인창과 슬롯 선택에서는 타이틀 단축키를 차단한다.
     const auto State = GetGameState();
     if (Confirm != EConfirm::None)
     {
         UpdateConfirm();
+        return true;
+    }
+    if (Menu == EMenu::Slots || Menu == EMenu::Name)
+    {
+        UpdateSlots();
+        return true;
+    }
+    if (Menu == EMenu::Records)
+    {
+        if (Key(VK_ESCAPE) || Key('H') || Clicked(Layout::RecordsBack)) Menu = EMenu::None;
         return true;
     }
     if (Menu != EMenu::None)
@@ -56,14 +68,14 @@ bool Application::UpdateControls(float DeltaTime)
     {
         if (Key('O') || Clicked(bTitle ? Layout::Options : Layout::PauseOptions))
         {
-            Menu = EMenu::Settings;
-            SelectedRow = 0;
-            Notice = nullptr;
+            OpenSettings();
         }
         else if (bTitle)
         {
             if (Key(VK_ESCAPE) || Clicked(Layout::Quit)) OpenConfirm(EConfirm::Exit);
             else if (Key(VK_RETURN) || Clicked(Layout::Start)) StartRun();
+            else if (Key('L') || Clicked(Layout::ChangeSlot)) ShowSlots();
+            else if (Key('H') || Clicked(Layout::Records)) Menu = EMenu::Records;
             else if (Key('G') || Clicked(Layout::Shop))
             {
                 Menu = EMenu::Shop;
@@ -110,6 +122,11 @@ void Application::OpenConfirm(EConfirm Action)
 
 void Application::UpdateConfirm()
 {
+    if (Confirm == EConfirm::Changes || Confirm == EConfirm::Display)
+    {
+        UpdateSettingsConfirm();
+        return;
+    }
     const auto Action = Confirm;
     // Enter 연타로 구매, 삭제나 게임 포기가 확정되지 않도록 별도의 입력을 요구한다.
     if (InputSystem.IsKeyPressed(VK_ESCAPE) || InputSystem.IsKeyPressed('N') || Clicked(Layout::Cancel))
@@ -131,19 +148,17 @@ void Application::UpdateConfirm()
         PostMessageW(MainWindow.GetHandle(), WM_CLOSE, 0, 0);
         break;
     case EConfirm::DeleteSave:
-        if (!Store.DeleteSave())
+        if (!Store.DeleteSlot(TargetSlot))
         {
-            Notice = L"세이브 삭제 실패 · 현재 기록을 유지합니다.";
+            Notice = L"슬롯 삭제 실패 · 파일 접근 권한을 확인하세요.";
             return;
         }
-        // 삭제에 성공한 뒤에만 메모리의 프로필을 비운다. 진행 중인 판은 정산하지 않는다.
-        Profile = {};
-        bSaveFailed = false;
-        Sound.SetOptions(Profile.Settings.Music, Profile.Settings.Effects);
-        MainWindow.SetDisplay(false, FSettings::Widths[0]);
-        ReturnToTitle();
-        Notice = L"세이브 파일을 삭제했습니다.";
+        Slots[TargetSlot] = {};
+        if (ActiveSlot == TargetSlot) Profile = {};
+        Notice = L"선택한 슬롯만 삭제했습니다. 환경 설정은 유지됩니다.";
         break;
+    case EConfirm::Changes:
+    case EConfirm::Display:
     case EConfirm::None:
         break;
     }
@@ -156,6 +171,12 @@ void Application::UpdateMenu()
     if (Key(VK_ESCAPE) || (DragRow < 0 && Clicked(bShop ? Layout::ShopBack : Layout::Back)))
     {
         CancelDrag();
+        if (!bShop && PendingSettings != AppliedSettings)
+        {
+            OpenConfirm(EConfirm::Changes);
+            return;
+        }
+        if (!bShop) CloseSettings();
         Menu = EMenu::None;
         Notice = nullptr;
         return;
@@ -194,56 +215,139 @@ void Application::UpdateMenu()
             ? L"이미 최고 단계입니다." : L"골드가 부족합니다.";
         return;
     }
-    bSaveFailed = !Store.Save(Next);
+    bSaveFailed = !Store.Save(ActiveSlot, Next);
     if (bSaveFailed) return;
     Profile = Next;
     Sound.Play(ECue::Upgrade);
     Notice = L"구매 완료! 다음 판부터 적용됩니다.";
 }
 
-void Application::CommitSettings(const FSettings& Options)
+void Application::OpenSettings()
 {
-    const auto& Old = Profile.Settings;
-    const bool bResize = Old.bBorderless != Options.bBorderless ||
-        (!Options.bBorderless && Old.Resolution != Options.Resolution);
-    if (bResize && !MainWindow.SetDisplay(Options.bBorderless, FSettings::Widths[Options.Resolution]))
+    Menu = EMenu::Settings;
+    SelectedRow = 0;
+    Notice = nullptr;
+    PendingSettings = AppliedSettings;
+    bPreviewMusic = false;
+}
+
+void Application::CloseSettings()
+{
+    PendingSettings = AppliedSettings;
+    Sound.SetOptions(AppliedSettings.Music, AppliedSettings.Effects);
+    Sound.SetPaused(bPaused);
+    bPreviewMusic = false;
+    Menu = EMenu::None;
+    Notice = nullptr;
+}
+
+void Application::PreviewAudio(bool bSample)
+{
+    Sound.SetOptions(PendingSettings.Music, PendingSettings.Effects);
+    // 전투는 계속 멈춰 둔다. 일시정지 중 미리 듣기를 요청한 경우에만 음악을 재개한다.
+    if (bPaused)
     {
-        Notice = L"화면 모드를 변경하지 못했습니다.";
+        bPreviewMusic = true;
+        Sound.SetPaused(false);
+    }
+    if (bSample) Sound.Play(ECue::Pickup);
+}
+
+void Application::ApplySettings(bool bLeave)
+{
+    if (PendingSettings == AppliedSettings) return;
+    bCloseAfterApply = bLeave;
+    const auto& Next = PendingSettings;
+    const bool bResize = AppliedSettings.bBorderless != Next.bBorderless ||
+        (!Next.bBorderless && AppliedSettings.Resolution != Next.Resolution);
+    if (bResize)
+    {
+        if (!MainWindow.SetDisplay(Next.bBorderless, FSettings::Widths[Next.Resolution]))
+        {
+            Notice = L"화면 모드를 변경하지 못했습니다.";
+            return;
+        }
+        DisplayDeadline = GetTickCount64() + 15000;
+        OpenConfirm(EConfirm::Display);
         return;
     }
-    FProfile Next = Profile;
-    Next.Settings = Options;
-    bSaveFailed = !Store.Save(Next);
-    if (bSaveFailed)
+    SaveSettings();
+}
+
+void Application::SaveSettings()
+{
+    if (!Store.SaveSettings(PendingSettings))
     {
-        if (bResize) MainWindow.SetDisplay(Old.bBorderless, FSettings::Widths[Old.Resolution]);
-        Sound.SetOptions(Old.Music, Old.Effects);
+        if (DisplayDeadline) RestoreDisplay();
+        Notice = L"설정 저장 실패 · 변경 사항을 다시 적용하세요.";
         return;
     }
-    Profile = Next;
-    Sound.SetOptions(Options.Music, Options.Effects);
+    DisplayDeadline = 0;
+    Confirm = EConfirm::None;
+    AppliedSettings = PendingSettings;
+    Sound.SetOptions(AppliedSettings.Music, AppliedSettings.Effects);
     Sound.Play(ECue::Click);
-    Notice = L"설정을 저장했습니다.";
+    if (bCloseAfterApply) CloseSettings();
+    else Notice = L"환경 설정을 적용했습니다.";
+}
+
+void Application::RestoreDisplay()
+{
+    DisplayDeadline = 0;
+    Confirm = EConfirm::None;
+    PendingSettings.Resolution = AppliedSettings.Resolution;
+    PendingSettings.bBorderless = AppliedSettings.bBorderless;
+    const bool bRestored = MainWindow.SetDisplay(AppliedSettings.bBorderless,
+        FSettings::Widths[AppliedSettings.Resolution]);
+    Notice = bRestored ? L"화면을 되돌렸습니다. 다른 변경은 아직 적용되지 않았습니다." :
+        L"화면 복구 실패 · 창 모드를 다시 선택하세요.";
+}
+
+void Application::CheckDisplayTimeout()
+{
+    if (Confirm == EConfirm::Display && GetTickCount64() >= DisplayDeadline)
+    {
+        RestoreDisplay();
+        InputSystem.Reset();
+    }
+}
+
+void Application::UpdateSettingsConfirm()
+{
+    const auto Key = [this](int Code) { return InputSystem.IsKeyPressed(Code); };
+    if (Confirm == EConfirm::Display)
+    {
+        if (Key(VK_ESCAPE) || Key('N') || Clicked(Layout::Cancel)) RestoreDisplay();
+        else if (Key('Y') || Clicked(Layout::Confirm)) SaveSettings();
+        return;
+    }
+    if (Key(VK_ESCAPE) || Clicked(Layout::ContinueEdit)) Confirm = EConfirm::None;
+    else if (Key('N') || Clicked(Layout::Discard))
+    {
+        Confirm = EConfirm::None;
+        CloseSettings();
+    }
+    else if (Key('Y') || Clicked(Layout::SaveLeave))
+    {
+        Confirm = EConfirm::None;
+        ApplySettings(true);
+    }
 }
 
 void Application::CancelDrag()
 {
     if (DragRow < 0) return;
     DragRow = -1;
-    Sound.SetOptions(Profile.Settings.Music, Profile.Settings.Effects);
+    Sound.SetOptions(PendingSettings.Music, PendingSettings.Effects);
 }
 
 void Application::UpdateSettings()
 {
-    auto Next = Profile.Settings;
-    // 트랙을 누른 순간에만 드래그를 시작한다. 이동 중에는 미리 듣고 놓을 때 한 번 기록한다.
+    auto& Next = PendingSettings;
     if (Mouse.bPressed)
     {
         for (int I : { 2, 3 })
-        {
-            if (Layout::Volume(I).Track.Contains(Mouse.StartX, Mouse.StartY))
-                DragRow = I;
-        }
+            if (Layout::Volume(I).Track.Contains(Mouse.StartX, Mouse.StartY)) DragRow = I;
     }
     if (DragRow >= 0)
     {
@@ -252,22 +356,32 @@ void Application::UpdateSettings()
             CancelDrag();
             return;
         }
+        Notice = nullptr;
         SelectedRow = DragRow;
         PreviewValue = Layout::Volume(DragRow).ValueAt(Mouse.X);
-        (DragRow == 2 ? Next.Music : Next.Effects) = PreviewValue;
+        const int Music = DragRow == 2 ? PreviewValue : Next.Music;
+        const int EffectsVolume = DragRow == 3 ? PreviewValue : Next.Effects;
+        Sound.SetOptions(Music, EffectsVolume);
+        if (bPaused && DragRow == 2)
+        {
+            bPreviewMusic = true;
+            Sound.SetPaused(false);
+        }
         if (Mouse.bClicked)
         {
+            Next.Music = Music;
+            Next.Effects = EffectsVolume;
+            if (DragRow == 3) Sound.Play(ECue::Pickup);
             DragRow = -1;
-            CommitSettings(Next);
         }
-        else Sound.SetOptions(Next.Music, Next.Effects);
         return;
     }
 
     bool bActivate = InputSystem.IsKeyPressed(VK_RETURN);
     for (int I = 0; I < 9; ++I)
     {
-        const auto Area = I == 7 ? Layout::Reset : (I == 8 ? Layout::Delete : Layout::Row(I));
+        const auto Area = I == 7 ? Layout::Reset : (I == 8 ? Layout::Apply : Layout::Row(I));
+        if (I == 8 && Next == AppliedSettings) continue;
         if (Area.Hover(Mouse) && !Area.Contains(Mouse.LastX, Mouse.LastY)) SelectedRow = I;
         if (Clicked(Area))
         {
@@ -277,6 +391,7 @@ void Application::UpdateSettings()
     }
     const int Step = int(InputSystem.IsKeyPressed(VK_RIGHT)) - int(InputSystem.IsKeyPressed(VK_LEFT));
     if (!bActivate && Step == 0) return;
+    Notice = nullptr;
     switch (SelectedRow)
     {
     case 0: Next.bBorderless = !Next.bBorderless; break;
@@ -291,9 +406,9 @@ void Application::UpdateSettings()
     case 2:
     case 3:
     {
-        if (!Step) return;
         int& Value = SelectedRow == 2 ? Next.Music : Next.Effects;
         Value = std::clamp(Value + Step, 0, 100);
+        PreviewAudio(SelectedRow == 3);
         break;
     }
     case 4: Next.bEnemyHP = !Next.bEnemyHP; break;
@@ -302,11 +417,10 @@ void Application::UpdateSettings()
     case 7:
         if (!bActivate) return;
         Next = {};
+        PreviewAudio(true);
         break;
     case 8:
-        if (bActivate) OpenConfirm(EConfirm::DeleteSave);
-        return;
-    default: return;
+        if (bActivate) ApplySettings(false);
+        break;
     }
-    CommitSettings(Next);
 }

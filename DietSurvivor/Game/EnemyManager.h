@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Enemy.h"
+#include "UpgradeData.h"
 #include "Collision.h"
 
 #include "../Core/ObjectPool.h"
@@ -90,6 +91,7 @@ struct FHitEvent
     int Damage;        // 남은 체력을 초과한 부분을 제외한 실제 감소량
     int Experience;    // 처치한 적의 구슬에 담을 기본 경험치. 생존하면 0
     bool bKilled;
+    EUpgradeType Source; // 직격, 폭발과 지속 피해에 공통으로 사용하는 무기 슬롯
     bool bHeavy;       // 공격 자체의 위력으로 판정하므로 막타의 남은 체력에 좌우되지 않는다.
 };
 
@@ -138,9 +140,9 @@ public:
     std::optional<FEnemyHit> FindFirstHit(const FCircle& StartCircle, const FCircle& EndCircle) const;
 
     // 모든 무기가 동일한 사망 및 경험치 처리를 거친다.
-    void DamageEnemyAt(std::size_t Index, int Damage);
-    void DamageArea(const FCircle& Area, int Damage);
-    void DamagePaths(std::span<const FAttackPath> Paths, int Damage);
+    void DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Source);
+    void DamageArea(const FCircle& Area, int Damage, EUpgradeType Source);
+    void DamagePaths(std::span<const FAttackPath> Paths, int Damage, EUpgradeType Source);
 
     // 이번 전투 프레임에서 발생한 모든 명중. 다음 Update에서 비운다.
     std::span<const FHitEvent> GetHits() const { return Hits; }

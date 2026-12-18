@@ -4,6 +4,8 @@
 #include "../Graphics/SpriteAtlas.h"
 #include <array>
 #include <filesystem>
+#include <cstdint>
+#include <string>
 
 /**
  * ETraining 열거형
@@ -50,6 +52,7 @@ inline constexpr std::array<FTrainingData, static_cast<std::size_t>(ETraining::C
  */
 struct FSettings
 {
+    bool operator==(const FSettings&) const = default;
     static constexpr std::array<int, 3> Widths{ 1280, 1600, 1920 };
     int Music = 50;
     int Effects = 70;
@@ -76,27 +79,59 @@ struct FProfile
     int Gold = 0;
     int BestSeconds = 0;
     int BestKills = 0;
-    FSettings Settings;
+    std::wstring Name;
+    std::int64_t LastPlayed = 0;  // 마지막 판 종료 시각 (Unix 초)
+    std::int64_t TotalSeconds = 0;
+    std::int64_t Runs = 0;
+    std::int64_t Wins = 0;
+    std::int64_t Losses = 0;
+    std::int64_t TotalKills = 0;
+    std::int64_t TotalGold = 0;   // 구매로 줄어들지 않는 누적 획득량
+    int FastestWin = 0;           // 0이면 아직 클리어 기록이 없다.
     std::array<int, TrainingTable.size()> Levels{};
+};
+
+/**
+ * ESlotState 열거형
+ *
+ * 빈 슬롯과 읽기 실패를 분리한다. 새 버전이거나 접근할 수 없는 파일에는
+ * 새 게임을 덮어쓰지 않는다. Restored는 직전 정상 기록으로 복원한 경우다.
+ */
+enum class ESlotState { Empty, Ready, Restored, Damaged, Unavailable };
+
+/**
+ * FSaveSlot 구조체
+ *
+ * 선택 화면에 표시할 한 슬롯의 상태와 마지막으로 읽어 온 진행 기록이다.
+ * 공용 환경 설정은 슬롯 변경과 삭제의 영향을 받지 않는다.
+ */
+struct FSaveSlot
+{
+    bool CanPlay() const { return State == ESlotState::Ready || State == ESlotState::Restored; }
+    ESlotState State = ESlotState::Empty;
+    FProfile Data;
 };
 
 /**
  * ProfileStore 클래스
  *
- * 실행 폴더와 무관한 사용자별 저장 경로를 사용한다. 첫 실행, 손상, 접근 오류를
- * 구분하고 버전과 내용 검사를 모두 통과한 프로필만 게임에 전달한다.
+ * 프로필 3개와 전체 슬롯에서 공유하는 설정을 서로 다른 파일로 관리한다.
+ * 구버전 이전, 저장 전 유효성 검사, 직전 정상 파일 백업과 복구를 담당한다.
  */
 class ProfileStore
 {
 public:
-    // ELoadResult는 정상적인 첫 실행과 기존 기록을 읽지 못한 상황을 구분한다.
-    enum class ELoadResult { New, Loaded, Recovered, Unavailable };
-
+    static constexpr std::size_t SlotCount = 3;
     static std::filesystem::path DefaultPath();
-    ELoadResult Load(const std::filesystem::path& File, FProfile& Profile);
-    bool Save(const FProfile& Profile) const;
-    bool DeleteSave() const;
+    bool Initialize(const std::filesystem::path& LegacyFile, FSettings& Settings);
+    bool HasDamagedFile() const { return bDamagedFile; }
+    FSaveSlot ReadSlot(std::size_t Index) const;
+    bool Save(std::size_t Index, const FProfile& Profile) const;
+    bool SaveSettings(const FSettings& Settings) const;
+    bool DeleteSlot(std::size_t Index) const;
 
 private:
-    std::filesystem::path Path;
+    std::filesystem::path SlotFile(std::size_t Index) const;
+    std::filesystem::path Root;
+    bool bDamagedFile = false;
 };

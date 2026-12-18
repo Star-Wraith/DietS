@@ -13,7 +13,7 @@ void Application::DrawHealthBars(const FWorldView& View)
         GraphicsRenderer.DrawUIRect(X - Width / 2 - 2, Y - 2, Width + 4, Height + 4, 0x102031, 0.96f, 3);
         GraphicsRenderer.DrawUIRect(X - Width / 2, Y, Width * Ratio, Height, Color, 1, 2);
     };
-    if (Profile.Settings.bEnemyHP)
+    if (AppliedSettings.bEnemyHP)
     {
         for (std::size_t I = 0; I < EnemySystem.GetEnemyCount(); ++I)
         {

@@ -245,7 +245,7 @@ int Application::Run(
     bAudioReady = Sound.Initialize();
 
     // 5. 윈도우 표시
-    MainWindow.SetDisplay(Profile.Settings.bBorderless, FSettings::Widths[Profile.Settings.Resolution]);
+    MainWindow.SetDisplay(AppliedSettings.bBorderless, FSettings::Widths[AppliedSettings.Resolution]);
     MainWindow.Show(ShowCommand);
 
     // 6. 게임 타이머 초기화
@@ -285,6 +285,7 @@ int Application::Run(
 
         // 최소화 대기 전에 처리해 복귀한 첫 프레임에도 전투가 진행되지 않게 한다.
         CheckFocus();
+        CheckDisplayTimeout();
 
         // 현재 윈도우 내부 영역 확인
         RECT ClientRect = {};
@@ -309,13 +310,15 @@ int Application::Run(
         {
             if (!bWaitingForWindow) Sound.SetPaused(true);
             bWaitingForWindow = true;
-            WaitMessage();
+            if (Confirm == EConfirm::Display)
+                MsgWaitForMultipleObjects(0, nullptr, FALSE, 200, QS_ALLINPUT);
+            else WaitMessage();
             continue;
         }
         if (bWaitingForWindow)
         {
             bWaitingForWindow = false;
-            Sound.SetPaused(bPaused);
+            Sound.SetPaused(bPaused && !bPreviewMusic);
             FrameTimer.ResetFrameTime();
         }
 
@@ -807,6 +810,7 @@ void Application::StartRun()
     EnemySystem.Initialize();
     Loot.StartRun(Profile.Value(ETraining::Gold));
     Effects.Reset();
+    Results = {};
     ProjectileSystem.Initialize();
     UpgradeSystem.Initialize(Profile.GetBonuses());
     WeaponSystem.Initialize(UpgradeSystem);
@@ -975,6 +979,7 @@ void Application::UpdatePlaying(float DeltaTime)
     const auto View = GetView();
     for (const auto& Hit : EnemySystem.GetHits())
     {
+        RecordHit(Hit);
         if (Hit.bKilled)
         {
             Loot.Drop(Hit.Body, Hit.Experience);
@@ -1094,7 +1099,7 @@ const wchar_t* Application::GetGameStateText() const
 HRESULT Application::Render()
 {
     const auto State = GetGameState();
-    const auto View = State == EGameState::Title || !Profile.Settings.bShake ? GetView() : Effects.GetRenderView(GetView());
+    const auto View = State == EGameState::Title || !AppliedSettings.bShake ? GetView() : Effects.GetRenderView(GetView());
     GraphicsRenderer.BeginUI();
     GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
     WorldRenderer::Draw(GraphicsRenderer, View);
@@ -1137,7 +1142,7 @@ HRESULT Application::Render()
         GraphicsRenderer.DrawCircle(Body.X, Body.Y, Body.Radius,
             MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
         if (IsInCombat()) DrawHealthBars(View);
-        Effects.DrawWorld(GraphicsRenderer, Profile.Settings.bDamage);
+        Effects.DrawWorld(GraphicsRenderer, AppliedSettings.bDamage);
     }
 
     // 카메라 이동이 상태 표시와 카드 위치에 영향을 주지 않도록 변환을 복원한다.

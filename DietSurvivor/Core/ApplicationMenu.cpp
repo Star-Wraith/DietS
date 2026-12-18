@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <ctime>
 #include <cwchar>
 
 namespace
@@ -27,11 +28,19 @@ namespace
 
 void Application::LoadProfile(const std::filesystem::path& Path)
 {
-    const auto Result = Store.Load(Path, Profile);
-    bSaveFailed = Result == ProfileStore::ELoadResult::Unavailable;
-    if (Result == ProfileStore::ELoadResult::Recovered)
-        Notice = L"손상된 기록을 따로 보관하고 새로 시작합니다.";
-    Sound.SetOptions(Profile.Settings.Music, Profile.Settings.Effects);
+    bStorageReady = Store.Initialize(Path, AppliedSettings);
+    Sound.SetOptions(AppliedSettings.Music, AppliedSettings.Effects);
+    ShowSlots();
+    if (bStorageReady && Store.HasDamagedFile())
+        Notice = L"손상된 설정 또는 구버전 파일을 따로 보관했습니다.";
+}
+
+void Application::RecordHit(const FHitEvent& Hit)
+{
+    const auto Index = UpgradeData::ToIndex(Hit.Source);
+    if (Index >= Results.size()) return;
+    Results[Index].Damage += Hit.Damage;
+    if (Hit.bKilled) ++Results[Index].Kills;
 }
 
 void Application::FinishRun()
@@ -41,7 +50,19 @@ void Application::FinishRun()
     Profile.Gold += (std::min)(Loot.GetRunGold(), INT_MAX - Profile.Gold);
     Profile.BestSeconds = (std::max)(Profile.BestSeconds, static_cast<int>(SurvivalTime));
     Profile.BestKills = (std::max)(Profile.BestKills, static_cast<int>(EnemySystem.GetKillCount()));
-    bSaveFailed = !Store.Save(Profile);
+    const int Seconds = static_cast<int>(SurvivalTime);
+    Profile.LastPlayed = std::time(nullptr);
+    Profile.TotalSeconds += Seconds;
+    Profile.TotalKills += EnemySystem.GetKillCount();
+    Profile.TotalGold += Loot.GetRunGold();
+    ++Profile.Runs;
+    if (MainPlayer.IsDead()) ++Profile.Losses;
+    else
+    {
+        ++Profile.Wins;
+        if (!Profile.FastestWin || Seconds < Profile.FastestWin) Profile.FastestWin = Seconds;
+    }
+    bSaveFailed = !Store.Save(ActiveSlot, Profile);
     Sound.SetResultScreen(true);
     Sound.Play(MainPlayer.IsDead() ? ECue::Defeat : ECue::Victory);
 }
@@ -64,7 +85,9 @@ void Application::RenderOverlay(EGameState State)
         DrawConfirm();
         return;
     }
-    if (Menu == EMenu::Shop) DrawShop();
+    if (Menu == EMenu::Slots || Menu == EMenu::Name) DrawSlots();
+    else if (Menu == EMenu::Records) DrawRecords();
+    else if (Menu == EMenu::Shop) DrawShop();
     else if (Menu == EMenu::Settings) DrawSettings();
     else if (State == EGameState::Paused) DrawPause();
     else DrawMenu(State);
@@ -114,10 +137,11 @@ void Application::DrawShop()
 void Application::DrawSettings()
 {
     auto& Canvas = GraphicsRenderer;
-    const auto& Options = Profile.Settings;
+    const auto& Options = PendingSettings;
+    const bool bChanged = PendingSettings != AppliedSettings;
     Card(Canvas, 201, 53, 878, 585);
     Canvas.DrawUIText(L"환경 설정", 218, 64, 236, 58, Cream, true);
-    Canvas.DrawUIText(bAudioReady ? L"↑ ↓ 선택    ← → 조절    ENTER 변경    자동 저장" : L"오디오 장치 연결을 확인하세요.",
+    Canvas.DrawUIText(bAudioReady ? L"↑ ↓ 선택    ← → 조절    ENTER 변경    적용 후 저장" : L"오디오 장치 연결을 확인하세요.",
         474, 71, 566, 48, bAudioReady ? Soft : Coral);
     constexpr const wchar_t* Labels[] = { L"화면 모드", L"창 해상도", L"배경 음악", L"효과음",
         L"일반 적 체력바", L"피해량 표시", L"카메라 흔들림" };
@@ -155,7 +179,12 @@ void Application::DrawSettings()
         Canvas.DrawUIText(Text, Left, Y + 6, 1032 - Left, 40, I < 2 || Toggles[I - 4] ? Mint : Soft);
     }
     Layout::Reset.Draw(Canvas, Mouse, L"설정 초기화", SelectedRow == 7 ? Gold : 0xB1DCEF);
-    Layout::Delete.Draw(Canvas, Mouse, L"세이브 파일 삭제", SelectedRow == 8 ? Gold : Coral);
+    if (bChanged) Layout::Apply.Draw(Canvas, Mouse, L"변경 사항 적용", SelectedRow == 8 ? Gold : Mint);
+    else
+    {
+        Canvas.DrawUIRect(Layout::Apply.X, Layout::Apply.Y, Layout::Apply.Width, Layout::Apply.Height, Panel, 1, 11);
+        Canvas.DrawUIText(L"적용", Layout::Apply.X, Layout::Apply.Y, Layout::Apply.Width, Layout::Apply.Height, 0x79949D);
+    }
     Layout::Back.Draw(Canvas, Mouse, L"돌아가기", Mint, L"ESC");
 }
 
@@ -163,17 +192,23 @@ void Application::DrawConfirm()
 {
     auto& Canvas = GraphicsRenderer;
     Canvas.DrawUIRect(0, 0, 1280, 720, 0x051122, 0.4f);
+    if (Confirm == EConfirm::Changes || Confirm == EConfirm::Display)
+    {
+        DrawSettingsConfirm();
+        return;
+    }
     Card(Canvas, 310, 195, 660, 325);
     const bool bDelete = Confirm == EConfirm::DeleteSave;
-    const wchar_t* Title = bDelete ? L"세이브 파일을 삭제할까요?" :
+    wchar_t SlotText[80]{};
+    if (bDelete) swprintf_s(SlotText, L"%zu번 슬롯을 삭제할까요?", TargetSlot + 1);
+    const wchar_t* Title = bDelete ? SlotText :
         (Confirm == EConfirm::Exit ? L"게임을 종료할까요?" :
         (Confirm == EConfirm::Restart ? L"다시 시작할까요?" : L"타이틀로 돌아갈까요?"));
     Canvas.DrawUIText(Title, 310, 221, 660, 65, bDelete ? Coral : Cream, true);
-    Canvas.DrawUIText(bDelete ? L"골드, 영구 강화, 최고 기록, 설정이 모두 사라집니다." :
+    Canvas.DrawUIText(bDelete ? L"이 슬롯의 기록과 백업이 모두 삭제됩니다." :
         (bPaused ? L"이번 판의 골드는 정산되지 않습니다." : L"플레이한 기록과 설정은 유지됩니다."),
         315, 297, 650, 43, Cream);
-    if (bDelete) Canvas.DrawUIText(bPaused ? L"이번 판도 종료되며 삭제는 되돌릴 수 없습니다." :
-        L"삭제한 데이터는 되돌릴 수 없습니다.", 315, 344, 650, 38, Coral);
+    if (bDelete) Canvas.DrawUIText(L"다른 슬롯과 환경 설정은 유지됩니다.", 315, 344, 650, 38, Soft);
     Layout::Cancel.Draw(Canvas, Mouse, L"취소", Mint, L"ESC");
     Layout::Confirm.Draw(Canvas, Mouse, bDelete ? L"영구 삭제" : L"확인", Coral, L"Y");
 }
@@ -236,9 +271,9 @@ void Application::DrawMenu(EGameState State)
         Canvas.DrawSprite(ESprite::Impact, 518, 347, 37);
         Canvas.DrawSprite(ESprite::Impact, 279, 368, 26);
         Canvas.DrawUIText(L"15분을 버티고 대형 햄버거를 처치하세요!", 153, 516, 500, 54, Cream);
-        Canvas.DrawSprite(ESprite::Coin, 780, 172, 42);
-        swprintf_s(Text, L"보유 골드     %d G", Profile.Gold);
-        Canvas.DrawUIText(Text, 804, 145, 254, 54, Gold);
+        Canvas.DrawSprite(ESprite::Coin, 733, 172, 42);
+        swprintf_s(Text, L"%s  ·  %d G", Profile.Name.c_str(), Profile.Gold);
+        Canvas.DrawUIText(Text, 756, 145, 367, 54, Gold);
         swprintf_s(Text, L"최고 생존  %02d:%02d     최고 처치  %d",
             Profile.BestSeconds / 60, Profile.BestSeconds % 60, Profile.BestKills);
         Canvas.DrawUIText(Text, 656, 201, 485, 44, Soft);
@@ -246,22 +281,174 @@ void Application::DrawMenu(EGameState State)
         Layout::Shop.Draw(Canvas, Mouse, L"훈련 상점", Gold, L"G");
         Layout::Options.Draw(Canvas, Mouse, L"환경 설정", 0xB1DCEF, L"O");
         Layout::Quit.Draw(Canvas, Mouse, L"게임 종료", Coral, L"ESC");
-        Canvas.DrawUIText(L"WASD / 방향키   이동     SPACE   구르기", 655, 533, 490, 43, Cream);
+        Layout::ChangeSlot.Draw(Canvas, Mouse, L"L  슬롯 변경", 0xAFDAE6);
+        Layout::Records.Draw(Canvas, Mouse, L"H  누적 기록", 0xAFDAE6);
+        Canvas.DrawUIText(L"WASD / 방향키  이동     SPACE  구르기", 153, 552, 500, 36, Soft);
         return;
     }
 
-    const bool bWin = State == EGameState::Victory;
+    DrawResults();
+}
+
+void Application::DrawSlots()
+{
+    auto& Canvas = GraphicsRenderer;
+    wchar_t Text[160]{};
+    if (Menu == EMenu::Name)
+    {
+        Card(Canvas, 310, 177, 660, 358);
+        swprintf_s(Text, L"슬롯 %zu   ·   새 러너", TargetSlot + 1);
+        Canvas.DrawUIText(Text, 310, 202, 660, 63, Mint, true);
+        Canvas.DrawUIText(L"한글, 영문, 숫자 10자 이내", 310, 267, 660, 40, Soft);
+        Canvas.DrawUIRect(373, 319, 534, 64, 0x091D29, 1, 10);
+        const auto Name = MainWindow.GetNickname();
+        if (Name.empty()) swprintf_s(Text, L"기본 이름   러너%zu", TargetSlot + 1);
+        else swprintf_s(Text, L"%s", Name.c_str());
+        Canvas.DrawUIText(Text, 373, 319, 534, 64, Name.empty() ? Soft : Cream);
+        Layout::Cancel.Draw(Canvas, Mouse, L"취소", 0xB1DCEF, L"ESC");
+        Layout::Confirm.Draw(Canvas, Mouse, L"생성", Mint, L"ENTER");
+        return;
+    }
+
+    Card(Canvas, 88, 70, 1104, 567);
+    Canvas.DrawUIText(L"세이브 슬롯", 108, 91, 314, 65, Cream, true);
+    Canvas.DrawUIText(L"← → 선택      ENTER 불러오기      DEL 삭제", 573, 100, 595, 50, Soft);
+    constexpr ESprite Icons[] = { ESprite::Tomato, ESprite::Cabbage, ESprite::Carrot };
+    for (std::size_t I = 0; I < Slots.size(); ++I)
+    {
+        const auto Area = Layout::Slot(I);
+        const auto X = Area.X;
+        const auto& Slot = Slots[I];
+        const auto& P = Slot.Data;
+        const bool bSelected = SelectedRow == I;
+        if (bSelected) Canvas.DrawUIRect(X - 4, 172, 346, 368, Mint, 1, 20);
+        Canvas.DrawUIRect(X, 176, 338, 360, Panel, 1, 17);
+        Canvas.DrawSprite(Icons[I], X + 40, 210, 43);
+        swprintf_s(Text, L"SLOT  %02zu", I + 1);
+        Canvas.DrawUIText(Text, X + 68, 184, 137, 50, Soft);
+        const bool bEmpty = Slot.State == ESlotState::Empty && bStorageReady;
+        if (!bEmpty && Slot.State != ESlotState::Unavailable && bStorageReady)
+            Layout::Remove(I).Draw(Canvas, Mouse, L"X", Coral);
+        if (Slot.CanPlay())
+        {
+            Canvas.DrawUIText(P.Name.c_str(), X, 239, 338, 54, Cream, P.Name.size() <= 8);
+            swprintf_s(Text, L"%d G     ·     %lld회 승리", P.Gold, P.Wins);
+            Canvas.DrawUIText(Text, X, 298, 338, 40, Gold);
+            swprintf_s(Text, L"최고 %02d:%02d    처치 %d", P.BestSeconds / 60, P.BestSeconds % 60, P.BestKills);
+            Canvas.DrawUIText(Text, X, 346, 338, 38, Cream);
+            std::tm Local{};
+            if (P.LastPlayed && _localtime64_s(&Local, &P.LastPlayed) == 0)
+                std::wcsftime(Text, 160, L"%Y.%m.%d   %H:%M", &Local);
+            else swprintf_s(Text, L"마지막 플레이 기록 없음");
+            Canvas.DrawUIText(Text, X, 393, 338, 35, Soft);
+        }
+        else
+        {
+            Canvas.DrawSprite(bEmpty ? ESprite::RunA : ESprite::Down, X + 169, 302, 102);
+            Canvas.DrawUIText(bEmpty ? L"비어 있는 슬롯" :
+                (Slot.State == ESlotState::Damaged ? L"기록 손상" : L"읽기 불가"), X, 364, 338, 45, bEmpty ? Soft : Coral);
+        }
+        Canvas.DrawUIRect(X + 25, 451, 288, 59, bSelected ? Mint : Navy, 1, 11);
+        const wchar_t* Action = bEmpty ? L"+  새 게임" : (Slot.State == ESlotState::Restored ?
+            L"백업 복원 완료" : (Slot.CanPlay() ? L"불러오기" : L"사용 불가"));
+        Canvas.DrawUIText(Action, X + 25, 451, 288, 59, bSelected ? Navy : Cream);
+    }
+    Layout::SlotExit.Draw(Canvas, Mouse, L"게임 종료", 0xB1DCEF, L"ESC");
+}
+
+void Application::DrawRecords()
+{
+    auto& Canvas = GraphicsRenderer;
+    Card(Canvas, 210, 75, 860, 563);
+    wchar_t Text[128]{};
+    swprintf_s(Text, L"%s   ·   누적 기록", Profile.Name.c_str());
+    Canvas.DrawUIText(Text, 210, 96, 860, 65, Cream, true);
+    const wchar_t* Labels[] = { L"누적 전투 시간", L"완료한 게임", L"클리어", L"최종 패배",
+        L"누적 처치", L"누적 획득 골드", L"최고 처치", L"최단 클리어" };
+    const std::int64_t Values[] = { Profile.TotalSeconds, Profile.Runs, Profile.Wins, Profile.Losses,
+        Profile.TotalKills, Profile.TotalGold, Profile.BestKills, Profile.FastestWin };
+    for (int I = 0; I < 8; ++I)
+    {
+        const float X = 242.0f + (I % 2) * 404;
+        const float Y = 182.0f + (I / 2) * 88;
+        Canvas.DrawUIRect(X, Y, 391, 75, Panel, 1, 12);
+        Canvas.DrawUIText(Labels[I], X, Y, 194, 75, Soft);
+        const auto V = Values[I];
+        if (I == 0) swprintf_s(Text, L"%02lld:%02lld:%02lld", V / 3600, V / 60 % 60, V % 60);
+        else if (I == 7 && V == 0) swprintf_s(Text, L"기록 없음");
+        else if (I == 7) swprintf_s(Text, L"%02lld:%02lld", V / 60, V % 60);
+        else swprintf_s(Text, L"%lld%s", V, I == 5 ? L" G" : L"");
+        Canvas.DrawUIText(Text, X + 194, Y, 190, 75, I == 5 ? Gold : Mint);
+    }
+    Layout::RecordsBack.Draw(Canvas, Mouse, L"돌아가기", Mint, L"ESC");
+}
+
+void Application::DrawResults()
+{
+    auto& Canvas = GraphicsRenderer;
+    const bool bWin = !MainPlayer.IsDead();
     const int Time = static_cast<int>(SurvivalTime);
-    Card(Canvas, 308, 128, 664, 464);
-    Canvas.DrawSprite((bWin ? ESprite::Impact : ESprite::Down), 640, 186, 86);
-    Canvas.DrawUIText((bWin ? L"최종 보스 처치!" : L"게임 오버"),
-        308, 234, 664, 56, (bWin ? Gold : Coral), true);
-    swprintf_s(Text, L"생존  %02d:%02d     ·     레벨  %d     ·     처치  %zu",
-        Time / 60, Time % 60, MainPlayer.GetLevel(), EnemySystem.GetKillCount());
-    Canvas.DrawUIText(Text, 308, 293, 664, 42, Cream);
-    swprintf_s(Text, L"이번 판  +%d G      보유  %d G", Loot.GetRunGold(), Profile.Gold);
-    Canvas.DrawUIText(Text, 308, 334, 664, 42, Gold);
+    wchar_t Text[144]{};
+    Card(Canvas, 135, 56, 1010, 587);
+    Canvas.DrawSprite(bWin ? ESprite::Impact : ESprite::Down, 211, 115, 72);
+    Canvas.DrawUIText(bWin ? L"최종 보스 처치!" : L"게임 오버", 255, 77, 330, 67, bWin ? Gold : Coral, true);
+    swprintf_s(Text, L"생존 %02d:%02d     Lv.%d     처치 %zu", Time / 60, Time % 60,
+        MainPlayer.GetLevel(), EnemySystem.GetKillCount());
+    Canvas.DrawUIText(Text, 596, 71, 519, 48, Cream);
+    swprintf_s(Text, L"이번 판 +%d G     보유 %d G", Loot.GetRunGold(), Profile.Gold);
+    Canvas.DrawUIText(Text, 596, 115, 519, 38, Gold);
+    Canvas.DrawUIText(L"무기", 188, 167, 278, 38, Soft);
+    Canvas.DrawUIText(L"총 피해", 470, 167, 180, 38, Soft);
+    Canvas.DrawUIText(L"처치", 658, 167, 120, 38, Soft);
+    Canvas.DrawUIText(L"피해 비중", 803, 167, 280, 38, Soft);
+    std::int64_t Total = 0;
+    for (const auto& Result : Results) Total += Result.Damage;
+    for (std::size_t I = 0; I < Results.size(); ++I)
+    {
+        const auto& Data = UpgradeData::UpgradeTable[I];
+        const auto& Result = Results[I];
+        const bool bEvolved = UpgradeSystem.IsEvolved(Data.Type);
+        const bool bOwned = UpgradeSystem.GetUpgradeLevel(Data.Type) > 0;
+        const float Y = 210 + 55.0f * I;
+        Canvas.DrawUIRect(180, Y, 920, 49, Panel, bOwned ? 1.0f : 0.45f, 8);
+        Canvas.DrawSprite(GetUpgradeSprite(Data.Type, bEvolved), 213, Y + 24, 41);
+        Canvas.DrawUIText(bEvolved ? Data.EvolutionName : Data.Name, 244, Y, 215, 49, bOwned ? Cream : Soft);
+        swprintf_s(Text, L"%lld", Result.Damage);
+        Canvas.DrawUIText(Text, 470, Y, 180, 49, Cream);
+        swprintf_s(Text, L"%d", Result.Kills);
+        Canvas.DrawUIText(Text, 658, Y, 120, 49, Cream);
+        const float Ratio = Total ? static_cast<float>(Result.Damage) / Total : 0;
+        Canvas.DrawUIRect(803, Y + 19, 163, 11, Navy, 1, 5);
+        if (Ratio > 0) Canvas.DrawUIRect(803, Y + 19, 163 * Ratio, 11, bEvolved ? Gold : Mint, 1, 5);
+        swprintf_s(Text, L"%.1f%%", Ratio * 100);
+        Canvas.DrawUIText(Text, 978, Y, 110, 49, Mint);
+    }
     Layout::Again.Draw(Canvas, Mouse, L"다시 시작", Mint, L"R");
-    Layout::Return.Draw(Canvas, Mouse, L"타이틀로 돌아가기", 0xB1DCEF, L"T");
+    Layout::Return.Draw(Canvas, Mouse, L"타이틀 복귀", 0xB1DCEF, L"T");
     Layout::Close.Draw(Canvas, Mouse, L"게임 종료", Coral, L"Q");
+}
+
+void Application::DrawSettingsConfirm()
+{
+    auto& Canvas = GraphicsRenderer;
+    Card(Canvas, 223, 195, 834, 325);
+    if (Confirm == EConfirm::Changes)
+    {
+        Canvas.DrawUIText(L"변경한 설정을 적용할까요?", 223, 233, 834, 70, Cream, true);
+        Canvas.DrawUIText(L"변경을 취소하면 미리 듣던 음량도 원래대로 돌아갑니다.", 223, 314, 834, 52, Soft);
+        Layout::SaveLeave.Draw(Canvas, Mouse, L"Y   적용 후 나가기", Mint);
+        Layout::Discard.Draw(Canvas, Mouse, L"N   변경 취소", Coral);
+        Layout::ContinueEdit.Draw(Canvas, Mouse, L"ESC   계속 편집", 0xB1DCEF);
+    }
+    else
+    {
+        const auto Now = GetTickCount64();
+        const auto Left = DisplayDeadline > Now ? (DisplayDeadline - Now + 999) / 1000 : 0;
+        wchar_t Text[100]{};
+        swprintf_s(Text, L"%llu초 후 이전 화면으로 돌아갑니다.", Left);
+        Canvas.DrawUIText(L"변경한 화면을 유지할까요?", 223, 233, 834, 70, Cream, true);
+        Canvas.DrawUIText(Text, 223, 314, 834, 52, Gold);
+        Layout::Cancel.Draw(Canvas, Mouse, L"되돌리기", 0xB1DCEF, L"ESC");
+        Layout::Confirm.Draw(Canvas, Mouse, L"유지", Mint, L"Y");
+    }
 }

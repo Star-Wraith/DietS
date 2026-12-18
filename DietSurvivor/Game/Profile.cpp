@@ -5,61 +5,133 @@
 #include <fstream>
 #include <sstream>
 #include <string_view>
-#include <cstdint>
 
 #pragma comment(lib, "shell32.lib")
 
 namespace
 {
-    // 저장 중 잘리거나 숫자가 바뀐 파일을 감지하기 위한 FNV-1a 체크섬이다.
+    using Path = std::filesystem::path;
+    constexpr auto SlotHeader = "DietSurvivorSlot 1";
+    constexpr auto SettingsHeader = "DietSurvivorSettings 1";
+
+    // 우발적인 파일 손상을 감지하는 FNV-1a 체크섬이다.
     std::uint32_t Checksum(const std::string& Text)
     {
         std::uint32_t Hash = 2166136261u;
-        for (unsigned char Byte : Text)
-        {
-            Hash = (Hash ^ Byte) * 16777619u;
-        }
+        for (unsigned char Byte : Text) Hash = (Hash ^ Byte) * 16777619u;
         return Hash;
     }
 
-    bool Decode(const std::string& Text, bool bLegacy, FProfile& Result)
+    Path Backup(Path File)
     {
-        std::istringstream Input(Text);
-        FProfile Candidate;
-        auto& Options = Candidate.Settings;
-        if (!(Input >> Candidate.Gold >> Candidate.BestSeconds >> Candidate.BestKills
-            >> Options.bEnemyHP)
-            || Candidate.Gold < 0 || Candidate.BestSeconds < 0 || Candidate.BestKills < 0)
+        return File.replace_extension(L".bak");
+    }
+
+    bool Absent(const Path& File)
+    {
+        std::error_code Error;
+        return !std::filesystem::exists(File, Error) && !Error;
+    }
+
+    // 임시 파일을 완전히 닫은 뒤에만 대상을 교체한다.
+    bool Write(const Path& File, const std::string& Header, const std::string& Body)
+    {
+        const auto Temp = File.wstring() + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+        std::ofstream Output(Temp, std::ios::binary | std::ios::trunc);
+        if (!Output) return false;
+        Output << Header << '\n' << Body << '\n' << Checksum(Body);
+        Output.close();
+        if (Output && MoveFileExW(Temp.c_str(), File.c_str(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        DeleteFileW(Temp.c_str());
+        return false;
+    }
+
+    ESlotState Read(const Path& File, std::string_view Expected, std::string& Body, bool* VersionOne = nullptr)
+    {
+        if (Absent(File)) return ESlotState::Empty;
+        std::error_code Error;
+        const auto Size = std::filesystem::file_size(File, Error);
+        std::ifstream Input(File, std::ios::binary);
+        if (Error || !Input) return ESlotState::Unavailable;
+        if (Size > 4096) return ESlotState::Damaged;
+        std::string Header;
+        std::getline(Input, Header);
+        if (Header.ends_with('\r')) Header.pop_back();
+        if (VersionOne) *VersionOne = Header == "DietSurvivor 1";
+        if (Header != Expected && !(VersionOne && *VersionOne))
         {
-            return false;
+            // 인식할 수 있는 다른 버전은 손상으로 취급하거나 자동 교체하지 않는다.
+            return Header.starts_with("DietSurvivor") ? ESlotState::Unavailable : ESlotState::Damaged;
         }
-        if (bLegacy)
+        std::uint32_t Hash = 0;
+        if (!std::getline(Input, Body) || !(Input >> Hash) || Input.peek() != EOF || Hash != Checksum(Body))
+            return Input.bad() ? ESlotState::Unavailable : ESlotState::Damaged;
+        return ESlotState::Ready;
+    }
+
+    bool DecodeOptions(std::istream& Input, FSettings& Options, bool bVersionOne)
+    {
+        if (!(Input >> Options.bEnemyHP)) return false;
+        if (bVersionOne)
         {
-            // 이전 버전의 켜짐은 기존 출력 크기 그대로, 꺼짐은 무음으로 복원한다.
             bool bMusic, bSound;
             if (!(Input >> bMusic >> bSound)) return false;
             Options.Music = bMusic ? 100 : 0;
             Options.Effects = bSound ? 100 : 0;
+            return true;
         }
-        else if (!(Input >> Options.Music >> Options.Effects >> Options.bShake
+        return (Input >> Options.Music >> Options.Effects >> Options.bShake
             >> Options.bDamage >> Options.bBorderless >> Options.Resolution)
-            || Options.Music < 0 || Options.Music > 100 || Options.Effects < 0 || Options.Effects > 100
-            || Options.Resolution < 0 || Options.Resolution >= static_cast<int>(FSettings::Widths.size()))
+            && Options.Music >= 0 && Options.Music <= 100 && Options.Effects >= 0 && Options.Effects <= 100
+            && Options.Resolution >= 0 && Options.Resolution < static_cast<int>(FSettings::Widths.size());
+    }
+
+    bool DecodeProfile(std::istream& Input, FProfile& P, FSettings* Legacy = nullptr, bool bVersionOne = false)
+    {
+        if (!(Input >> P.Gold >> P.BestSeconds >> P.BestKills)
+            || P.Gold < 0 || P.BestSeconds < 0 || P.BestKills < 0) return false;
+        if (Legacy && !DecodeOptions(Input, *Legacy, bVersionOne)) return false;
+        for (std::size_t I = 0; I < TrainingTable.size(); ++I)
         {
-            return false;
+            auto& Level = P.Levels[I];
+            if (!(Input >> Level) || Level < 0 || Level > TrainingTable[I].MaxLevel) return false;
         }
-        for (std::size_t Index = 0; Index < TrainingTable.size(); ++Index)
+        if (Legacy)
         {
-            auto& Level = Candidate.Levels[Index];
-            if (!(Input >> Level) || Level < 0 || Level > TrainingTable[Index].MaxLevel)
-            {
+            // 구버전에 없던 누적 통계는 이전 시점 이후부터 집계한다.
+            P.Name = L"러너1";
+            return (Input >> std::ws).eof();
+        }
+
+        int Length = 0;
+        if (!(Input >> P.LastPlayed >> P.TotalSeconds >> P.Runs >> P.Wins >> P.Losses
+            >> P.TotalKills >> P.TotalGold >> P.FastestWin >> Length)
+            || Length < 1 || Length > 10 || P.FastestWin < 0) return false;
+        for (auto Value : { P.LastPlayed, P.TotalSeconds, P.Runs, P.Wins, P.Losses, P.TotalKills, P.TotalGold })
+            if (Value < 0 || Value > 1000000000000000LL) return false;
+        if (P.Runs != P.Wins + P.Losses || P.LastPlayed > 32503680000LL) return false;
+
+        // 윈도우 문자 코드를 숫자로 기록해 시스템 코드 페이지와 무관하게 한글을 복원한다.
+        for (int I = 0; I < Length; ++I)
+        {
+            int Code;
+            if (!(Input >> Code) || Code < 33 || Code > 0xFFFF || (Code >= 0xD800 && Code <= 0xDFFF))
                 return false;
-            }
+            P.Name.push_back(static_cast<wchar_t>(Code));
         }
-        Input >> std::ws;
-        if (!Input.eof()) return false;
-        Result = Candidate;
-        return true;
+        return (Input >> std::ws).eof();
+    }
+
+    ESlotState ReadProfile(const Path& File, FProfile& Profile, std::string& Body)
+    {
+        const auto Status = Read(File, SlotHeader, Body);
+        if (Status != ESlotState::Ready) return Status;
+        std::istringstream Input(Body);
+        FProfile Candidate;
+        if (!DecodeProfile(Input, Candidate)) return ESlotState::Damaged;
+        Profile = Candidate;
+        return ESlotState::Ready;
     }
 }
 
@@ -106,86 +178,145 @@ std::filesystem::path ProfileStore::DefaultPath()
     return Root / L"DietSurvivor" / L"profile.sav";
 }
 
-ProfileStore::ELoadResult ProfileStore::Load(const std::filesystem::path& File, FProfile& Profile)
+std::filesystem::path ProfileStore::SlotFile(std::size_t Index) const
 {
-    Path.clear();
-    Profile = {};
-    std::error_code Error;
-    if (File.empty()) return ELoadResult::Unavailable;
-    if (!std::filesystem::exists(File, Error))
-    {
-        if (Error) return ELoadResult::Unavailable;
-        Path = File;
-        return ELoadResult::New;
-    }
-
-    std::ifstream Input(File, std::ios::binary);
-    const auto Size = std::filesystem::file_size(File, Error);
-    if (!Input || Error) return ELoadResult::Unavailable;
-    if (Size <= 1024)
-    {
-        std::string Header, Body;
-        std::uint32_t Hash = 0;
-        std::getline(Input, Header);
-        if (Header.ends_with('\r')) Header.pop_back();
-        // 다른 버전으로 저장한 정상 파일을 덮어쓰지 않는다.
-        constexpr std::string_view Prefix = "DietSurvivor ";
-        const bool bLegacy = Header == "DietSurvivor 1";
-        const bool bKnown = bLegacy || Header == "DietSurvivor 2";
-        if (Header.starts_with(Prefix) && !bKnown
-            && Header.size() > Prefix.size()
-            && Header.find_first_not_of("0123456789", Prefix.size()) == std::string::npos)
-            return ELoadResult::Unavailable;
-        if (bKnown && std::getline(Input, Body) && Input >> Hash
-            && Input.peek() == EOF && Hash == Checksum(Body) && Decode(Body, bLegacy, Profile))
-        {
-            Path = File;
-            return ELoadResult::Loaded;
-        }
-        if (Input.bad()) return ELoadResult::Unavailable;
-    }
-
-    // 손상 원본을 덮어쓰지 않고 보관한 경우에만 새 저장을 허용한다.
-    Input.close();
-    const auto Backup = File.wstring() + L"." + std::to_wstring(GetTickCount64()) + L".bad";
-    if (!MoveFileW(File.c_str(), Backup.c_str())) return ELoadResult::Unavailable;
-    Path = File;
-    return ELoadResult::Recovered;
+    return Root / (L"SaveSlot" + std::to_wstring(Index + 1) + L".sav");
 }
 
-bool ProfileStore::Save(const FProfile& Profile) const
+bool ProfileStore::Initialize(const Path& LegacyFile, FSettings& Settings)
 {
-    if (Path.empty()) return false;
+    Root.clear();
+    bDamagedFile = false;
+    Settings = {};
+    if (LegacyFile.empty() || !LegacyFile.has_parent_path()) return false;
     std::error_code Error;
-    std::filesystem::create_directories(Path.parent_path(), Error);
+    std::filesystem::create_directories(LegacyFile.parent_path(), Error);
     if (Error) return false;
+    Root = LegacyFile.parent_path();
 
-    const auto& Options = Profile.Settings;
+    // 손상 파일은 따로 보관한다. 잠긴 파일이나 다른 버전은 변경하지 않는다.
+    const auto Preserve = [this](const Path& File)
+    {
+        const auto Copy = File.wstring() + L"." + std::to_wstring(GetTickCount64()) + L".damaged";
+        if (!MoveFileW(File.c_str(), Copy.c_str())) return false;
+        bDamagedFile = true;
+        return true;
+    };
+    const auto OptionsFile = Root / L"Settings.sav";
+    std::string Body;
+    auto Status = Read(OptionsFile, SettingsHeader, Body);
+    if (Status == ESlotState::Ready)
+    {
+        FSettings Loaded;
+        std::istringstream Input(Body);
+        if (DecodeOptions(Input, Loaded, false) && (Input >> std::ws).eof()) Settings = Loaded;
+        else Status = ESlotState::Damaged;
+    }
+    if (Status == ESlotState::Unavailable) return false;
+    if (Status == ESlotState::Damaged)
+    {
+        if (!Preserve(OptionsFile)) return false;
+        Status = ESlotState::Empty;
+    }
+
+    bool bVersionOne = false;
+    const auto LegacyStatus = Read(LegacyFile, "DietSurvivor 2", Body, &bVersionOne);
+    if (LegacyStatus == ESlotState::Empty) return true;
+    if (LegacyStatus == ESlotState::Damaged) return Preserve(LegacyFile);
+    if (LegacyStatus != ESlotState::Ready) return false;
+    FProfile Old;
+    FSettings Options;
+    std::istringstream Input(Body);
+    if (!DecodeProfile(Input, Old, &Options, bVersionOne)) return Preserve(LegacyFile);
+
+    // 이전 도중 종료됐을 때는 아직 없는 파일만 생성하며 기존 슬롯은 덮어쓰지 않는다.
+    if (Status == ESlotState::Empty)
+    {
+        if (!SaveSettings(Options)) return false;
+        Settings = Options;
+    }
+    if (Absent(SlotFile(0)) && Absent(Backup(SlotFile(0))) && !Save(0, Old)) return false;
+    if (!ReadSlot(0).CanPlay() || Read(OptionsFile, SettingsHeader, Body) != ESlotState::Ready) return false;
+    // 원본의 이름을 바꿔 다음 시작 때 같은 기록을 다시 가져오지 않는다.
+    return MoveFileW(LegacyFile.c_str(), (Root / L"SaveSlot1.legacy").c_str()) != FALSE;
+}
+
+FSaveSlot ProfileStore::ReadSlot(std::size_t Index) const
+{
+    FSaveSlot Slot;
+    if (Root.empty() || Index >= SlotCount) return { ESlotState::Unavailable, {} };
+    const auto File = SlotFile(Index);
+    std::string Body;
+    Slot.State = ReadProfile(File, Slot.Data, Body);
+    if (Slot.State == ESlotState::Ready || Slot.State == ESlotState::Unavailable) return Slot;
+    // 정상 백업을 먼저 검증하고 복원한다. 손상된 본문으로 백업을 덮어쓰지 않는다.
+    const auto Status = ReadProfile(Backup(File), Slot.Data, Body);
+    if (Status == ESlotState::Ready)
+        Slot.State = Write(File, SlotHeader, Body) ? ESlotState::Restored : ESlotState::Unavailable;
+    else if (Status != ESlotState::Empty) Slot.State = Status;
+    return Slot;
+}
+
+bool ProfileStore::Save(std::size_t Index, const FProfile& P) const
+{
+    if (Root.empty() || Index >= SlotCount) return false;
+    const auto File = SlotFile(Index);
     std::ostringstream Values;
-    Values << Profile.Gold << ' ' << Profile.BestSeconds << ' ' << Profile.BestKills
-        << ' ' << Options.bEnemyHP << ' ' << Options.Music << ' ' << Options.Effects
+    Values << P.Gold << ' ' << P.BestSeconds << ' ' << P.BestKills;
+    for (int Level : P.Levels) Values << ' ' << Level;
+    Values << ' ' << P.LastPlayed << ' ' << P.TotalSeconds << ' ' << P.Runs << ' ' << P.Wins
+        << ' ' << P.Losses << ' ' << P.TotalKills << ' ' << P.TotalGold << ' ' << P.FastestWin
+        << ' ' << P.Name.size();
+    for (wchar_t Ch : P.Name) Values << ' ' << static_cast<int>(Ch);
+    const std::string Body = Values.str();
+    std::istringstream Verify(Body);
+    FProfile Previous;
+    if (!DecodeProfile(Verify, Previous)) return false;
+    std::string Old;
+    const auto Status = ReadProfile(File, Previous, Old);
+    if (Status == ESlotState::Empty)
+    {
+        // 최초 저장이 실패하면 새 슬롯을 만들지 않는다. 백업 실패 시에도 정상 본문을 보존한다.
+        if (!Absent(Backup(File)) || !Write(File, SlotHeader, Body)) return false;
+        Write(Backup(File), SlotHeader, Body);
+        return true;
+    }
+    if (Status != ESlotState::Ready || !Write(Backup(File), SlotHeader, Old)) return false;
+    return Write(File, SlotHeader, Body);
+}
+
+bool ProfileStore::SaveSettings(const FSettings& Options) const
+{
+    if (Root.empty()) return false;
+    std::ostringstream Values;
+    Values << Options.bEnemyHP << ' ' << Options.Music << ' ' << Options.Effects
         << ' ' << Options.bShake << ' ' << Options.bDamage << ' ' << Options.bBorderless
         << ' ' << Options.Resolution;
-    for (int Level : Profile.Levels) Values << ' ' << Level;
-    const auto Body = Values.str();
-
-    // 완성된 임시 파일만 기존 파일과 교체해 기록 도중 종료되어도 이전 파일을 유지한다.
-    const auto Temp = Path.wstring() + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
-    std::ofstream Output(Temp, std::ios::binary | std::ios::trunc);
-    if (!Output) return false;
-    Output << "DietSurvivor 2\n" << Body << '\n' << Checksum(Body);
-    Output.close();
-    if (Output && MoveFileExW(Temp.c_str(), Path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return true;
-    DeleteFileW(Temp.c_str());
-    return false;
+    return Write(Root / L"Settings.sav", SettingsHeader, Values.str());
 }
 
-bool ProfileStore::DeleteSave() const
+bool ProfileStore::DeleteSlot(std::size_t Index) const
 {
-    // Load에서 검증한 현재 저장 파일만 삭제한다. 손상 백업과 다른 파일은 보존한다.
-    if (Path.empty()) return false;
-    if (DeleteFileW(Path.c_str())) return true;
-    const DWORD Error = GetLastError();
-    return Error == ERROR_FILE_NOT_FOUND || Error == ERROR_PATH_NOT_FOUND;
+    if (Root.empty() || Index >= SlotCount) return false;
+    const auto File = SlotFile(Index);
+    // 본문이 잠겨 있을 때 백업만 잃지 않도록 세 파일의 삭제 권한을 먼저 확인한다.
+    const auto Archive = Root / L"SaveSlot1.legacy";
+    const auto CanRemove = [](const Path& Target)
+    {
+        if (Absent(Target)) return true;
+        if (GetFileAttributesW(Target.c_str()) & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY)) return false;
+        const HANDLE Handle = CreateFileW(Target.c_str(), DELETE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (Handle == INVALID_HANDLE_VALUE) return false;
+        CloseHandle(Handle);
+        return true;
+    };
+    if (!CanRemove(File) || !CanRemove(Backup(File)) || (Index == 0 && !CanRemove(Archive))) return false;
+    const auto Remove = [](const Path& Target)
+    {
+        return Absent(Target) || DeleteFileW(Target.c_str()) != FALSE;
+    };
+    // 본문부터 지우면 다음 실행 때 백업에서 슬롯이 다시 만들어질 수 있다.
+    if (Index == 0 && !Remove(Archive)) return false;
+    return Remove(Backup(File)) && Remove(File);
 }

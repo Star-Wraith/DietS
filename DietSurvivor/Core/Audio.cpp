@@ -146,7 +146,7 @@ void Audio::SetPaused(bool bPaused)
 
 void Audio::Play(ECue Cue)
 {
-    const bool bMenuSound = Cue == ECue::Hover || Cue == ECue::Click;
+    const bool bMenuSound = Cue == ECue::Hover || Cue == ECue::Click || Cue == ECue::Pickup;
     if (!bReady || EffectsVolume == 0 || (bSuspended && !bMenuSound)) return;
     auto& Track = Sounds[static_cast<std::size_t>(Cue)];
     XAUDIO2_VOICE_STATE State{};

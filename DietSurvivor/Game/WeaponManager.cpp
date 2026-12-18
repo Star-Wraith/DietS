@@ -97,7 +97,7 @@ void WeaponManager::Update(float DeltaTime, const Player& Owner,
         switch (Type)
         {
         case EUpgradeType::Cabbage:
-            Enemies.DamageArea(Cabbage, Weapon.Damage);
+            Enemies.DamageArea(Cabbage, Weapon.Damage, Type);
             break;
         case EUpgradeType::Vitamin:
             PulseVitamin(Owner, Enemies);
@@ -192,7 +192,7 @@ void WeaponManager::PulseVitamin(const Player& Owner, EnemyManager& Enemies)
     const auto& Weapon = GetWeapon(EUpgradeType::Vitamin);
     Pulse = { Owner.GetX(), Owner.GetY(), 145.0f * Weapon.RangeScale };
     PulseTime = 0.18f;
-    Enemies.DamageArea(Pulse, Weapon.Damage);
+    Enemies.DamageArea(Pulse, Weapon.Damage, EUpgradeType::Vitamin);
 }
 
 // 주사기는 즉시 관통 판정을 내리고 그 경로만 잠시 화면에 남긴다.
@@ -222,5 +222,5 @@ void WeaponManager::Pierce(const FWeaponState& Weapon, const Player& Owner, Enem
             }
         }
     }
-    Enemies.DamagePaths(GetPaths(), Weapon.Damage);
+    Enemies.DamagePaths(GetPaths(), Weapon.Damage, EUpgradeType::Syringe);
 }

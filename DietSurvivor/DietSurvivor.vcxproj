@@ -196,6 +196,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClCompile Include="UI\Slider.cpp" />
     <ClCompile Include="UI\Tooltip.cpp" />
     <ClCompile Include="Core\ApplicationControls.cpp" />
+    <ClCompile Include="Core\ApplicationSlots.cpp" />
     <ClCompile Include="Core\Application.cpp" />
     <ClCompile Include="Core\Timer.cpp" />
     <ClCompile Include="Core\Window.cpp" />

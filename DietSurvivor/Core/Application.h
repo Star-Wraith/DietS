@@ -79,7 +79,7 @@ private:
      * 타이틀과 일시정지 화면 위에 여는 하위 메뉴다. 닫을 때 이전 상태를 유지하고
      * 메뉴를 조작하는 동안 전투 입력과 시간이 진행되지 않게 한다.
      */
-    enum class EMenu { None, Shop, Settings };
+    enum class EMenu { None, Slots, Name, Records, Shop, Settings };
 
     /**
      * EConfirm 열거형
@@ -87,7 +87,35 @@ private:
      * 파괴적인 동작은 기존 화면 위에서 한 번 더 확인한다.
      * 취소하면 세이브나 전투 상태를 바꾸지 않고 이전 화면으로 돌아간다.
      */
-    enum class EConfirm { None, Restart, Title, Exit, DeleteSave };
+    enum class EConfirm { None, Restart, Title, Exit, DeleteSave, Changes, Display };
+
+    /**
+     * FWeaponResult 구조체
+     *
+     * 이번 판에 해당 무기가 실제로 감소시킨 체력과 마지막 타격으로 처치한 적 수다.
+     * 기본 무기와 진화 무기는 같은 인덱스에 누적한다.
+     */
+    struct FWeaponResult
+    {
+        std::int64_t Damage = 0;
+        int Kills = 0;
+    };
+
+    void ShowSlots();
+    void UpdateSlots();
+    void DrawSlots();
+    void DrawRecords();
+    void DrawResults();
+    void DrawSettingsConfirm();
+    void UpdateSettingsConfirm();
+    void OpenSettings();
+    void CloseSettings();
+    void PreviewAudio(bool bSample);
+    void ApplySettings(bool bLeave);
+    void SaveSettings();
+    void RestoreDisplay();
+    void CheckDisplayTimeout();
+    void RecordHit(const FHitEvent& Hit);
 
     bool Clicked(const Button& Area);
     bool UpdateControls(float DeltaTime);
@@ -98,7 +126,6 @@ private:
     void UpdateConfirm();
     void DrawConfirm();
     void UpdateSettings();
-    void CommitSettings(const FSettings& Options);
     void CancelDrag();
     void DrawPause();
     void LoadProfile(const std::filesystem::path& Path);
@@ -185,6 +212,18 @@ private:
 
     // 프로필과 오디오 장치는 판이 바뀌어도 유지된다.
     ProfileStore Store;
+    std::array<FSaveSlot, ProfileStore::SlotCount> Slots;
+    std::size_t ActiveSlot = 0;
+    std::size_t TargetSlot = 0;  // 생성 또는 삭제 확인 중인 슬롯만 따로 기억한다.
+    bool bStorageReady = false;
+    std::array<FWeaponResult, UpgradeData::WeaponCount> Results{};
+
+    // 편집 중인 설정과 실제 적용값을 분리한다. 화면 변경의 확인 기한은 전투 시간과 독립적이다.
+    FSettings AppliedSettings;
+    FSettings PendingSettings;
+    ULONGLONG DisplayDeadline = 0;
+    bool bCloseAfterApply = false;
+    bool bPreviewMusic = false;
     FProfile Profile;
     Audio Sound;
     EMenu Menu = EMenu::None;

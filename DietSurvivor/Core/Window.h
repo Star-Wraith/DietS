@@ -3,6 +3,7 @@
 #include <Windows.h>
 
 #include "Input.h"
+#include <string>
 
 /**
  * Window 클래스
@@ -43,6 +44,9 @@ public:
     // 전체 화면에서는 모니터 해상도를 유지하고 창 모드에서만 지정한 크기를 적용한다.
     bool SetDisplay(bool bBorderless, int ClientWidth);
 
+    void SetNaming(bool bEnable);
+    std::wstring GetNickname() const { return (Nickname + Composition).substr(0, 10); }
+
     // 윈도우 핸들 반환
     HWND GetHandle() const
     {
@@ -64,6 +68,11 @@ private:
     // 프로그램 인스턴스 핸들
     HINSTANCE InstanceHandle = nullptr;
 
+    void AppendName(wchar_t Ch);
+
+    bool bNaming = false;
+    std::wstring Nickname;
+    std::wstring Composition;   // 확정되지 않은 한글 음절은 미리보기로만 표시한다.
     bool bTrackingMouse = false;
 
     // 실제 윈도우 핸들

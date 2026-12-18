@@ -287,7 +287,7 @@ std::optional<FEnemyHit> EnemyManager::FindFirstHit(
     return FEnemyHit{ *HitActiveIndex, EarliestHitTime };
 }
 
-void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage)
+void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Source)
 {
     Enemy& Target = EnemyPool.GetActiveObject(Index);
     const int PreviousHP = Target.GetHP();
@@ -299,7 +299,7 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage)
     constexpr int HeavyDamage = 25;
     const int Reward = Target.IsDead() ? EnemyData::Get(Target.GetType()).Experience : 0;
     Hits.push_back({ Target.GetCollisionCircle(), PreviousHP - Target.GetHP(),
-        Reward, Target.IsDead(), Damage >= HeavyDamage });
+        Reward, Target.IsDead(), Source, Damage >= HeavyDamage });
     if (Target.IsDead())
     {
         ++KillCount;
@@ -312,19 +312,19 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage)
     }
 }
 
-void EnemyManager::DamageArea(const FCircle& Area, int Damage)
+void EnemyManager::DamageArea(const FCircle& Area, int Damage, EUpgradeType Source)
 {
     // 뒤에서부터 처리하면 사망한 자리에 이미 검사한 적이 들어온다.
     for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
     {
         if (Collision::Intersects(Area, GetActiveEnemy(Index - 1).GetCollisionCircle()))
         {
-            DamageEnemyAt(Index - 1, Damage);
+            DamageEnemyAt(Index - 1, Damage, Source);
         }
     }
 }
 
-void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage)
+void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, EUpgradeType Source)
 {
     for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
     {
@@ -333,7 +333,7 @@ void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage)
         {
             if (Collision::SweepCircle(Path.Start, Path.End, Circle))
             {
-                DamageEnemyAt(Index - 1, Damage);
+                DamageEnemyAt(Index - 1, Damage, Source);
                 break; // 분열 지점에 겹쳐도 한 발당 한 번만 피격
             }
         }

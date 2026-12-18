@@ -131,6 +131,9 @@
     <ClCompile Include="Core\ApplicationControls.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Core\ApplicationSlots.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="Core\Application.cpp">
       <Filter>Core</Filter>
     </ClCompile>

@@ -163,7 +163,7 @@ void ProjectileManager::Update(float DeltaTime, EnemyManager& EnemySystem)
         Area.UntilTick -= DeltaTime;
         while (Area.bPersistent && Area.TicksLeft > 0 && Area.UntilTick <= 0.0f)
         {
-            EnemySystem.DamageArea(Area.Circle, Area.Damage);
+            EnemySystem.DamageArea(Area.Circle, Area.Damage, Area.Source);
             --Area.TicksLeft;
             Area.UntilTick += 0.4f;
         }
@@ -320,7 +320,7 @@ bool ProjectileManager::CheckProjectileCollision(
     const auto& Stats = CurrentProjectile.GetStats();
     if (Stats.AreaRadius <= 0.0f)
     {
-        EnemySystem.DamageEnemyAt(Hit->Index, Stats.Damage);
+        EnemySystem.DamageEnemyAt(Hit->Index, Stats.Damage, Stats.Source);
         return true;
     }
 
@@ -331,7 +331,7 @@ bool ProjectileManager::CheckProjectileCollision(
         Stats.AreaRadius
     };
     const bool bPersistent = Stats.Source == EUpgradeType::Broccoli;
-    EnemySystem.DamageArea(Area, Stats.Damage);
-    Areas.push_back({ Area, Stats.Damage, bPersistent, bPersistent ? 2.0f : 0.18f });
+    EnemySystem.DamageArea(Area, Stats.Damage, Stats.Source);
+    Areas.push_back({ Area, Stats.Damage, Stats.Source, bPersistent, bPersistent ? 2.0f : 0.18f });
     return true;
 }

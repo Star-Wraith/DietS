@@ -15,11 +15,20 @@ namespace Layout
     inline constexpr Button Restart{ 194, 351, 370, 52 };
     inline constexpr Button Title{ 194, 420, 370, 52 };
     inline constexpr Button Exit{ 194, 489, 370, 52 };
-    inline constexpr Button Again{ 448, 386, 384, 50 };
-    inline constexpr Button Return{ 448, 450, 384, 50 };
-    inline constexpr Button Close{ 448, 514, 384, 46 };
+    inline constexpr Button Again{ 180, 567, 290, 51 };
+    inline constexpr Button Return{ 495, 567, 290, 51 };
+    inline constexpr Button Close{ 810, 567, 290, 51 };
     inline constexpr Button Reset{ 232, 564, 245, 52 };
-    inline constexpr Button Delete{ 495, 564, 285, 52 };
+    inline constexpr Button Apply{ 495, 564, 285, 52 };
+    inline constexpr Button SaveLeave{ 275, 414, 225, 54 };
+    inline constexpr Button Discard{ 526, 414, 228, 54 };
+    inline constexpr Button ContinueEdit{ 780, 414, 225, 54 };
+    inline constexpr Button ChangeSlot{ 702, 533, 193, 45 };
+    inline constexpr Button Records{ 905, 533, 193, 45 };
+    inline constexpr Button SlotExit{ 516, 570, 248, 48 };
+    inline constexpr Button RecordsBack{ 515, 561, 250, 52 };
+    inline Button Slot(std::size_t I) { return { 112 + 359.0f * I, 176, 338, 360 }; }
+    inline Button Remove(std::size_t I) { return { Slot(I).X + 278, 188, 46, 43 }; }
     inline constexpr Button Back{ 798, 564, 250, 52 };
     inline constexpr Button Cancel{ 372, 414, 251, 54 };
     inline constexpr Button Confirm{ 657, 414, 251, 54 };
