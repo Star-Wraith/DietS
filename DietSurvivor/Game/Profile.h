@@ -15,7 +15,7 @@
  */
 enum class ETraining : std::size_t
 {
-    Health, Damage, Haste, Speed, Experience, Gold, Life, Count
+    Health, Damage, Haste, Speed, Experience, Gold, Life, Reroll, Count
 };
 
 /**
@@ -41,7 +41,8 @@ inline constexpr std::array<FTrainingData, static_cast<std::size_t>(ETraining::C
     { L"이동 속도", ESprite::Shoes, 10, L" px/s", 15, 5 },
     { L"경험치 획득", ESprite::Watch, 10, L"%", 20, 5 },
     { L"골드 획득", ESprite::Coin, 10, L"%", 20, 5 },
-    { L"추가 목숨", ESprite::Heart, 1, L"개", 120, 1 }
+    { L"추가 목숨", ESprite::Heart, 1, L"개", 120, 1 },
+    { L"매 판 리롤", ESprite::Bag, 1, L"회", 80, 5 }
 }};
 
 /**
@@ -54,6 +55,7 @@ struct FSettings
 {
     bool operator==(const FSettings&) const = default;
     static constexpr std::array<int, 3> Widths{ 1280, 1600, 1920 };
+    int WeaponOpacity = 100;
     int Music = 50;
     int Effects = 70;
     int Resolution = 0;
@@ -76,6 +78,9 @@ struct FProfile
     bool Purchase(std::size_t Index);
     FUpgradeBonuses GetBonuses() const;
 
+    int RerollsUnlocked() const { return Value(ETraining::Reroll); }
+    int DifficultyUnlocked = 0;
+    unsigned int Discovered = 0;  // 이번 슬롯에서 진화한 무기별 비트
     int Gold = 0;
     int BestSeconds = 0;
     int BestKills = 0;

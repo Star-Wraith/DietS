@@ -139,16 +139,18 @@ int Application::Run(
 
     assert(TestPlayer.GetLevel() == 2);
     assert(TestPlayer.GetExperience() == 0);
-    assert(TestPlayer.GetRequiredExperience() == 40);
+    assert(TestPlayer.GetRequiredExperience() == 60);
     assert(TestPlayer.GetPendingUpgradeCount() == 1);
 
     // 연속 레벨업 및 초과 경험치 검사
-    TestPlayer.AddExperience(100);
+    TestPlayer.AddExperience(160);
 
     assert(TestPlayer.GetLevel() == 4);
     assert(TestPlayer.GetExperience() == 10);
-    assert(TestPlayer.GetRequiredExperience() == 60);
+    assert(TestPlayer.GetRequiredExperience() == 120);
     assert(TestPlayer.GetPendingUpgradeCount() == 3);
+    TestPlayer.AddExperience(260);
+    assert(TestPlayer.GetLevel() == 6 && TestPlayer.GetRequiredExperience() == 184);
 
     OutputDebugStringW(
         L"[Test] 경험치 및 레벨업 검증 통과\n"
@@ -167,7 +169,8 @@ int Application::Run(
     }
     for (int Step = 0; Step < TotalChoices; ++Step)
     {
-        TestUpgradeSystem.GenerateChoices();
+        const bool bChest = Step >= TotalChoices - static_cast<int>(UpgradeData::WeaponCount);
+        TestUpgradeSystem.GenerateChoices(bChest);
         const auto Count = TestUpgradeSystem.GetChoiceCount();
         assert(Count > 0 && Count <= 3);
         assert(!TestUpgradeSystem.SelectChoice(Count));
@@ -183,6 +186,7 @@ int Application::Run(
         const auto Type = TestUpgradeSystem.GetChoice(0)->Type;
         const auto Level = TestUpgradeSystem.GetUpgradeLevel(Type);
         const bool bEvolution = TestUpgradeSystem.CanEvolve(Type);
+        assert(bEvolution == bChest);
         const bool bSelected = TestUpgradeSystem.SelectChoice(0);
         assert(bSelected && !TestUpgradeSystem.HasChoices());
         assert(TestUpgradeSystem.GetUpgradeLevel(Type) == Level + (bEvolution ? 0 : 1));
@@ -498,9 +502,16 @@ void Application::RenderLevelUpUI()
         OffsetY
     );
 
+    if (Opening > 0)
+    {
+        DrawChest();
+        return;
+    }
+    const bool bChest = ChestRemaining > 0;
+    constexpr const wchar_t* Titles[] = { L"레벨 업!", L"일반 보물상자", L"은빛 보물상자", L"황금 보물상자" };
     // 레벨업 제목
     GraphicsRenderer.DrawUIText(
-        L"레벨 업!",
+        Titles[bChest ? ChestTotal : 0],
         0.0f,
         70.0f,
         BaseWidth,
@@ -530,7 +541,7 @@ void Application::RenderLevelUpUI()
 
     for (std::size_t Index = 0; Index < ChoiceCount; ++Index)
     {
-        const auto Area = Layout::Card(Index, ChoiceCount);
+        const auto Area = Layout::Card(Index, ChoiceCount, bChest ? CardTime : 1);
         const bool bHover = Area.Hover(Mouse);
         const float Lift = Area.Pressed(Mouse) ? -3.0f : (bHover ? 8.0f : 0.0f);
         if (bHover)
@@ -542,20 +553,17 @@ void Application::RenderLevelUpUI()
     // 남은 강화 선택 횟수 출력
     wchar_t UpgradeCountText[128] = {};
 
-    swprintf_s(
-        UpgradeCountText,
-        L"남은 강화 선택 횟수  %d회",
-        MainPlayer.GetPendingUpgradeCount()
-    );
-
-    GraphicsRenderer.DrawUIText(
-        UpgradeCountText,
-        0.0f,
-        600.0f,
-        BaseWidth,
-        45.0f,
-        0xAAB8D0
-    );
+    swprintf_s(UpgradeCountText, bChest ? L"상자 보상  %d회 남음" : L"레벨업  %d회 남음",
+        bChest ? ChestRemaining : MainPlayer.GetPendingUpgradeCount());
+    GraphicsRenderer.DrawUIText(UpgradeCountText, 405, 596, 470, 48, 0xE7FAFF);
+    if (!bChest)
+    {
+        swprintf_s(UpgradeCountText, L"리롤  %d회", Rerolls);
+        if (Rerolls > 0 && UpgradeSystem.CanReroll())
+            Layout::Reroll.Draw(GraphicsRenderer, Mouse, UpgradeCountText, 0x91F2C0, L"R");
+        else GraphicsRenderer.DrawUIText(Rerolls ? L"새 후보 없음" : L"리롤 0회  ·  상점에서 구매",
+            Layout::Reroll.X, 596, Layout::Reroll.Width, 48, 0xAAB8D0);
+    }
 
     // 이후 UI 렌더링을 위한 변환 초기화
     GraphicsRenderer.SetUITransform(
@@ -755,7 +763,10 @@ void Application::RenderUpgradeCard(
     }
     else
     {
-        swprintf_s(EffectText, Data->Description, Data->ValuePerLevel);
+        wchar_t Passive[80]{};
+        swprintf_s(Passive, Data->Description, Data->ValuePerLevel);
+        for (const auto& Weapon : UpgradeData::UpgradeTable)
+            if (Weapon.Partner == Data->Type) swprintf_s(EffectText, L"%s\n연계  ·  %s", Passive, Weapon.Name);
     }
     GraphicsRenderer.DrawUIText(EffectText, X, Y + 196.0f, Width, 76.0f, 0xFFFFFF);
 
@@ -807,8 +818,14 @@ void Application::StartRun()
     constexpr float PlayerBoundsHeight = 71.25f;
     MainPlayer.Initialize(World::Center, World::Center, PlayerBoundsWidth, PlayerBoundsHeight,
         Profile.Value(ETraining::Life));
-    EnemySystem.Initialize();
-    Loot.StartRun(Profile.Value(ETraining::Gold));
+    Field.Reset();
+    PickupText.fill(0);
+    Rerolls = Profile.RerollsUnlocked();
+    ChestRemaining = ChestTotal = 0;
+    Opening = EvolutionTime = CardTime = 0;
+    EnemySystem.Initialize(Difficulty);
+    Loot.StartRun(Profile.Value(ETraining::Gold) + EnemyData::Difficulties[Difficulty].GoldBonus);
+    ProjectileSystem.SetField(Field);
     Effects.Reset();
     Results = {};
     ProjectileSystem.Initialize();
@@ -854,7 +871,7 @@ Application::EGameState Application::GetGameState() const
     }
 
     // 사용 가능한 강화 선택 기회가 남은 경우
-    if (MainPlayer.HasPendingUpgrade())
+    if (ChestRemaining > 0 || MainPlayer.HasPendingUpgrade())
     {
         return EGameState::LevelUp;
     }
@@ -914,7 +931,16 @@ void Application::Update(float DeltaTime)
         break;
 
     case EGameState::LevelUp:
-        UpdateLevelUp();
+        if (Opening > 0)
+        {
+            Opening = InputSystem.IsKeyPressed(VK_SPACE) || Mouse.bClicked ? 0 : Opening - DeltaTime;
+            if (Opening <= 0) InputSystem.CancelPointer();
+        }
+        else
+        {
+            CardTime += DeltaTime;
+            UpdateLevelUp();
+        }
         break;
 
     case EGameState::Title:
@@ -925,13 +951,20 @@ void Application::Update(float DeltaTime)
     }
 
     // 레벨업 직후와 연속 선택 직후에도 이번 프레임 안에 카드를 준비한다.
-    if (GetGameState() == EGameState::LevelUp && !UpgradeSystem.HasChoices())
+    PrepareChoices();
+}
+
+void Application::PrepareChoices()
+{
+    // 동시 획득 시 상자부터 정산하고 레벨업은 별도의 카운터에서 처리한다.
+    while (GetGameState() == EGameState::LevelUp && !UpgradeSystem.HasChoices() && Opening <= 0)
     {
-        UpgradeSystem.GenerateChoices();
-        while (!UpgradeSystem.HasChoices() && MainPlayer.HasPendingUpgrade())
-        {
-            MainPlayer.ConsumePendingUpgrade();
-        }
+        CardTime = 0;
+        UpgradeSystem.GenerateChoices(ChestRemaining > 0);
+        if (UpgradeSystem.HasChoices()) break;
+        Loot.AddGold(10);
+        if (ChestRemaining > 0) --ChestRemaining;
+        else MainPlayer.ConsumePendingUpgrade();
     }
 }
 
@@ -940,6 +973,12 @@ void Application::UpdatePlaying(float DeltaTime)
 {
     SurvivalTime += DeltaTime;
     Effects.Update(DeltaTime);
+    Field.Update(DeltaTime, MainPlayer.GetCollisionCircle());
+    for (auto& Time : PickupText) Time = (std::max)(0.0f, Time - DeltaTime);
+    EvolutionTime = (std::max)(0.0f, EvolutionTime - DeltaTime);
+    MainPlayer.SetEnergy(Field.Time(EFieldItem::Energy) > 0);
+    EnemySystem.SetBuffs(Field.Time(EFieldItem::Freeze) > 0, Field.Time(EFieldItem::Power) > 0);
+    const auto* OldEvent = EnemySystem.GetEvent();
     const bool bHadBoss = EnemySystem.GetBoss() != nullptr;
 
     // 이동과 충돌은 월드 좌표에서 처리하고 카메라는 이동 후 위치를 따라간다.
@@ -951,10 +990,12 @@ void Application::UpdatePlaying(float DeltaTime)
 
     if (!bHadBoss && EnemySystem.GetBoss())
     {
+        Sound.SetMusicScene(EMusicScene::Boss);
         Effects.OnBossSpawn();
     }
 
     // 기존 투사체를 먼저 움직여 새로 발사된 탄이 같은 프레임에 이동하지 않게 한다.
+    if (!OldEvent && EnemySystem.GetEvent()) Sound.Play(ECue::Warning);
     ProjectileSystem.Update(DeltaTime, EnemySystem);
     WeaponSystem.Update(DeltaTime, MainPlayer, EnemySystem, ProjectileSystem);
 
@@ -962,6 +1003,7 @@ void Application::UpdatePlaying(float DeltaTime)
     if (!EnemySystem.GetHits().empty()) Sound.Play(ECue::Hit);
 
     // 먼저 바닥에 있던 전리품을 수거한다. 방금 생성한 구슬은 다음 프레임부터 추적한다.
+    UpdateField(PlayerStart, PlayerEnd);
     const int PreviousGold = Loot.GetRunGold();
     const int Collected = Loot.Update(DeltaTime, PlayerStart, PlayerEnd);
     if (Collected > 0 || Loot.GetRunGold() > PreviousGold) Sound.Play(ECue::Pickup);
@@ -983,6 +1025,7 @@ void Application::UpdatePlaying(float DeltaTime)
         if (Hit.bKilled)
         {
             Loot.Drop(Hit.Body, Hit.Experience);
+            if (Hit.Experience > 0) Field.OnKill(Hit.Body, Hit.bElite);
         }
         if (View.Contains(Hit.Body.X, Hit.Body.Y, Hit.Body.Radius))
         {
@@ -991,7 +1034,7 @@ void Application::UpdatePlaying(float DeltaTime)
     }
 
     // 보스 처치 프레임에는 승리를 확정한다. 접촉과 탄환이 겹치면 큰 피해 한 번만 적용한다.
-    if (!EnemySystem.IsBossDefeated())
+    if (!EnemySystem.IsBossDefeated() && Field.Time(EFieldItem::Shield) <= 0)
     {
         const int Damage = (std::max)(ShotDamage, EnemySystem.GetContactDamage(PlayerStart, PlayerEnd));
         const int PreviousHP = MainPlayer.GetHP();
@@ -1009,8 +1052,49 @@ void Application::UpdatePlaying(float DeltaTime)
 }
 
 // 레벨업 및 강화 선택 상태 업데이트
+void Application::UpdateField(const FCircle& Start, const FCircle& End)
+{
+    const auto Strike = [this](const FCircle& Area)
+    {
+        if (Area.Radius > 0) Field.Strike(Area, Area);
+    };
+    Strike(WeaponSystem.GetPulse());
+    Strike(WeaponSystem.GetCabbage());
+    for (const auto& Area : ProjectileSystem.GetAreas()) if (Area.Damage > 0) Strike(Area.Circle);
+    for (const auto& Path : WeaponSystem.GetPaths()) Field.Strike(Path.Start, Path.End);
+
+    // 한 프레임에 상자를 두 개 열어 선택 횟수를 덮어쓰지 않는다.
+    while (!EnemySystem.IsBossDefeated())
+    {
+        const auto Type = Field.Collect(Start, End, MainPlayer.GetHP() >= MainPlayer.GetMaxHP());
+        if (Type == EFieldItem::Count) break;
+        PickupText[static_cast<std::size_t>(Type)] = 1.35f;
+        if (Type == EFieldItem::Chest)
+        {
+            ChestTotal = ChestRemaining = Field.RollChest();
+            Opening = 1.05f;
+            Sound.Play(ECue::Chest);
+            break;
+        }
+        Sound.Play(ECue::Pickup);
+        if (Type == EFieldItem::Magnet) Loot.Magnetize();
+        if (Type == EFieldItem::Bomb) EnemySystem.Detonate();
+        if (Type == EFieldItem::Heal) MainPlayer.Heal(MainPlayer.GetMaxHP() * 30 / 100);
+        if (Type == EFieldItem::Freeze)
+            EnemySystem.SetBuffs(true, Field.Time(EFieldItem::Power) > 0);
+    }
+    Loot.SetGoldRush(Field.Time(EFieldItem::Gold) > 0);
+}
+
 void Application::UpdateLevelUp()
 {
+    if (Rerolls > 0 && UpgradeSystem.CanReroll() &&
+        (InputSystem.IsKeyPressed('R') || Clicked(Layout::Reroll)) && UpgradeSystem.Reroll())
+    {
+        --Rerolls;
+        Sound.Play(ECue::Click);
+        return;
+    }
 
     // 선택 가능한 숫자 키 검사
     for (std::size_t Index = 0;
@@ -1021,20 +1105,26 @@ void Application::UpdateLevelUp()
         const std::size_t Key = '1' + Index;
 
         // 해당 선택지의 키가 눌리지 않은 경우
-        if (!InputSystem.IsKeyPressed(Key) && !Clicked(Layout::Card(Index, UpgradeSystem.GetChoiceCount())))
+        if (!InputSystem.IsKeyPressed(Key) && !Clicked(Layout::Card(Index, UpgradeSystem.GetChoiceCount(), ChestRemaining > 0 ? CardTime : 1)))
         {
             continue;
         }
 
         // 선택한 강화 또는 진화 적용
+        const auto Type = UpgradeSystem.GetChoice(Index)->Type;
+        const bool bEvolution = UpgradeSystem.CanEvolve(Type);
         if (UpgradeSystem.SelectChoice(Index))
         {
-            Sound.Play(ECue::Upgrade);
-            // 선택한 강화 효과 적용
+            Sound.Play(bEvolution ? ECue::Evolve : ECue::Upgrade);
+            if (bEvolution)
+            {
+                Profile.Discovered |= 1u << UpgradeData::ToIndex(Type);
+                bSaveFailed = !Store.Save(ActiveSlot, Profile);
+                EvolutionTime = 1.2f;
+            }
             ApplyUpgradeBonuses();
-
-            // 강화 선택 기회 1회 소비
-            MainPlayer.ConsumePendingUpgrade();
+            if (ChestRemaining > 0) --ChestRemaining;
+            else MainPlayer.ConsumePendingUpgrade();
 
 #ifdef _DEBUG
 
@@ -1106,6 +1196,7 @@ HRESULT Application::Render()
     if (State != EGameState::Title)
     {
         Effects.DrawPickups(GraphicsRenderer, Loot, View);
+        DrawField(View);
         GraphicsRenderer.DrawUIRect(MainPlayer.GetX() - 23, MainPlayer.GetY() + 19,
             46, 14, 0x183438, 0.34f, 7);
         EnemyRenderer::DrawWarnings(GraphicsRenderer, EnemySystem);
@@ -1122,14 +1213,6 @@ HRESULT Application::Render()
         EnemyRenderer::DrawEnemies(SpriteDrawer, AtlasTexture, EnemySystem, View);
 
         // 발사 위치가 플레이어 중심이므로 투사체를 먼저 그려 얼굴이 가려지지 않게 한다.
-        for (std::size_t Index = 0; Index < ProjectileSystem.GetProjectileCount(); ++Index)
-        {
-            const auto& Shot = ProjectileSystem.GetActiveProjectile(Index);
-            const auto& Stats = Shot.GetStats();
-            const float Size = Stats.CollisionRadius * 2.6f;
-            SpriteDrawer.Draw(AtlasTexture, GetUpgradeSprite(Stats.Source, Stats.bEvolved),
-                Shot.GetX() - View.X, Shot.GetY() - View.Y, Size, Size);
-        }
 
         constexpr float PlayerSize = 66.0f;
         SpriteDrawer.Draw(AtlasTexture, MainPlayer.GetSprite(), MainPlayer.GetX() - View.X,
@@ -1143,6 +1226,7 @@ HRESULT Application::Render()
             MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
         if (IsInCombat()) DrawHealthBars(View);
         Effects.DrawWorld(GraphicsRenderer, AppliedSettings.bDamage);
+        if (IsInCombat()) DrawFieldHUD(View);
     }
 
     // 카메라 이동이 상태 표시와 카드 위치에 영향을 주지 않도록 변환을 복원한다.
@@ -1176,38 +1260,148 @@ void Application::RenderWeapons()
     }
 #endif
 
-    const auto WeaponSprite = [this](EUpgradeType Type)
+    const float Alpha = AppliedSettings.WeaponOpacity * 0.01f;
+    if (Alpha <= 0) return;
+    auto& C = GraphicsRenderer;
+    const float Time = static_cast<float>(SurvivalTime);
+    constexpr float Tau = 6.283185f;
+    const auto Spark = [&](float X, float Y, float S, UINT32 Color)
     {
-        return GetUpgradeSprite(Type, UpgradeSystem.IsEvolved(Type));
+        C.DrawUIRect(X - S, Y - 1.5f, 2 * S, 3, Color, Alpha);
+        C.DrawUIRect(X - 1.5f, Y - S, 3, 2 * S, Color, Alpha);
     };
+
+    // 비행 높이와 회전은 그림에만 적용한다. 지면 그림자가 실제 충돌 위치를 표시한다.
+    for (std::size_t I = 0; I < ProjectileSystem.GetProjectileCount(); ++I)
+    {
+        const auto& Shot = ProjectileSystem.GetActiveProjectile(I);
+        const auto& Stats = Shot.GetStats();
+        const float X = Shot.GetX(), Y = Shot.GetY();
+        const bool bCarrot = Stats.Source == EUpgradeType::Carrot;
+        const bool bSeed = Stats.Source == EUpgradeType::Broccoli;
+        const float Angle = std::atan2(Shot.GetVY(), Shot.GetVX()) * 360 / Tau - 135;
+        const float Lift = bSeed ? 45 * std::sin((std::min)(1.0f, Shot.GetAge() * 2) * Tau / 2) : 0;
+        if (bSeed) C.DrawUIRect(X - 10, Y, 20, 7, 0x102335, Alpha * 0.4f, 3);
+        for (int K = 1; K <= 5; ++K)
+        {
+            const float D = K * 0.012f;
+            const float S = 9.0f - K;
+            C.DrawUIRect(X - Shot.GetVX() * D - S / 2, Y - Lift - Shot.GetVY() * D - S / 2,
+                S, S, bCarrot ? (Stats.bEvolved ? 0x6AF9FF : 0xFFAC40) : bSeed ? 0x98F56F : 0xFF5636,
+                Alpha * (1 - K * 0.15f), 2);
+        }
+        C.DrawSprite(GetUpgradeSprite(Stats.Source, Stats.bEvolved), X, Y - Lift, Stats.CollisionRadius * 3.2f,
+            bCarrot ? Angle : Shot.GetAge() * 650, Alpha);
+    }
+
     for (const auto& Area : ProjectileSystem.GetAreas())
     {
-        const auto& Circle = Area.Circle;
-        GraphicsRenderer.DrawCircle(Circle.X, Circle.Y, Circle.Radius,
-            Area.bPersistent ? 0x48D597 : 0xFF724E, 0.22f);
-        GraphicsRenderer.DrawSprite(Area.bPersistent ? WeaponSprite(EUpgradeType::Broccoli) : ESprite::Impact,
-            Circle.X, Circle.Y, 28);
+        const auto [X, Y, R] = Area.Circle;
+        if (Area.bPersistent)
+        {
+            // 브로콜리의 0.4초 피해 주기에 맞춰 잎이 튀고 파문이 퍼진다.
+            const float Phase = std::clamp(1 - Area.UntilTick / 0.4f, 0.0f, 1.0f);
+            const float Grow = (std::min)(1.0f, (2 - Area.Remaining) * 6);
+            const bool bFarm = R >= 150;
+            C.DrawUIRect(X - R * 0.7f, Y - R * 0.7f, R * 1.4f, R * 1.4f,
+                0x135838, Alpha * 0.32f, R * 0.5f);
+            C.DrawRing(X, Y, R, 3, 0xB9FD6D, Alpha * 0.9f);
+            C.DrawRing(X, Y, R * Phase, 5, 0x88E975, Alpha * (1 - Phase));
+            constexpr ESprite Crops[] = { ESprite::Broccoli, ESprite::Cabbage, ESprite::Carrot };
+            const int Count = bFarm ? 18 : 8;
+            for (int I = 0; I < Count; ++I)
+            {
+                const float A = I * 2.4f;
+                const float D = R * std::sqrt((I + 1.0f) / Count) * 0.83f;
+                const float PX = X + D * std::cos(A);
+                const float PY = Y + D * std::sin(A);
+                const float H = std::sin(Phase * Tau / 2) * 9;
+                C.DrawSprite(ESprite::GrassTuft, PX, PY + 7, 26 * Grow, 0, Alpha);
+                C.DrawSprite(bFarm ? Crops[I % 3] : ESprite::Broccoli,
+                    PX, PY - H, Grow * (20 + H), std::sin(I + Time * 8) * 14, Alpha);
+                C.DrawRing(PX + 8, PY - Phase * 35, 3 + Phase * 3, 2, 0xD6FFA3, Alpha * (1 - Phase));
+            }
+        }
+        else
+        {
+            const float P = 1 - Area.Remaining / 0.18f;
+            const UINT32 Tint = Area.Source == EUpgradeType::Carrot ? 0xFFAC40 : 0xFF4B27;
+            C.DrawRing(X, Y, R * P, 6 * (1 - P) + 1, Tint, Alpha * (1 - P));
+            C.DrawSprite(ESprite::Impact, X, Y, R * (1.3f - P), P * 90, Alpha);
+            for (int I = 0; I < 12; ++I)
+            {
+                const float A = I * Tau / 12;
+                C.DrawUIRect(X + std::cos(A) * R * P, Y + std::sin(A) * R * P,
+                    6, 5, I % 3 ? Tint : 0xFFF3B8, Alpha * (1 - P));
+            }
+        }
     }
+
     const auto& Pulse = WeaponSystem.GetPulse();
-    if (Pulse.Radius > 0.0f)
+    if (Pulse.Radius > 0)
     {
-        GraphicsRenderer.DrawCircle(Pulse.X, Pulse.Y, Pulse.Radius, 0xFFD45C, 0.22f);
-        GraphicsRenderer.DrawSprite(WeaponSprite(EUpgradeType::Vitamin), Pulse.X, Pulse.Y - 50, 32);
+        const bool bGold = UpgradeSystem.IsEvolved(EUpgradeType::Vitamin);
+        const float P = 1 - WeaponSystem.GetPulseTime() / 0.18f;
+        constexpr UINT32 Colors[] = { 0xFFB841, 0x83FEE9, 0xFF7BDB, 0xFFF786 };
+        const float R = Pulse.Radius * (1 - (1 - P) * (1 - P));
+        C.DrawRing(Pulse.X, Pulse.Y, Pulse.Radius, 2, 0xFFF19C, Alpha * (1 - P));
+        for (int I = 0; I < (bGold ? 4 : 2); ++I)
+            C.DrawRing(Pulse.X, Pulse.Y, R * (1 - I * 0.09f), 7 - I * 1.5f,
+                bGold ? Colors[I] : 0xFFDB54, Alpha * (1 - P));
+        for (int I = 0; I < 18; ++I)
+        {
+            const float A = I * Tau / 18 + P * 0.45f;
+            const float D = R * (I % 2 ? 0.74f : 1);
+            Spark(Pulse.X + D * std::cos(A), Pulse.Y + D * std::sin(A),
+                9 - P * 5, bGold ? Colors[I % 4] : 0xFFFFAE);
+        }
+        for (int I = 0; I < (bGold ? 3 : 2); ++I)
+        {
+            const float A = Tau * I / (bGold ? 3 : 2) + P * 2;
+            C.DrawSprite(GetUpgradeSprite(EUpgradeType::Vitamin, bGold),
+                Pulse.X + std::cos(A) * (14 + P * 39), Pulse.Y - 54 + std::sin(A) * (14 + P * 25),
+                32, P * 270, Alpha * (1 - P));
+        }
     }
+
+    const bool bSuper = UpgradeSystem.IsEvolved(EUpgradeType::Syringe);
     for (const auto& Path : WeaponSystem.GetPaths())
     {
         const auto& A = Path.Start;
         const auto& B = Path.End;
-        GraphicsRenderer.DrawLine(A.X, A.Y, B.X, B.Y, A.Radius * 2.0f, 0x69DFFF, 0.32f);
-        GraphicsRenderer.DrawLine(A.X, A.Y, B.X, B.Y, 3.0f, 0xD4FAFF, 1.0f);
-        GraphicsRenderer.DrawSprite(WeaponSprite(EUpgradeType::Syringe),
-            (A.X + B.X) * 0.5f, (A.Y + B.Y) * 0.5f, 36);
+        const float P = 1 - WeaponSystem.GetPathTime() / 0.14f;
+        const float Angle = std::atan2(B.Y - A.Y, B.X - A.X);
+        const UINT32 Tint = bSuper ? 0xD880FF : 0x34D7F6;
+        C.DrawLine(A.X, A.Y, B.X, B.Y, A.Radius * 2, Tint, Alpha * (1 - P) * 0.45f);
+        C.DrawLine(A.X, A.Y, B.X, B.Y, 4, Tint, Alpha * (1 - P));
+        for (int I = 0; I < 22; ++I)
+        {
+            const float T = (I + P) / 22;
+            const float Offset = std::sin(T * 39 + P * 8) * (6 + P * 10);
+            C.DrawUIRect(std::lerp(A.X, B.X, T) - std::sin(Angle) * Offset,
+                std::lerp(A.Y, B.Y, T) + std::cos(Angle) * Offset,
+                7, 5, I % 3 ? Tint : 0xFAFFFF, Alpha * (1 - P), 2);
+        }
+        C.DrawSprite(ESprite::Impact, A.X, A.Y, 47 * (1 - P), 0, Alpha);
+        C.DrawSprite(GetUpgradeSprite(EUpgradeType::Syringe, bSuper),
+            std::lerp(A.X, B.X, P), std::lerp(A.Y, B.Y, P), bSuper ? 65.0f : 54.0f,
+            Angle * 360 / Tau - 135, Alpha);
     }
 
     const auto& Leaf = WeaponSystem.GetCabbage();
-    if (Leaf.Radius > 0.0f)
+    if (Leaf.Radius > 0)
     {
-        GraphicsRenderer.DrawSprite(WeaponSprite(EUpgradeType::Cabbage), Leaf.X, Leaf.Y, Leaf.Radius * 2.2f);
+        const bool bWind = UpgradeSystem.IsEvolved(EUpgradeType::Cabbage);
+        const float X = MainPlayer.GetX(), Y = MainPlayer.GetY();
+        const float A = std::atan2(Leaf.Y - Y, Leaf.X - X);
+        for (int I = 1; I <= (bWind ? 24 : 9); ++I)
+        {
+            const float D = (bWind ? 100.0f : 80.0f) + std::sin(I * 1.2f) * 6;
+            C.DrawSprite(ESprite::GrassTuft, X + std::cos(A - I * 0.12f) * D,
+                Y + std::sin(A - I * 0.12f) * D, 21 - I * 0.6f, I * 45.0f, Alpha * 0.65f);
+        }
+        C.DrawSprite(GetUpgradeSprite(EUpgradeType::Cabbage, bWind), Leaf.X, Leaf.Y,
+            Leaf.Radius * 2.2f, Time * 370, Alpha);
     }
 }
 

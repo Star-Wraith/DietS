@@ -90,6 +90,9 @@
     <ClInclude Include="Game\PickupManager.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClInclude Include="Game\FieldItems.h">
+      <Filter>Game</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Profile.h">
       <Filter>Game</Filter>
     </ClInclude>
@@ -132,6 +135,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="Core\ApplicationSlots.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\ApplicationField.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="Core\Application.cpp">
@@ -189,6 +195,9 @@
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="Game\PickupManager.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\FieldItems.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="Game\Profile.cpp">

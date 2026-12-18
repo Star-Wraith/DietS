@@ -63,6 +63,23 @@ namespace
         }
     }
 
+    // 보스전은 150 BPM의 저음 반복구 위에 단조 선율을 겹친다.
+    void ComposeBoss(std::vector<short>& Music)
+    {
+        constexpr int Unit = Rate / 5;
+        constexpr int Roots[] = { 45, 41, 43, 40, 45, 48, 41, 40 };
+        constexpr int Riff[] = { 12, 19, 24, 19, 15, 24, 19, 15 };
+        Music.resize(64 * Unit);
+        for (int I = 0; I < 64; ++I)
+        {
+            const int Root = Roots[I / 8];
+            const int Pitch = Riff[I % 8] + ((I / 8 == 3 || I / 8 == 7) && Riff[I % 8] == 15 ? 1 : 0);
+            Note(Music, I * Unit, Unit, Root - (I % 2 ? 0 : 12), 2400);
+            Note(Music, I * Unit, Unit, Root + Pitch, 1600);
+            if (I % 4 == 0) Note(Music, I * Unit, 3 * Unit, Root + 31, 850);
+        }
+    }
+
     // 120 BPM, 8마디. 멜로디 아래에 베이스와 엇박 화음을 같은 버퍼에 섞어 반복한다.
     void ComposeStage(std::vector<short>& Music)
     {
@@ -97,6 +114,7 @@ Audio::~Audio()
     for (auto& Track : Sounds)
         if (Track.Voice) Track.Voice->DestroyVoice();
     if (MenuMusic.Voice) MenuMusic.Voice->DestroyVoice();
+    if (BossMusic.Voice) BossMusic.Voice->DestroyVoice();
     if (StageMusic.Voice) StageMusic.Voice->DestroyVoice();
     if (Master) Master->DestroyVoice();
 }
@@ -108,9 +126,11 @@ bool Audio::Initialize()
 
     const WAVEFORMATEX Format{ WAVE_FORMAT_PCM, 1, Rate, Rate * 2, 2, 16, 0 };
     if (FAILED(Engine->CreateSourceVoice(&MenuMusic.Voice, &Format)) ||
+        FAILED(Engine->CreateSourceVoice(&BossMusic.Voice, &Format)) ||
         FAILED(Engine->CreateSourceVoice(&StageMusic.Voice, &Format))) return false;
     ComposeMenu(MenuMusic.Samples);
     ComposeStage(StageMusic.Samples);
+    ComposeBoss(BossMusic.Samples);
 
     // 순서대로 발사, 명중, 수거, 강화, 승리, 패배를 표현하는 짧은 음형이다.
     const auto Build = [this](ECue Cue, int Length, std::initializer_list<int> Pitches)
@@ -130,11 +150,15 @@ bool Audio::Initialize()
     Build(ECue::Upgrade, Rate / 11, { 72, 76, 79, 84 });
     Build(ECue::Victory, Rate / 6, { 72, 76, 79, 84, 0, 79, 84, 88 });
     Build(ECue::Defeat, Rate / 5, { 64, 62, 60, 55, 48 });
+    Build(ECue::Warning, Rate / 8, { 60, 54, 60, 54 });
+    Build(ECue::Chest, Rate / 9, { 60, 64, 67, 72, 76, 79, 84 });
+    Build(ECue::Evolve, Rate / 12, { 67, 72, 76, 79, 84, 88, 91, 96 });
     Build(ECue::Hover, Rate / 25, { 69 });
     Build(ECue::Click, Rate / 24, { 74, 81 });
     for (auto& Track : Sounds)
         if (FAILED(Engine->CreateSourceVoice(&Track.Voice, &Format))) return false;
 
+    Submit(BossMusic, true);
     Submit(MenuMusic, true);
     Submit(StageMusic, true);
     bReady = true;
@@ -158,8 +182,11 @@ void Audio::SyncMusic()
     const bool bAudible = MusicVolume > 0 && !bSuspended;
     const bool bMenu = bAudible && MusicScene == EMusicScene::Menu;
     const bool bStage = bAudible && MusicScene == EMusicScene::Stage;
+    const bool bBoss = bAudible && MusicScene == EMusicScene::Boss;
+    if (!bBoss) BossMusic.Voice->Stop();
     if (!bMenu) MenuMusic.Voice->Stop();
     if (!bStage) StageMusic.Voice->Stop();
+    if (bBoss) BossMusic.Voice->Start();
     if (bMenu) MenuMusic.Voice->Start();
     if (bStage) StageMusic.Voice->Start();
 }
@@ -169,6 +196,7 @@ void Audio::SetOptions(int MusicPercent, int EffectsPercent)
     MusicVolume = std::clamp(MusicPercent, 0, 100);
     EffectsVolume = std::clamp(EffectsPercent, 0, 100);
     if (!bReady) return;
+    BossMusic.Voice->SetVolume(MusicVolume / 100.0f);
     MenuMusic.Voice->SetVolume(MusicVolume / 100.0f);
     StageMusic.Voice->SetVolume(MusicVolume / 100.0f);
     for (auto& Track : Sounds) Track.Voice->SetVolume(EffectsVolume / 100.0f);

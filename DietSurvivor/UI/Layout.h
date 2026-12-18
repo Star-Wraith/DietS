@@ -5,6 +5,9 @@
 // 그리는 위치와 클릭 판정은 이곳의 1280×720 기준 영역을 공유한다.
 namespace Layout
 {
+    inline constexpr Button Reroll{ 827, 594, 294, 52 };
+    inline constexpr Button Difficulty{ 170, 513, 218, 44 };
+    inline constexpr Button Codex{ 402, 513, 234, 44 };
     inline constexpr Button Start{ 708, 251, 384, 53 };
     inline constexpr Button Shop{ 708, 321, 384, 53 };
     inline constexpr Button Options{ 708, 391, 384, 53 };
@@ -33,16 +36,17 @@ namespace Layout
     inline constexpr Button Cancel{ 372, 414, 251, 54 };
     inline constexpr Button Confirm{ 657, 414, 251, 54 };
 
-    inline Button Row(int Index) { return { 232, 132 + 60.0f * Index, 816, 52 }; }
+    inline Button Row(int Index) { return { 232, 130 + 53.0f * Index, 816, 52 }; }
     inline Slider Volume(int Index) { return { { 598, Row(Index).Y, 335, 52 } }; }
-    inline Button Training(std::size_t Index) { return { 226, 150 + 57.0f * Index, 828, 51 }; }
+    inline Button Training(std::size_t Index) { return { 226, 121 + 54.0f * Index, 828, 51 }; }
     inline Button Gear(std::size_t Index)
     {
         return { 657 + (Index % 6) * 77.0f, 199 + (Index / 6) * 81.0f, 68, 68 };
     }
-    inline Button Card(std::size_t Index, std::size_t Count)
+    inline Button Card(std::size_t Index, std::size_t Count, float EntranceTime = 1)
     {
-        return { 640 - (Count * 344.0f - 24) / 2 + Index * 344.0f, 205, 320, 360 };
+        const float Slide = (std::max)(0.0f, 1 + Index * 0.32f - EntranceTime * 6) * 60;
+        return { 640 - (Count * 344.0f - 24) / 2 + Index * 344.0f, 205 + Slide, 320, 360 };
     }
     inline Button Pause(float Width, float Height)
     {

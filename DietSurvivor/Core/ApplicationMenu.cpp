@@ -60,6 +60,7 @@ void Application::FinishRun()
     else
     {
         ++Profile.Wins;
+        Profile.DifficultyUnlocked = (std::max)(Profile.DifficultyUnlocked, (std::min)(2, Difficulty + 1));
         if (!Profile.FastestWin || Seconds < Profile.FastestWin) Profile.FastestWin = Seconds;
     }
     bSaveFailed = !Store.Save(ActiveSlot, Profile);
@@ -86,6 +87,7 @@ void Application::RenderOverlay(EGameState State)
         return;
     }
     if (Menu == EMenu::Slots || Menu == EMenu::Name) DrawSlots();
+    else if (Menu == EMenu::Codex) DrawCodex();
     else if (Menu == EMenu::Records) DrawRecords();
     else if (Menu == EMenu::Shop) DrawShop();
     else if (Menu == EMenu::Settings) DrawSettings();
@@ -103,12 +105,12 @@ void Application::RenderOverlay(EGameState State)
 void Application::DrawShop()
 {
     auto& Canvas = GraphicsRenderer;
-    Card(Canvas, 199, 59, 882, 568);
-    Canvas.DrawUIText(L"훈련 상점", 216, 72, 245, 64, Cream, true);
-    Canvas.DrawSprite(ESprite::Coin, 858, 104, 38);
+    Card(Canvas, 199, 42, 882, 585);
+    Canvas.DrawUIText(L"훈련 상점", 216, 49, 245, 64, Cream, true);
+    Canvas.DrawSprite(ESprite::Coin, 858, 77, 38);
     wchar_t Text[128]{};
     swprintf_s(Text, L"%d G", Profile.Gold);
-    Canvas.DrawUIText(Text, 888, 77, 168, 54, Gold);
+    Canvas.DrawUIText(Text, 888, 50, 168, 54, Gold);
     for (std::size_t I = 0; I < TrainingTable.size(); ++I)
     {
         const auto& Data = TrainingTable[I];
@@ -144,9 +146,9 @@ void Application::DrawSettings()
     Canvas.DrawUIText(bAudioReady ? L"↑ ↓ 선택    ← → 조절    ENTER 변경    적용 후 저장" : L"오디오 장치 연결을 확인하세요.",
         474, 71, 566, 48, bAudioReady ? Soft : Coral);
     constexpr const wchar_t* Labels[] = { L"화면 모드", L"창 해상도", L"배경 음악", L"효과음",
-        L"일반 적 체력바", L"피해량 표시", L"카메라 흔들림" };
+        L"일반 적 체력바", L"피해량 표시", L"카메라 흔들림", L"무기 효과 불투명도" };
     const bool Toggles[] = { Options.bEnemyHP, Options.bDamage, Options.bShake };
-    for (int I = 0; I < 7; ++I)
+    for (int I = 0; I < 8; ++I)
     {
         const auto Area = Layout::Row(I);
         const bool bSelected = SelectedRow == static_cast<std::size_t>(I);
@@ -155,9 +157,9 @@ void Application::DrawSettings()
         Canvas.DrawUIRect(Area.X, Y, Area.Width, 52, bSelected ? Mint : Panel, 1, 9);
         Canvas.DrawUIText(Labels[I], 244, Y, 235, 52, bSelected ? Navy : Cream);
         wchar_t Text[60]{};
-        if (I == 2 || I == 3)
+        if (I == 2 || I == 3 || I == 7)
         {
-            const int Value = I == DragRow ? PreviewValue : (I == 2 ? Options.Music : Options.Effects);
+            const int Value = I == DragRow ? PreviewValue : (I == 2 ? Options.Music : I == 3 ? Options.Effects : Options.WeaponOpacity);
             Layout::Volume(I).Draw(Canvas, Value);
             swprintf_s(Text, L"%d", Value);
             Canvas.DrawUIText(Text, 943, Y, 88, 52, bSelected ? Navy : Cream);
@@ -178,8 +180,8 @@ void Application::DrawSettings()
         Canvas.DrawUIRect(Left, Y + 6, 1032 - Left, 40, Navy, 1, 8);
         Canvas.DrawUIText(Text, Left, Y + 6, 1032 - Left, 40, I < 2 || Toggles[I - 4] ? Mint : Soft);
     }
-    Layout::Reset.Draw(Canvas, Mouse, L"설정 초기화", SelectedRow == 7 ? Gold : 0xB1DCEF);
-    if (bChanged) Layout::Apply.Draw(Canvas, Mouse, L"변경 사항 적용", SelectedRow == 8 ? Gold : Mint);
+    Layout::Reset.Draw(Canvas, Mouse, L"설정 초기화", SelectedRow == 8 ? Gold : 0xB1DCEF);
+    if (bChanged) Layout::Apply.Draw(Canvas, Mouse, L"변경 사항 적용", SelectedRow == 9 ? Gold : Mint);
     else
     {
         Canvas.DrawUIRect(Layout::Apply.X, Layout::Apply.Y, Layout::Apply.Width, Layout::Apply.Height, Panel, 1, 11);
@@ -251,26 +253,26 @@ void Application::DrawMenu(EGameState State)
     if (State == EGameState::Title)
     {
         Card(Canvas, 133, 106, 1014, 508);
-        Canvas.DrawUIRect(153, 126, 500, 468, 0x174750, 1, 18);
+        Canvas.DrawUIRect(153, 121, 500, 480, 0x174750, 1, 18);
         // 두 줄의 타이틀은 기존 DirectWrite 제목 글꼴에만 확대 변환을 적용한다.
         const float Scale = (std::min)(Canvas.GetWidth() / 1280, Canvas.GetHeight() / 720);
         const float X = (Canvas.GetWidth() - 1280 * Scale) / 2;
         const float Y = (Canvas.GetHeight() - 720 * Scale) / 2;
-        Canvas.SetUITransform(Scale * 2, X + 153 * Scale, Y + 148 * Scale);
+        Canvas.SetUITransform(Scale * 2, X + 153 * Scale, Y + 138 * Scale);
         Canvas.DrawUIText(L"DIET", 0, 3, 250, 42, Navy, true);
         Canvas.DrawUIText(L"SURVIVOR", 0, 41, 250, 42, Navy, true);
         Canvas.DrawUIText(L"DIET", 0, 0, 250, 42, Mint, true);
         Canvas.DrawUIText(L"SURVIVOR", 0, 38, 250, 42, Gold, true);
         Canvas.SetUITransform(Scale, X, Y);
-        Canvas.DrawCircle(403, 419, 102, 0x246069);
-        Canvas.DrawCircle(403, 419, 87, 0x357979);
-        Canvas.DrawUIRect(231, 482, 342, 25, Navy, 0.65f, 12);
-        Canvas.DrawSprite(ESprite::RunB, 403, 410, 181);
-        Canvas.DrawSprite(ESprite::BurgerA, 269, 448, 98);
-        Canvas.DrawSprite(ESprite::FriesB, 535, 449, 100);
+        Canvas.DrawCircle(403, 397, 102, 0x246069);
+        Canvas.DrawCircle(403, 397, 87, 0x357979);
+        Canvas.DrawUIRect(231, 459, 342, 25, Navy, 0.65f, 12);
+        Canvas.DrawSprite(ESprite::RunB, 403, 389, 169);
+        Canvas.DrawSprite(ESprite::BurgerA, 269, 424, 98);
+        Canvas.DrawSprite(ESprite::FriesB, 535, 425, 100);
         Canvas.DrawSprite(ESprite::Impact, 518, 347, 37);
         Canvas.DrawSprite(ESprite::Impact, 279, 368, 26);
-        Canvas.DrawUIText(L"15분을 버티고 대형 햄버거를 처치하세요!", 153, 516, 500, 54, Cream);
+        Canvas.DrawUIText(L"15분을 버티고 대형 햄버거를 처치하세요!", 153, 473, 500, 44, Cream);
         Canvas.DrawSprite(ESprite::Coin, 733, 172, 42);
         swprintf_s(Text, L"%s  ·  %d G", Profile.Name.c_str(), Profile.Gold);
         Canvas.DrawUIText(Text, 756, 145, 367, 54, Gold);
@@ -283,7 +285,10 @@ void Application::DrawMenu(EGameState State)
         Layout::Quit.Draw(Canvas, Mouse, L"게임 종료", Coral, L"ESC");
         Layout::ChangeSlot.Draw(Canvas, Mouse, L"L  슬롯 변경", 0xAFDAE6);
         Layout::Records.Draw(Canvas, Mouse, L"H  누적 기록", 0xAFDAE6);
-        Canvas.DrawUIText(L"WASD / 방향키  이동     SPACE  구르기", 153, 552, 500, 36, Soft);
+        swprintf_s(Text, L"D  난이도  %s", EnemyData::Difficulties[Difficulty].Name);
+        Layout::Difficulty.Draw(Canvas, Mouse, Text, Difficulty == 0 ? Mint : Gold);
+        Layout::Codex.Draw(Canvas, Mouse, L"B  진화 도감", 0xD9CBFF);
+        Canvas.DrawUIText(L"WASD / 방향키 이동     SPACE 구르기", 157, 560, 489, 35, Soft);
         return;
     }
 
@@ -451,4 +456,29 @@ void Application::DrawSettingsConfirm()
         Layout::Cancel.Draw(Canvas, Mouse, L"되돌리기", 0xB1DCEF, L"ESC");
         Layout::Confirm.Draw(Canvas, Mouse, L"유지", Mint, L"Y");
     }
+}
+
+void Application::DrawCodex()
+{
+    auto& Canvas = GraphicsRenderer;
+    Card(Canvas, 159, 61, 962, 576);
+    Canvas.DrawUIText(L"진화 도감", 184, 84, 270, 64, Gold, true);
+    Canvas.DrawUIText(L"무기 Lv.5 + 패시브 Lv.1 이상   ·   상자에서 진화", 441, 89, 635, 54, Cream);
+    for (std::size_t I = 0; I < UpgradeData::WeaponCount; ++I)
+    {
+        const auto& Weapon = UpgradeData::UpgradeTable[I];
+        const auto* Partner = UpgradeData::Find(Weapon.Partner);
+        const float Y = 162 + I * 63.0f;
+        const bool bKnown = (Profile.Discovered & (1u << I)) != 0;
+        Canvas.DrawUIRect(193, Y, 894, 55, Panel, 1, 10);
+        Canvas.DrawSprite(GetUpgradeSprite(Weapon.Type, false), 235, Y + 27, 45);
+        Canvas.DrawUIText(Weapon.Name, 267, Y, 130, 55, Cream);
+        Canvas.DrawUIText(L"+", 399, Y, 40, 55, Soft);
+        Canvas.DrawSprite(GetUpgradeSprite(Partner->Type, false), 472, Y + 27, 43);
+        Canvas.DrawUIText(Partner->Name, 501, Y, 202, 55, Mint);
+        Canvas.DrawUIText(L"→", 703, Y, 48, 55, Soft);
+        if (bKnown) Canvas.DrawSprite(GetUpgradeSprite(Weapon.Type, true), 796, Y + 27, 46);
+        Canvas.DrawUIText(bKnown ? Weapon.EvolutionName : L"???   미발견", 824, Y, 234, 55, bKnown ? Gold : Soft);
+    }
+    Layout::RecordsBack.Draw(Canvas, Mouse, L"돌아가기", Mint, L"ESC");
 }

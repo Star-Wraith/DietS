@@ -85,6 +85,9 @@ public:
     }
 
     // 투사체 위치 반환
+    float GetAge() const { return Stats.LifeTime - RemainingLifeTime; }
+    float GetVX() const { return VelocityX; }
+    float GetVY() const { return VelocityY; }
     float GetX() const
     {
         return X;

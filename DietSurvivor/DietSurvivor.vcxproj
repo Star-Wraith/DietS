@@ -173,6 +173,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClInclude Include="Game\World.h" />
     <ClInclude Include="Game\Enemy.h" />
     <ClInclude Include="Game\PickupManager.h" />
+    <ClInclude Include="Game\FieldItems.h" />
     <ClInclude Include="Game\Profile.h" />
     <ClInclude Include="Game\EnemyManager.h" />
     <ClInclude Include="Game\Player.h" />
@@ -197,12 +198,14 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClCompile Include="UI\Tooltip.cpp" />
     <ClCompile Include="Core\ApplicationControls.cpp" />
     <ClCompile Include="Core\ApplicationSlots.cpp" />
+    <ClCompile Include="Core\ApplicationField.cpp" />
     <ClCompile Include="Core\Application.cpp" />
     <ClCompile Include="Core\Timer.cpp" />
     <ClCompile Include="Core\Window.cpp" />
     <ClCompile Include="Game\World.cpp" />
     <ClCompile Include="Game\Enemy.cpp" />
     <ClCompile Include="Game\PickupManager.cpp" />
+    <ClCompile Include="Game\FieldItems.cpp" />
     <ClCompile Include="Game\Profile.cpp" />
     <ClCompile Include="Game\EnemyManager.cpp" />
     <ClCompile Include="Game\Player.cpp" />

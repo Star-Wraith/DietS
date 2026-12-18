@@ -47,6 +47,7 @@ void Application::UpdateSlots()
         MainWindow.SetNaming(false);
         ActiveSlot = TargetSlot;
         Profile = NewProfile;
+        Difficulty = 0;
         ReturnToTitle();
         return;
     }
@@ -92,6 +93,7 @@ void Application::UpdateSlots()
         {
             ActiveSlot = I;
             Profile = Slot.Data;
+            Difficulty = 0;
             ReturnToTitle();
             if (Slot.State == ESlotState::Restored) Notice = L"직전 정상 백업으로 복원했습니다.";
         }

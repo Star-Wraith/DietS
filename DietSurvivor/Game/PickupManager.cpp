@@ -6,6 +6,7 @@
 
 void PickupManager::StartRun(int BonusPercent)
 {
+    bGoldRush = false;
     GoldPercent = BonusPercent;
     GoldRemainder = 0;
     Pickups.clear();
@@ -49,7 +50,7 @@ int PickupManager::Update(float DeltaTime, const FCircle& PlayerStart, const FCi
 
         // 구르기 도중 구슬을 지나쳤거나, 이번 이동으로 수거 거리에 도달하면 즉시 수거한다.
         const float Distance = std::sqrt(DistanceSquared);
-        const float Step = MagnetSpeed * DeltaTime;
+        const float Step = (std::max)(MagnetSpeed, Distance * 5.0f) * DeltaTime;
         if (Distance > Step + PlayerEnd.Radius + Item.Body.Radius &&
             !Collision::SweepCircle(PlayerStart, PlayerEnd, Item.Body))
         {
@@ -64,8 +65,9 @@ int PickupManager::Update(float DeltaTime, const FCircle& PlayerStart, const FCi
         }
         else
         {
-            GoldRemainder += Item.Amount * GoldPercent;
-            RunGold += Item.Amount + GoldRemainder / 100;
+            const int Amount = Item.Amount * (bGoldRush ? 3 : 1);
+            GoldRemainder += Amount * GoldPercent;
+            RunGold += Amount + GoldRemainder / 100;
             GoldRemainder %= 100;
         }
         // 뒤에서부터 순회하므로 마지막 원소를 옮겨도 같은 프레임에 두 번 처리되지 않는다.
@@ -81,4 +83,9 @@ bool PickupManager::SettleRun()
     bSettled = true;
     Pickups.clear();
     return true;
+}
+
+void PickupManager::Magnetize()
+{
+    for (auto& Item : Pickups) Item.bAttracted = true;
 }

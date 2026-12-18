@@ -16,8 +16,12 @@ namespace
     }
 }
 
-void EnemyManager::Initialize()
+void EnemyManager::Initialize(int Difficulty)
 {
+    DifficultyIndex = std::clamp(Difficulty, 0, 2);
+    LastMinute = 0;
+    EventTimer = FrenzyTime = 0;
+    bFrozen = bDoubleDamage = false;
     EnemyPool.Initialize(MaxEnemyCount);
     Shots.clear();
     Shots.reserve(MaxShotCount);
@@ -64,6 +68,7 @@ void EnemyManager::Initialize()
     EnemyA->Spawn(EEnemyType::Burger, 100, 100, EnemyData::Waves[0], 1);
     EnemyB->Spawn(EEnemyType::Cola, 200, 200, EnemyData::Waves[0], 2);
     EnemyC->Spawn(EEnemyType::Burger, 300, 300, EnemyData::Waves[0], 3);
+    EnemyB->Promote(500);
     EnemyB->Update(1.0f, 350, 200, { 0, 0, 1280, 720 });
     assert(EnemyB->GetWarning().Type == EEnemyAttack::Dash);
 
@@ -96,9 +101,10 @@ void EnemyManager::Initialize()
     ReusedEnemy->Spawn(EEnemyType::Pizza, 500, 500, EnemyData::Waves[0], 4);
     const auto& Pizza = EnemyData::Get(EEnemyType::Pizza);
     assert(ReusedEnemy->IsActive());
-    assert(ReusedEnemy->GetHP() == Pizza.HP);
+    assert(ReusedEnemy->GetHP() == Pizza.HP * EnemyData::Waves[0].HPPercent / 100);
+    assert(!ReusedEnemy->IsElite());
     assert(ReusedEnemy->GetX() == 500.0f);
-    assert(ReusedEnemy->GetMoveSpeed() == Pizza.Speed);
+    assert(ReusedEnemy->GetMoveSpeed() == Pizza.Speed * EnemyData::Waves[0].SpeedPercent / 100.0f);
     assert(ReusedEnemy->GetWarning().Type == EEnemyAttack::Idle);
     assert(ReusedEnemy->GetSpawnId() == 4);
 
@@ -121,11 +127,11 @@ int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerS
         return 0;
     }
     const int Damage = UpdateShots(DeltaTime, PlayerStart, PlayerEnd);
-    // 멀리 남겨진 일반 적만 보상 없이 회수한다. 보스는 거리와 무관하게 유지한다.
+    // 멀리 남겨진 일반 적만 회수한다. 보스와 상자를 주는 정예는 거리에 상관없이 유지한다.
     for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
     {
         const auto& Current = GetActiveEnemy(Index - 1);
-        if (!Current.IsBoss() && !View.Contains(Current.GetX(), Current.GetY(), 1100.0f))
+        if (!Current.IsBoss() && !Current.IsElite() && !View.Contains(Current.GetX(), Current.GetY(), 1100.0f))
         {
             EnemyPool.ReleaseAt(Index - 1);
         }
@@ -137,6 +143,11 @@ int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerS
     for (std::size_t Index = 0; Index < ActiveCount; ++Index)
     {
         auto& Current = EnemyPool.GetActiveObject(Index);
+        if (bFrozen && !Current.IsBoss() && !Current.IsElite())
+        {
+            Current.Freeze();
+            continue;
+        }
         const auto Attack = Current.Update(DeltaTime, PlayerEnd.X, PlayerEnd.Y, View);
         if (Attack.Type != EEnemyAttack::Idle)
         {
@@ -153,6 +164,7 @@ int EnemyManager::GetContactDamage(const FCircle& PlayerStart, const FCircle& Pl
     for (std::size_t Index = 0; Index < GetEnemyCount(); ++Index)
     {
         const auto& Current = GetActiveEnemy(Index);
+        if ((bFrozen && !Current.IsElite() && !Current.IsBoss()) || Current.JumpHeight() > 10) continue;
         if (CrossesPlayer(Current.GetPreviousCircle(), Current.GetCollisionCircle(), PlayerStart, PlayerEnd))
         {
             Damage = (std::max)(Damage, EnemyData::Get(Current.GetType()).ContactDamage);
@@ -291,6 +303,7 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Sou
 {
     Enemy& Target = EnemyPool.GetActiveObject(Index);
     const int PreviousHP = Target.GetHP();
+    if (bDoubleDamage && Source != EUpgradeType::Count) Damage *= 2;
     if (!Target.TakeDamage(Damage))
     {
         return;
@@ -299,7 +312,7 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Sou
     constexpr int HeavyDamage = 25;
     const int Reward = Target.IsDead() ? EnemyData::Get(Target.GetType()).Experience : 0;
     Hits.push_back({ Target.GetCollisionCircle(), PreviousHP - Target.GetHP(),
-        Reward, Target.IsDead(), Source, Damage >= HeavyDamage });
+        Reward, Target.IsDead(), Source, Target.IsElite(), Damage >= HeavyDamage });
     if (Target.IsDead())
     {
         ++KillCount;
@@ -344,8 +357,16 @@ void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, E
 // 일반 생성과 대량 등장은 서로 다른 타이머를 사용한다.
 void EnemyManager::UpdateWave(float DeltaTime, double Seconds, const FWorldView& View)
 {
+    EventTimer -= DeltaTime;
+    FrenzyTime -= DeltaTime;
     if (bBossSpawned)
     {
+        SpawnTimer += DeltaTime;
+        if (SpawnTimer >= 0.45f)
+        {
+            SpawnTimer = 0;
+            SpawnGroup(EEnemyType::Burger, 2, View);
+        }
         return;
     }
     const auto NextWave = EnemyData::WaveIndex(Seconds);
@@ -358,12 +379,22 @@ void EnemyManager::UpdateWave(float DeltaTime, double Seconds, const FWorldView&
     if (Seconds >= EnemyData::BossSeconds)
     {
         SpawnGroup(EEnemyType::Boss, 1, View);
+        SpawnTimer = 0;
+        EventTimer = 0;
         bBossSpawned = true;
         return;
     }
 
     const auto& Wave = EnemyData::Waves[WaveIndex];
-    SpawnTimer += DeltaTime;
+    const int Minute = static_cast<int>(Seconds) / 60;
+    if (Minute > LastMinute)
+    {
+        LastMinute = Minute;
+        SpawnEvent(Minute, View);
+    }
+    // 첫 45초는 토마토 한 자루로도 강화 재료를 얻을 수 있게 점진적으로 가속한다.
+    const float Ramp = std::clamp(0.6f + static_cast<float>(Seconds) / 112.5f, 0.6f, 1.0f);
+    SpawnTimer += DeltaTime * Ramp * EnemyData::Difficulties[DifficultyIndex].Frequency * (FrenzyTime > 0 ? 2 : 1);
     while (SpawnTimer >= Wave.SpawnInterval)
     {
         SpawnTimer -= Wave.SpawnInterval;
@@ -374,7 +405,7 @@ void EnemyManager::UpdateWave(float DeltaTime, double Seconds, const FWorldView&
         }
         std::uniform_int_distribution<int> PickType(0, Wave.TypeCount - 1);
         auto Type = static_cast<EEnemyType>(PickType(RandomEngine));
-        // 엘리트는 일반 적보다 드물게 등장한다.
+        // 일반 치킨은 낮은 확률로 등장한다.
         if (Type == EEnemyType::Chicken && std::uniform_int_distribution<int>(0, 3)(RandomEngine) != 0)
         {
             Type = EEnemyType::Burger;
@@ -438,7 +469,11 @@ void EnemyManager::SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot)
     }
     Enemy* NewEnemy = EnemyPool.Acquire();
     const auto Point = World::ResolveMove({ X, Y, EnemyData::Get(Type).Radius }, X, Y);
-    NewEnemy->Spawn(Type, Point.X, Point.Y, EnemyData::Waves[WaveIndex], NextSpawnId++, FormationSlot);
+    auto Wave = EnemyData::Waves[WaveIndex];
+    const auto& Mode = EnemyData::Difficulties[DifficultyIndex];
+    Wave.HPPercent = Wave.HPPercent * Mode.Health / 100;
+    Wave.SpeedPercent = Wave.SpeedPercent * Mode.Speed / 100;
+    NewEnemy->Spawn(Type, Point.X, Point.Y, Wave, NextSpawnId++, FormationSlot);
 }
 
 void EnemyManager::ExecuteAttack(const FEnemyAttack& Attack)
@@ -447,6 +482,7 @@ void EnemyManager::ExecuteAttack(const FEnemyAttack& Attack)
     {
         for (int Index = 0; Index < Attack.Count; ++Index)
         {
+            if (GetEnemyCount() >= MaxRegularCount) break;
             const auto Point = Attack.GetSummonPoint(Index);
             SpawnAt(EEnemyType::Dumpling, Point.X, Point.Y);
         }
@@ -463,7 +499,7 @@ void EnemyManager::ExecuteAttack(const FEnemyAttack& Attack)
     {
         const float Angle = Attack.GetAngle(Index);
         Shots.push_back({ { Attack.X, Attack.Y, bBoss ? 10.0f : 7.0f },
-            Speed * std::cos(Angle), Speed * std::sin(Angle), 4.0f, bBoss ? 15 : 10 });
+            Speed * std::cos(Angle), Speed * std::sin(Angle), 4.0f, bBoss ? 15 : 10, Attack.bIgnoresFreeze });
     }
 }
 
@@ -473,6 +509,7 @@ int EnemyManager::UpdateShots(float DeltaTime, const FCircle& PlayerStart, const
     for (std::size_t Index = Shots.size(); Index > 0; --Index)
     {
         auto& Shot = Shots[Index - 1];
+        if (bFrozen && !Shot.bIgnoresFreeze) continue;
         const FCircle Start = Shot.Circle;
         const float MoveTime = (std::min)(Shot.LifeTime, DeltaTime);
         Shot.Circle.X += Shot.VelocityX * MoveTime;
@@ -525,3 +562,69 @@ void EnemyManager::DebugLowerBossHP()
     }
 }
 #endif
+
+// 폭탄은 무기별 피해량에 합산하지 않는다. 처치와 드롭은 일반 피격 경로를 공유한다.
+void EnemyManager::Detonate()
+{
+    for (std::size_t I = GetEnemyCount(); I > 0; --I)
+    {
+        const auto& Target = GetActiveEnemy(I - 1);
+        const int Damage = Target.IsBoss() ? Target.GetMaxHP() / 20 :
+            Target.IsElite() ? Target.GetMaxHP() / 4 : Target.GetHP();
+        DamageEnemyAt(I - 1, Damage, EUpgradeType::Count);
+    }
+}
+
+void EnemyManager::SpawnEvent(int Minute, const FWorldView& View)
+{
+    EventTimer = 2.5f;
+    const float X = View.X + View.Width * 0.5f;
+    const float Y = View.Y + View.Height * 0.5f;
+    if (Minute % 2 == 0)
+    {
+        constexpr EEnemyType Types[] = { EEnemyType::Fries, EEnemyType::Dumpling, EEnemyType::Pizza,
+            EEnemyType::Noodles, EEnemyType::Cola, EEnemyType::Chicken };
+        constexpr const wchar_t* Names[] = { L"메가 감자튀김", L"왕만두", L"거대 피자", L"짜장면 대왕",
+            L"폭주 콜라", L"황금 치킨", L"엘리트 2마리" };
+        const int Index = Minute / 2 - 1;
+        Event = Names[Index];
+        const int Pick = Index < 6 ? Index : std::uniform_int_distribution<int>(0, 5)(RandomEngine);
+        for (int I = 0; I < (Minute == 14 ? 2 : 1); ++I)
+        {
+            const float Side = (Y < View.Height || (I && Y < World::Size - View.Height)) ? 1.0f : -1.0f;
+            SpawnAt(Types[(Pick + I * 3) % 6], X + (I ? 180 : -180), Y + Side * (View.Height / 2 + 120));
+            auto& Elite = EnemyPool.GetActiveObject(GetEnemyCount() - 1);
+            Elite.Promote((260 + Minute * Minute * 18) * EnemyData::Difficulties[DifficultyIndex].Health / 100);
+        }
+        return;
+    }
+
+    constexpr const wchar_t* Names[] = { L"감자튀김 러시", L"만두 포위망", L"피자 장벽", L"콜라 돌진 부대",
+        L"짜장면 포격대", L"폭식 타임 · 15초", L"폭식 타임 · 15초" };
+    Event = Names[Minute / 2];
+    if (Minute >= 11)
+    {
+        FrenzyTime = 15;
+        return;
+    }
+    const int Count = Minute == 1 ? 24 : Minute == 3 ? 36 : Minute == 5 ? 18 : 10;
+    for (int I = 0; I < Count && GetEnemyCount() < MaxRegularCount; ++I)
+    {
+        const float A = 6.283185f * I / Count;
+        if (Minute == 1 || Minute == 5)
+        {
+            const float Edge = Y > View.Height ? View.Y - 64 : View.Y + View.Height + 64;
+            SpawnAt(Minute == 1 ? EEnemyType::Fries : EEnemyType::Pizza,
+                View.X + View.Width * (I + 0.5f) / Count, Edge);
+            auto& Rank = EnemyPool.GetActiveObject(GetEnemyCount() - 1);
+            Rank.SetFormation((View.Height + 120) / (Rank.GetMoveSpeed() * 1.35f), Edge < Y ? 1.0f : -1.0f, 1);
+        }
+        else
+        {
+            SpawnAt(Minute == 3 ? EEnemyType::Dumpling : Minute == 7 ? EEnemyType::Cola : EEnemyType::Noodles,
+                X + std::cos(A) * (0.55f * View.Width + 50), Y + std::sin(A) * (0.55f * View.Height + 50));
+            if (Minute == 7 || Minute == 9)
+                EnemyPool.GetActiveObject(GetEnemyCount() - 1).SetFormation(0, 0, Minute == 7 ? 1 + I * 0.4f : 4.0f);
+        }
+    }
+}

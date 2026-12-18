@@ -11,8 +11,8 @@
 namespace
 {
     using Path = std::filesystem::path;
-    constexpr auto SlotHeader = "DietSurvivorSlot 1";
-    constexpr auto SettingsHeader = "DietSurvivorSettings 1";
+    constexpr auto SlotHeader = "DietSurvivorSlot 2";
+    constexpr auto SettingsHeader = "DietSurvivorSettings 2";
 
     // 우발적인 파일 손상을 감지하는 FNV-1a 체크섬이다.
     std::uint32_t Checksum(const std::string& Text)
@@ -58,7 +58,12 @@ namespace
         std::string Header;
         std::getline(Input, Header);
         if (Header.ends_with('\r')) Header.pop_back();
-        if (VersionOne) *VersionOne = Header == "DietSurvivor 1";
+        if (VersionOne)
+        {
+            *VersionOne = (Expected == SlotHeader && Header == "DietSurvivorSlot 1") ||
+                (Expected == SettingsHeader && Header == "DietSurvivorSettings 1") ||
+                (Expected == "DietSurvivor 2" && Header == "DietSurvivor 1");
+        }
         if (Header != Expected && !(VersionOne && *VersionOne))
         {
             // 인식할 수 있는 다른 버전은 손상으로 취급하거나 자동 교체하지 않는다.
@@ -92,7 +97,7 @@ namespace
         if (!(Input >> P.Gold >> P.BestSeconds >> P.BestKills)
             || P.Gold < 0 || P.BestSeconds < 0 || P.BestKills < 0) return false;
         if (Legacy && !DecodeOptions(Input, *Legacy, bVersionOne)) return false;
-        for (std::size_t I = 0; I < TrainingTable.size(); ++I)
+        for (std::size_t I = 0; I < static_cast<std::size_t>(ETraining::Reroll); ++I)
         {
             auto& Level = P.Levels[I];
             if (!(Input >> Level) || Level < 0 || Level > TrainingTable[I].MaxLevel) return false;
@@ -120,16 +125,42 @@ namespace
                 return false;
             P.Name.push_back(static_cast<wchar_t>(Code));
         }
+        if (!bVersionOne)
+        {
+            int& Reroll = P.Levels[static_cast<std::size_t>(ETraining::Reroll)];
+            if (!(Input >> Reroll >> P.DifficultyUnlocked >> P.Discovered)
+                || Reroll < 0 || Reroll > TrainingTable.back().MaxLevel
+                || P.DifficultyUnlocked < 0 || P.DifficultyUnlocked > 2
+                || P.Discovered >= (1u << UpgradeData::WeaponCount)) return false;
+        }
+        else if (P.Wins > 0) P.DifficultyUnlocked = 1;
         return (Input >> std::ws).eof();
+    }
+
+    // 구버전 본문을 읽은 뒤 백업할 때도 헤더와 본문이 같은 버전이 되도록 변환한다.
+    std::string Encode(const FProfile& P)
+    {
+        std::ostringstream Values;
+        Values << P.Gold << ' ' << P.BestSeconds << ' ' << P.BestKills;
+        for (std::size_t I = 0; I < static_cast<std::size_t>(ETraining::Reroll); ++I)
+            Values << ' ' << P.Levels[I];
+        Values << ' ' << P.LastPlayed << ' ' << P.TotalSeconds << ' ' << P.Runs << ' ' << P.Wins
+            << ' ' << P.Losses << ' ' << P.TotalKills << ' ' << P.TotalGold << ' ' << P.FastestWin
+            << ' ' << P.Name.size();
+        for (wchar_t Ch : P.Name) Values << ' ' << static_cast<int>(Ch);
+        Values << ' ' << P.RerollsUnlocked() << ' ' << P.DifficultyUnlocked << ' ' << P.Discovered;
+        return Values.str();
     }
 
     ESlotState ReadProfile(const Path& File, FProfile& Profile, std::string& Body)
     {
-        const auto Status = Read(File, SlotHeader, Body);
+        bool bOld = false;
+        const auto Status = Read(File, SlotHeader, Body, &bOld);
         if (Status != ESlotState::Ready) return Status;
         std::istringstream Input(Body);
         FProfile Candidate;
-        if (!DecodeProfile(Input, Candidate)) return ESlotState::Damaged;
+        if (!DecodeProfile(Input, Candidate, nullptr, bOld)) return ESlotState::Damaged;
+        if (bOld) Body = Encode(Candidate);
         Profile = Candidate;
         return ESlotState::Ready;
     }
@@ -204,12 +235,15 @@ bool ProfileStore::Initialize(const Path& LegacyFile, FSettings& Settings)
     };
     const auto OptionsFile = Root / L"Settings.sav";
     std::string Body;
-    auto Status = Read(OptionsFile, SettingsHeader, Body);
+    bool bOldOptions = false;
+    auto Status = Read(OptionsFile, SettingsHeader, Body, &bOldOptions);
     if (Status == ESlotState::Ready)
     {
         FSettings Loaded;
         std::istringstream Input(Body);
-        if (DecodeOptions(Input, Loaded, false) && (Input >> std::ws).eof()) Settings = Loaded;
+        if (DecodeOptions(Input, Loaded, false) &&
+            (bOldOptions || ((Input >> Loaded.WeaponOpacity) && Loaded.WeaponOpacity >= 0 && Loaded.WeaponOpacity <= 100))
+            && (Input >> std::ws).eof()) Settings = Loaded;
         else Status = ESlotState::Damaged;
     }
     if (Status == ESlotState::Unavailable) return false;
@@ -236,7 +270,7 @@ bool ProfileStore::Initialize(const Path& LegacyFile, FSettings& Settings)
         Settings = Options;
     }
     if (Absent(SlotFile(0)) && Absent(Backup(SlotFile(0))) && !Save(0, Old)) return false;
-    if (!ReadSlot(0).CanPlay() || Read(OptionsFile, SettingsHeader, Body) != ESlotState::Ready) return false;
+    if (!ReadSlot(0).CanPlay() || Read(OptionsFile, SettingsHeader, Body, &bOldOptions) != ESlotState::Ready) return false;
     // 원본의 이름을 바꿔 다음 시작 때 같은 기록을 다시 가져오지 않는다.
     return MoveFileW(LegacyFile.c_str(), (Root / L"SaveSlot1.legacy").c_str()) != FALSE;
 }
@@ -261,14 +295,7 @@ bool ProfileStore::Save(std::size_t Index, const FProfile& P) const
 {
     if (Root.empty() || Index >= SlotCount) return false;
     const auto File = SlotFile(Index);
-    std::ostringstream Values;
-    Values << P.Gold << ' ' << P.BestSeconds << ' ' << P.BestKills;
-    for (int Level : P.Levels) Values << ' ' << Level;
-    Values << ' ' << P.LastPlayed << ' ' << P.TotalSeconds << ' ' << P.Runs << ' ' << P.Wins
-        << ' ' << P.Losses << ' ' << P.TotalKills << ' ' << P.TotalGold << ' ' << P.FastestWin
-        << ' ' << P.Name.size();
-    for (wchar_t Ch : P.Name) Values << ' ' << static_cast<int>(Ch);
-    const std::string Body = Values.str();
+    const auto Body = Encode(P);
     std::istringstream Verify(Body);
     FProfile Previous;
     if (!DecodeProfile(Verify, Previous)) return false;
@@ -291,7 +318,7 @@ bool ProfileStore::SaveSettings(const FSettings& Options) const
     std::ostringstream Values;
     Values << Options.bEnemyHP << ' ' << Options.Music << ' ' << Options.Effects
         << ' ' << Options.bShake << ' ' << Options.bDamage << ' ' << Options.bBorderless
-        << ' ' << Options.Resolution;
+        << ' ' << Options.Resolution << ' ' << Options.WeaponOpacity;
     return Write(Root / L"Settings.sav", SettingsHeader, Values.str());
 }
 

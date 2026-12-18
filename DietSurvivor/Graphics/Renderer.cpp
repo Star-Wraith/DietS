@@ -675,7 +675,13 @@ HRESULT Renderer::SetAtlas(const Texture& Atlas)
         Surface.Get(), &Properties, AtlasBitmap.ReleaseAndGetAddressOf());
 }
 
-void Renderer::DrawSprite(ESprite Sprite, float X, float Y, float Size)
+void Renderer::DrawRing(float X, float Y, float Radius, float Thickness, UINT32 Color, float Opacity)
+{
+    UIBrush->SetColor(D2D1::ColorF(Color, Opacity));
+    D2DContext->DrawEllipse(D2D1::Ellipse({ X, Y }, Radius, Radius), UIBrush.Get(), Thickness);
+}
+
+void Renderer::DrawSprite(ESprite Sprite, float X, float Y, float Size, float Degrees, float Opacity)
 {
     const auto Region = SpriteAtlas::GetRegion(Sprite);
     const D2D1_RECT_F Source{ Region.X, Region.Y, Region.X + SpriteAtlas::Side, Region.Y + SpriteAtlas::Side };
@@ -683,6 +689,13 @@ void Renderer::DrawSprite(ESprite Sprite, float X, float Y, float Size)
     const D2D1_RECT_F Destination{ X - Half, Y - Half, X + Half, Y + Half };
 
     // 확대할 때 주변 픽셀을 섞지 않아 작은 아이콘의 윤곽도 선명하게 유지한다.
-    D2DContext->DrawBitmap(AtlasBitmap.Get(), &Destination, 1.0f,
+    D2D1::Matrix3x2F Previous;
+    if (Degrees != 0)
+    {
+        D2DContext->GetTransform(&Previous);
+        D2DContext->SetTransform(D2D1::Matrix3x2F::Rotation(Degrees, { X, Y }) * Previous);
+    }
+    D2DContext->DrawBitmap(AtlasBitmap.Get(), &Destination, Opacity,
         D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, &Source, nullptr);
+    if (Degrees != 0) D2DContext->SetTransform(Previous);
 }

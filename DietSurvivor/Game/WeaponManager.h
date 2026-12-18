@@ -42,6 +42,8 @@ public:
         return Weapons.at(UpgradeData::ToIndex(Type));
     }
 
+    float GetPulseTime() const { return PulseTime; }
+    float GetPathTime() const { return PathTime; }
     const FCircle& GetCabbage() const { return Cabbage; }
     const FCircle& GetPulse() const { return Pulse; }
     std::span<const FAttackPath> GetPaths() const { return { Paths.data(), PathCount }; }

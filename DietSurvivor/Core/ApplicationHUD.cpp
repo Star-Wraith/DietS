@@ -13,13 +13,14 @@ void Application::DrawHealthBars(const FWorldView& View)
         GraphicsRenderer.DrawUIRect(X - Width / 2 - 2, Y - 2, Width + 4, Height + 4, 0x102031, 0.96f, 3);
         GraphicsRenderer.DrawUIRect(X - Width / 2, Y, Width * Ratio, Height, Color, 1, 2);
     };
-    if (AppliedSettings.bEnemyHP)
     {
         for (std::size_t I = 0; I < EnemySystem.GetEnemyCount(); ++I)
         {
             const auto& Target = EnemySystem.GetActiveEnemy(I);
             const auto [X, Y, R] = Target.GetCollisionCircle();
-            if (!Target.IsBoss() && View.Contains(X, Y, R * 1.5f))
+            if (Target.IsElite() && View.Contains(X, Y, R * 1.5f))
+                Bar(X, Y - R * 1.2f - 9, R * 2, 7, static_cast<float>(Target.GetHP()) / Target.GetMaxHP(), 0xFFCA4E);
+            else if (AppliedSettings.bEnemyHP && !Target.IsBoss() && View.Contains(X, Y, R * 1.5f))
                 Bar(X, Y - R * 1.2f - 6, R * 1.6f, 4, static_cast<float>(Target.GetHP()) / Target.GetMaxHP(), 0xFF6579);
         }
     }
@@ -50,6 +51,7 @@ void Application::DrawHUD()
         const int Level = UpgradeSystem.GetUpgradeLevel(Type);
         const bool bPassive = I >= UpgradeData::WeaponCount;
         const float X = Left + 32 + I * 48.0f + (bPassive ? 8 : 0);
+        if (!bPassive && UpgradeSystem.CanEvolve(Type)) Canvas.DrawUIRect(X - 23, 7, 46, 48, 0xFFD459, 1, 8);
         Canvas.DrawUIRect(X - 21, 9, 42, 44, bPassive ? 0x344055 : 0x224451, 1, 7);
         if (Level == 0) continue;
         const bool bEvolved = !bPassive && UpgradeSystem.IsEvolved(Type);
@@ -74,6 +76,12 @@ void Application::DrawHUD()
     // 상단의 세 패널과 보스 배너가 같은 논리 너비를 쓰도록 한다.
     EnemyRenderer::DrawStatus(Canvas, EnemySystem, SurvivalTime, Width);
     Effects.DrawBossBanner(Canvas, Width);
+    if (const auto* Event = EnemySystem.GetEvent())
+    {
+        Canvas.DrawUIRect(Width / 2 - 195, 70, 390, 49, 0x381D31, 0.95f, 10);
+        swprintf_s(Text, L"%s 등장!", Event);
+        Canvas.DrawUIText(Text, Width / 2 - 195, 70, 390, 49, 0xFFDF80);
+    }
     const int Seconds = static_cast<int>(SurvivalTime);
     Canvas.DrawUIRect(14, 12, 255, 46, 0x102532, 0.94f, 10);
     swprintf_s(Text, L"%02d:%02d     처치  %zu", Seconds / 60, Seconds % 60, EnemySystem.GetKillCount());

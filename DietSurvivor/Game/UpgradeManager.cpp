@@ -5,6 +5,7 @@
 // 강화 시스템 초기화
 void UpgradeManager::Initialize(const FUpgradeBonuses& Training)
 {
+    bChestChoices = false;
     Permanent = Training;
     // 모든 강화 레벨을 0으로 초기화
     UpgradeLevels.fill(0);
@@ -54,7 +55,7 @@ bool UpgradeManager::CanUpgrade(
         GetUpgradeLevel(Type);
 
     // 최대 레벨이라도 진화 조건을 충족하면 후보에 포함한다.
-    return CurrentLevel < Data->MaxLevel || CanEvolve(Type);
+    return CurrentLevel < Data->MaxLevel || (bChestChoices && CanEvolve(Type));
 }
 
 bool UpgradeManager::IsEvolved(EUpgradeType Type) const
@@ -72,7 +73,7 @@ bool UpgradeManager::CanEvolve(EUpgradeType Type) const
 }
 
 // 무작위 강화 선택지 생성
-void UpgradeManager::GenerateChoices()
+void UpgradeManager::GenerateChoices(bool bChest)
 {
     // 이미 생성된 선택지가 존재하면 유지
     if (HasChoices())
@@ -80,6 +81,7 @@ void UpgradeManager::GenerateChoices()
         return;
     }
 
+    bChestChoices = bChest;
     // 전체 강화 데이터 순회
     for (const FUpgradeData& Data :
         UpgradeData::UpgradeTable)
@@ -192,4 +194,33 @@ FUpgradeBonuses UpgradeManager::CalculateBonuses() const
     Bonuses.ExperiencePercent += Total(EUpgradeType::Watch);
     Bonuses.RangePercent += Total(EUpgradeType::Bag);
     return Bonuses;
+}
+
+// 기존 카드와 다른 후보가 하나도 없을 때는 충전 횟수를 소비하지 않는다.
+bool UpgradeManager::CanReroll() const
+{
+    if (bChestChoices || Choices.empty()) return false;
+    for (const auto& Card : UpgradeData::UpgradeTable)
+        if (CanUpgrade(Card.Type) && std::find(Choices.begin(), Choices.end(), Card.Type) == Choices.end())
+            return true;
+    return false;
+}
+
+bool UpgradeManager::Reroll()
+{
+    if (!CanReroll()) return false;
+    auto Previous = Choices;
+    Choices.clear();
+    for (const auto& Card : UpgradeData::UpgradeTable)
+        if (CanUpgrade(Card.Type) && std::find(Previous.begin(), Previous.end(), Card.Type) == Previous.end())
+            Choices.push_back(Card.Type);
+    std::shuffle(Choices.begin(), Choices.end(), RandomEngine);
+    std::shuffle(Previous.begin(), Previous.end(), RandomEngine);
+    while (Choices.size() < MaxChoiceCount && !Previous.empty())
+    {
+        Choices.push_back(Previous.back());
+        Previous.pop_back();
+    }
+    if (Choices.size() > MaxChoiceCount) Choices.resize(MaxChoiceCount);
+    return true;
 }

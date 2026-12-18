@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Input.h"
+#include "../Game/FieldItems.h"
 #include "../UI/Button.h"
 #include "Audio.h"
 #include "../Game/Profile.h"
@@ -79,7 +80,7 @@ private:
      * 타이틀과 일시정지 화면 위에 여는 하위 메뉴다. 닫을 때 이전 상태를 유지하고
      * 메뉴를 조작하는 동안 전투 입력과 시간이 진행되지 않게 한다.
      */
-    enum class EMenu { None, Slots, Name, Records, Shop, Settings };
+    enum class EMenu { None, Slots, Name, Records, Codex, Shop, Settings };
 
     /**
      * EConfirm 열거형
@@ -101,6 +102,12 @@ private:
         int Kills = 0;
     };
 
+    void UpdateField(const FCircle& Start, const FCircle& End);
+    void DrawField(const FWorldView& View);
+    void DrawFieldHUD(const FWorldView& View);
+    void DrawCodex();
+    void DrawChest();
+    void PrepareChoices();
     void ShowSlots();
     void UpdateSlots();
     void DrawSlots();
@@ -253,6 +260,16 @@ private:
     ProjectileManager ProjectileSystem;
 
     // 이번 판의 전리품과 화면 효과는 독립적으로 초기화한다.
+    FieldItems Field;
+    // 다중 획득 시 각 효과가 서로의 문구를 덮어쓰지 않게 독립적으로 띄운다.
+    std::array<float, FieldTable.size()> PickupText{};
+    int Difficulty = 0;
+    int Rerolls = 0;
+    int ChestRemaining = 0;
+    int ChestTotal = 0;
+    float Opening = 0;
+    float EvolutionTime = 0;
+    float CardTime = 0;
     PickupManager Loot;
     CombatEffects Effects;
 

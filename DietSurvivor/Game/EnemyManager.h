@@ -27,6 +27,7 @@ struct FHostileShot
     float VelocityY;
     float LifeTime;   // 남은 수명(초)
     int Damage;
+    bool bIgnoresFreeze = false;
 };
 
 /**
@@ -92,6 +93,7 @@ struct FHitEvent
     int Experience;    // 처치한 적의 구슬에 담을 기본 경험치. 생존하면 0
     bool bKilled;
     EUpgradeType Source; // 직격, 폭발과 지속 피해에 공통으로 사용하는 무기 슬롯
+    bool bElite;
     bool bHeavy;       // 공격 자체의 위력으로 판정하므로 막타의 남은 체력에 좌우되지 않는다.
 };
 
@@ -114,7 +116,10 @@ struct FHitEvent
 class EnemyManager
 {
 public:
-    void Initialize();
+    void Initialize(int Difficulty = 0);
+    void SetBuffs(bool bFreeze, bool bPower) { bFrozen = bFreeze; bDoubleDamage = bPower; }
+    void Detonate();
+    const wchar_t* GetEvent() const { return EventTimer > 0 ? Event : nullptr; }
 
     // 기존 적 탄환을 먼저 이동하고 이번 프레임에 받은 최대 탄환 피해를 반환한다.
     int Update(float DeltaTime, double Seconds, const FCircle& PlayerStart,
@@ -180,6 +185,7 @@ public:
     }
 
 private:
+    void SpawnEvent(int Minute, const FWorldView& View);
     void UpdateWave(float DeltaTime, double Seconds, const FWorldView& View);
     void SpawnGroup(EEnemyType Type, int Count, const FWorldView& View);
     void SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot = 0);
@@ -187,8 +193,8 @@ private:
     int UpdateShots(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd);
 
     // 보스와 첫 소환을 위해 일반 적이 사용할 수 있는 수를 제한한다.
-    static constexpr std::size_t MaxEnemyCount = 160;
-    static constexpr std::size_t MaxRegularCount = MaxEnemyCount - 9;
+    static constexpr std::size_t MaxEnemyCount = 1000;
+    static constexpr std::size_t MaxRegularCount = MaxEnemyCount - 18;
     static constexpr std::size_t MaxShotCount = 256;
 
     // 적 오브젝트 풀
@@ -202,6 +208,13 @@ private:
 
     std::vector<FHostileShot> Shots;
     std::size_t WaveIndex = 0;
+    const wchar_t* Event = nullptr;
+    float EventTimer = 0;
+    float FrenzyTime = 0;
+    int LastMinute = 0;
+    int DifficultyIndex = 0;
+    bool bFrozen = false;
+    bool bDoubleDamage = false;
     float SpawnTimer = 0.0f;
     float BurstTimer = 0.0f;
     bool bBossSpawned = false;

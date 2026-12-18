@@ -1,4 +1,5 @@
 #include "ProjectileManager.h"
+#include "FieldItems.h"
 #include "EnemyManager.h"
 
 #include <Windows.h>
@@ -312,6 +313,12 @@ bool ProjectileManager::CheckProjectileCollision(
         CurrentProjectile.GetCollisionCircle();
 
     const auto Hit = EnemySystem.FindFirstHit(StartCircle, EndCircle);
+    if (Field)
+    {
+        const float Time = Hit ? Hit->Time : 1.0f;
+        Field->Strike(StartCircle, { std::lerp(StartCircle.X, EndCircle.X, Time),
+            std::lerp(StartCircle.Y, EndCircle.Y, Time), EndCircle.Radius });
+    }
     if (!Hit)
     {
         return false;
@@ -320,6 +327,9 @@ bool ProjectileManager::CheckProjectileCollision(
     const auto& Stats = CurrentProjectile.GetStats();
     if (Stats.AreaRadius <= 0.0f)
     {
+        // 직격 시 짧은 파편 연출만 남긴다. 폭발 판정과 지속 피해는 만들지 않는다.
+        Areas.push_back({ { std::lerp(StartCircle.X, EndCircle.X, Hit->Time),
+            std::lerp(StartCircle.Y, EndCircle.Y, Hit->Time), 24 }, 0, Stats.Source, false, 0.18f });
         EnemySystem.DamageEnemyAt(Hit->Index, Stats.Damage, Stats.Source);
         return true;
     }

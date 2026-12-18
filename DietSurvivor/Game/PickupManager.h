@@ -44,13 +44,16 @@ public:
     void StartRun(int BonusPercent = 0);
     void Drop(const FCircle& Body, int Experience);
     int Update(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd);
+    void Magnetize();
+    void AddGold(int Amount) { RunGold += Amount; }
+    void SetGoldRush(bool bActive) { bGoldRush = bActive; }
     bool SettleRun();
 
     std::span<const FPickup> GetPickups() const { return Pickups; }
     int GetRunGold() const { return RunGold; }
 
 private:
-    static constexpr int GoldChance = 20;           // 일반 적 처치마다 동전 한 개가 나올 확률(%)
+    static constexpr int GoldChance = 9;           // 일반 적 처치마다 동전 한 개가 나올 확률(%)
     static constexpr float MagnetRadius = 150.0f;   // 플레이어 중심에서 끌어당기기 시작하는 거리(px)
     static constexpr float MagnetSpeed = 680.0f;    // 구슬과 동전의 이동 속도(px/s)
 
@@ -59,5 +62,6 @@ private:
     int RunGold = 0;
     int GoldPercent = 0;
     int GoldRemainder = 0;     // 1골드 미만의 보너스를 누적해 다음 수거에 반영한다.
+    bool bGoldRush = false;
     bool bSettled = false;
 };

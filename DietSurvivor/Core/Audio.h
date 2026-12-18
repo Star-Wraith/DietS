@@ -12,14 +12,14 @@
  * 효과음의 종류를 구분한다. 같은 종류의 동시 요청은 한 채널로 합치고
  * 다른 종류의 소리는 배경 음악 위에 독립적으로 재생한다.
  */
-enum class ECue : std::size_t { Fire, Hit, Pickup, Upgrade, Victory, Defeat, Hover, Click, Count };
+enum class ECue : std::size_t { Fire, Hit, Pickup, Upgrade, Victory, Defeat, Hover, Click, Warning, Chest, Evolve, Count };
 
 /**
  * EMusicScene 열거형
  *
  * 메뉴와 전투에서 재생할 곡을 구분한다. 결과 화면에서는 두 곡 모두 멈춘다.
  */
-enum class EMusicScene { Menu, Stage, Result };
+enum class EMusicScene { Menu, Stage, Boss, Result };
 
 /**
  * Audio 클래스
@@ -63,6 +63,7 @@ private:
     IXAudio2MasteringVoice* Master = nullptr;
     FTrack MenuMusic;
     FTrack StageMusic;
+    FTrack BossMusic;
     std::array<FTrack, static_cast<std::size_t>(ECue::Count)> Sounds;
     bool bReady = false;
     int MusicVolume = 50;

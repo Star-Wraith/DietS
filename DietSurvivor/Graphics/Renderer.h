@@ -69,7 +69,8 @@ public:
     void DrawLine(float X1, float Y1, float X2, float Y2, float Width, UINT32 Color, float Alpha);
 
     // 현재 변환을 적용해 중심 좌표에 정사각형 스프라이트를 그린다.
-    void DrawSprite(ESprite Sprite, float X, float Y, float Size);
+    void DrawSprite(ESprite Sprite, float X, float Y, float Size, float Degrees = 0, float Opacity = 1);
+    void DrawRing(float X, float Y, float Radius, float Thickness, UINT32 Color, float Opacity);
 
     // 사각형 UI 출력
     void DrawUIRect(

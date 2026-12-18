@@ -23,6 +23,8 @@ struct FEnemyAttack
     float Y = 0.0f;
     float Angle = 0.0f;       // 첫 탄환이나 소환 위치의 기준 각도(라디안)
     int Count = 1;            // 한 번에 발사할 탄환 수 또는 소환할 적 수
+    float Spread = 0;
+    bool bIgnoresFreeze = false;
     bool bEnraged = false;    // 예고를 시작했을 때 보스가 2페이즈였는지 기록한다.
 
     // 원을 Count등분해 Index번째 방향과 소환 위치를 계산한다.
@@ -65,6 +67,16 @@ public:
     float GetHitFlash() const { return FlashTime / FlashDuration; }
     ESprite GetSprite() const { return Animation.GetFrame(); }
     EEnemyType GetType() const { return Type; }
+    void Promote(int Health);
+    void SetFormation(float Duration, float Direction, float Delay)
+    {
+        MarchTime = Duration;
+        MarchDirection = Direction;
+        Cooldown = Delay;
+    }
+    bool IsElite() const { return bElite; }
+    float JumpHeight() const;
+    void Freeze() { PreviousCircle = GetCollisionCircle(); }
     bool IsBoss() const { return Type == EEnemyType::Boss; }
     bool IsEnraged() const { return IsBoss() && HP <= MaxHP / 2; }
     const FEnemyAttack& GetWarning() const { return Warning; }
@@ -154,6 +166,9 @@ private:
     EEnemyType Type = EEnemyType::Burger;
     FCircle PreviousCircle{};
     int FormationSlot = 0;
+    float MarchTime = 0;  // 감자튀김과 피자는 일렬로 진입한 뒤 추적으로 전환한다.
+    float MarchDirection = 0;
+    bool bElite = false;
     bool bEntering = false;
     int PatternIndex = 0;
     float Cooldown = 0.0f;

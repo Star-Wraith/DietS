@@ -53,6 +53,11 @@ bool Application::UpdateControls(float DeltaTime)
         UpdateSlots();
         return true;
     }
+    if (Menu == EMenu::Codex)
+    {
+        if (Key(VK_ESCAPE) || Key('B') || Clicked(Layout::RecordsBack)) Menu = EMenu::None;
+        return true;
+    }
     if (Menu == EMenu::Records)
     {
         if (Key(VK_ESCAPE) || Key('H') || Clicked(Layout::RecordsBack)) Menu = EMenu::None;
@@ -76,6 +81,14 @@ bool Application::UpdateControls(float DeltaTime)
             else if (Key(VK_RETURN) || Clicked(Layout::Start)) StartRun();
             else if (Key('L') || Clicked(Layout::ChangeSlot)) ShowSlots();
             else if (Key('H') || Clicked(Layout::Records)) Menu = EMenu::Records;
+            else if (Key('B') || Clicked(Layout::Codex)) Menu = EMenu::Codex;
+            else if (Key('D') || Clicked(Layout::Difficulty))
+            {
+                Difficulty = (Difficulty + 1) % (Profile.DifficultyUnlocked + 1);
+                Notice = Profile.DifficultyUnlocked == 0 ? L"보통 클리어 시 어려움 해금!" :
+                    (Difficulty == 1 ? L"골드 +50%  ·  어려움 클리어 시 지옥 해금" :
+                    Difficulty == 2 ? L"지옥  ·  골드 +100%" : nullptr);
+            }
             else if (Key('G') || Clicked(Layout::Shop))
             {
                 Menu = EMenu::Shop;
@@ -181,7 +194,7 @@ void Application::UpdateMenu()
         Notice = nullptr;
         return;
     }
-    const std::size_t Count = bShop ? TrainingTable.size() : 9;
+    const std::size_t Count = bShop ? TrainingTable.size() : 10;
     if (DragRow < 0 && (Key(VK_UP) || Key('W') || Key(VK_DOWN) || Key('S')))
     {
         const bool bUp = Key(VK_UP) || Key('W');
@@ -346,7 +359,7 @@ void Application::UpdateSettings()
     auto& Next = PendingSettings;
     if (Mouse.bPressed)
     {
-        for (int I : { 2, 3 })
+        for (int I : { 2, 3, 7 })
             if (Layout::Volume(I).Track.Contains(Mouse.StartX, Mouse.StartY)) DragRow = I;
     }
     if (DragRow >= 0)
@@ -369,6 +382,7 @@ void Application::UpdateSettings()
         }
         if (Mouse.bClicked)
         {
+            if (DragRow == 7) Next.WeaponOpacity = PreviewValue;
             Next.Music = Music;
             Next.Effects = EffectsVolume;
             if (DragRow == 3) Sound.Play(ECue::Pickup);
@@ -378,10 +392,10 @@ void Application::UpdateSettings()
     }
 
     bool bActivate = InputSystem.IsKeyPressed(VK_RETURN);
-    for (int I = 0; I < 9; ++I)
+    for (int I = 0; I < 10; ++I)
     {
-        const auto Area = I == 7 ? Layout::Reset : (I == 8 ? Layout::Apply : Layout::Row(I));
-        if (I == 8 && Next == AppliedSettings) continue;
+        const auto Area = I == 8 ? Layout::Reset : (I == 9 ? Layout::Apply : Layout::Row(I));
+        if (I == 9 && Next == AppliedSettings) continue;
         if (Area.Hover(Mouse) && !Area.Contains(Mouse.LastX, Mouse.LastY)) SelectedRow = I;
         if (Clicked(Area))
         {
@@ -415,11 +429,14 @@ void Application::UpdateSettings()
     case 5: Next.bDamage = !Next.bDamage; break;
     case 6: Next.bShake = !Next.bShake; break;
     case 7:
+        Next.WeaponOpacity = std::clamp(Next.WeaponOpacity + Step, 0, 100);
+        break;
+    case 8:
         if (!bActivate) return;
         Next = {};
         PreviewAudio(true);
         break;
-    case 8:
+    case 9:
         if (bActivate) ApplySettings(false);
         break;
     }

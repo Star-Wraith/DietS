@@ -11,6 +11,7 @@
 #include <vector>
 
 class EnemyManager;
+class FieldItems;
 
 /**
  * FImpactArea 구조체
@@ -37,6 +38,7 @@ class ProjectileManager
 {
 public:
     void Initialize();
+    void SetField(FieldItems& Items) { Field = &Items; }
     void Update(float DeltaTime, EnemyManager& EnemySystem);
 
     bool SpawnProjectile(float StartX, float StartY, float TargetX, float TargetY,
@@ -83,6 +85,7 @@ private:
     // 최대 투사체 개수
     static constexpr std::size_t MaxProjectileCount = 100;
 
+    FieldItems* Field = nullptr; // 전투 중 Application이 소유하는 보급 상자 목록
     TObjectPool<Projectile> ProjectilePool;
     std::vector<FImpactArea> Areas;
 };

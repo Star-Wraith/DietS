@@ -38,7 +38,10 @@ public:
     bool IsEvolved(EUpgradeType Type) const;
 
     // 무작위 강화 선택지 생성
-    void GenerateChoices();
+    // 보물상자에서만 진화 후보를 열고, 일반 레벨업에서만 리롤을 허용한다.
+    void GenerateChoices(bool bChest = false);
+    bool CanReroll() const;
+    bool Reroll();
 
     // 현재 생성된 선택지 개수 반환
     std::size_t GetChoiceCount() const
@@ -68,6 +71,7 @@ private:
     static constexpr std::size_t MaxChoiceCount = 3;
 
     // 시작 시 복사한 상점 보너스는 카드 선택과 무관하게 이번 판 내내 유지한다.
+    bool bChestChoices = false;
     FUpgradeBonuses Permanent;
 
     // 강화 종류별 현재 레벨

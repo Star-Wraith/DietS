@@ -31,6 +31,7 @@ void Player::Initialize(
 
     // 성장 정보 초기화
     Level = 1;
+    bEnergy = false;
     Experience = 0;
     PendingUpgradeCount = 0;
 
@@ -340,7 +341,7 @@ void Player::Move(
 {
     // 현재 프레임의 이동 거리
     const float Distance =
-        MoveSpeed * DeltaTime;
+        MoveSpeed * (bEnergy ? 1.5f : 1.0f) * DeltaTime;
 
     // 플레이어 위치 갱신
     X += MoveDirection.X * Distance;
@@ -413,4 +414,9 @@ void Player::UpdateTimers(float DeltaTime)
         0.0f,
         HitInvincibleTimer - DeltaTime
         );
+}
+
+void Player::Heal(int Amount)
+{
+    if (!IsDead() && Amount > 0) HP = (std::min)(MaxHP, HP + Amount);
 }

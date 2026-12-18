@@ -6,6 +6,7 @@
 
 float FEnemyAttack::GetAngle(int Index) const
 {
+    if (Spread > 0) return Angle + (Index - (Count - 1) * 0.5f) * Spread;
     return Angle + 2.0f * std::numbers::pi_v<float> * Index / Count;
 }
 
@@ -37,6 +38,25 @@ void Enemy::Spawn(EEnemyType InType, float StartX, float StartY,
     Cooldown = 1.0f;
     bIsActive = true;
     UpdateAnimation(0.0f, EEnemyAttack::Idle);
+}
+
+// 풀에서 꺼낸 개체에만 정예 능력치를 적용하고 다음 Spawn에서 기본값으로 초기화한다.
+void Enemy::Promote(int Health)
+{
+    bElite = true;
+    CollisionRadius *= 2.6f;
+    MaxHP = HP = Health;
+    MoveSpeed = std::clamp(MoveSpeed, 115.0f, 180.0f);
+    const auto P = World::ResolveMove(GetCollisionCircle(), X, Y);
+    X = P.X;
+    Y = P.Y;
+    PreviousCircle = GetCollisionCircle();
+}
+
+float Enemy::JumpHeight() const
+{
+    return bElite && Type == EEnemyType::Chicken && DashTime > 0
+        ? 90.0f * std::sin(3.141593f * DashTime / 0.48f) : 0;
 }
 
 void Enemy::Despawn()
@@ -90,12 +110,28 @@ FEnemyAttack Enemy::UpdateBehavior(float DeltaTime, float TargetX, float TargetY
             Y < View.Y + InsetY || Y > View.Y + View.Height - InsetY;
         return {};
     }
+    if (MarchTime > 0)
+    {
+        MarchTime -= DeltaTime;
+        MoveTowardsTarget(DeltaTime, X, Y + MarchDirection * 500, MoveSpeed * 1.35f);
+        return {};
+    }
     if (DashTime > 0.0f)
     {
         const float Fraction = (std::min)(1.0f, DeltaTime / DashTime);
         X = std::lerp(X, DashX, Fraction);
         Y = std::lerp(Y, DashY, Fraction);
         DashTime -= DeltaTime;
+        if (DashTime <= 0 && bElite && (Type == EEnemyType::Cola || Type == EEnemyType::Chicken))
+        {
+            FEnemyAttack Burst;
+            Burst.X = X;
+            Burst.Y = Y;
+            Burst.Type = EEnemyAttack::Barrage;
+            Burst.bIgnoresFreeze = true;
+            Burst.Count = Type == EEnemyType::Cola ? 12 : 18;
+            return Burst;
+        }
         return {};
     }
     if (Warning.Type != EEnemyAttack::Idle)
@@ -114,13 +150,15 @@ FEnemyAttack Enemy::UpdateBehavior(float DeltaTime, float TargetX, float TargetY
             DashY = Attack.Y;
         }
         Cooldown = IsBoss() ? (IsEnraged() ? 1.15f : 2.1f) : 2.6f;
+        if (bElite && Type == EEnemyType::Fries && ++PatternIndex % 3 != 0) Cooldown = 0.1f;
+        if (bElite && Type == EEnemyType::Pizza) Cooldown = 0.7f;
         return Attack;
     }
 
     Cooldown -= DeltaTime;
     const float Distance = std::hypot(TargetX - X, TargetY - Y);
     if (bOnScreen && Cooldown <= 0.0f &&
-        (IsBoss() || (Type == EEnemyType::Cola && Distance < 400.0f) ||
+        (IsBoss() || bElite || (Type == EEnemyType::Cola && Distance < 400.0f) ||
             (Type == EEnemyType::Noodles && Distance < 490.0f)))
     {
         BeginWarning(TargetX, TargetY);
@@ -138,7 +176,7 @@ FEnemyAttack Enemy::UpdateBehavior(float DeltaTime, float TargetX, float TargetY
         TargetX += Offset;
         TargetY -= Offset * 0.5f;
     }
-    const float Speed = IsBoss() && !bOnScreen ? 550.0f : MoveSpeed;
+    const float Speed = (IsBoss() || bElite) && !bOnScreen ? 550.0f : MoveSpeed;
     MoveTowardsTarget(DeltaTime, TargetX, TargetY, Speed);
     return {};
 }
@@ -200,6 +238,7 @@ void Enemy::BeginWarning(float TargetX, float TargetY)
     Warning = {};
     Warning.X = X;
     Warning.Y = Y;
+    Warning.bIgnoresFreeze = bElite || IsBoss();
     Warning.bEnraged = IsEnraged();
     Warning.Angle = std::atan2(TargetY - Y, TargetX - X);
     WarningTime = IsEnraged() ? 0.65f : 0.9f;
@@ -212,6 +251,23 @@ void Enemy::BeginWarning(float TargetX, float TargetY)
         Warning.Type = Patterns[PatternIndex];
         PatternIndex = (PatternIndex + 1) % 3;
     }
+    else if (bElite)
+    {
+        WarningTime = Type == EEnemyType::Fries ? 0.44f : 0.75f;
+        if (Type == EEnemyType::Dumpling) Warning.Type = EEnemyAttack::Summon;
+        else if (Type == EEnemyType::Pizza)
+        {
+            Warning.Type = EEnemyAttack::Barrage;
+            Warning.Angle += 0.25f * PatternIndex++;
+        }
+        else if (Type == EEnemyType::Noodles)
+        {
+            Warning.Type = EEnemyAttack::Shot;
+            Warning.Count = 7;
+            Warning.Spread = 0.18f;
+        }
+        else Warning.Type = EEnemyAttack::Dash;
+    }
     else
     {
         Warning.Type = Type == EEnemyType::Cola ? EEnemyAttack::Dash : EEnemyAttack::Shot;
@@ -222,7 +278,8 @@ void Enemy::BeginWarning(float TargetX, float TargetY)
     {
     case EEnemyAttack::Dash:
     {
-        const float Length = IsBoss() ? 540.0f : 370.0f;
+        const float Length = bElite && Type == EEnemyType::Chicken
+            ? (std::min)(500.0f, std::hypot(TargetX - X, TargetY - Y)) : IsBoss() ? 540.0f : 370.0f;
         // 돌진은 카메라 경계가 아닌 나무와 월드 경계에서 멈춘다.
         const auto End = World::DashEnd(GetCollisionCircle(),
             X + Length * std::cos(Warning.Angle), Y + Length * std::sin(Warning.Angle));
@@ -263,7 +320,7 @@ bool Enemy::TakeDamage(int Damage)
     }
 
     FlashTime = FlashDuration;
-    if (!IsBoss() && Warning.Type == EEnemyAttack::Idle && DashTime <= 0.0f)
+    if (!IsBoss() && !bElite && Warning.Type == EEnemyAttack::Idle && DashTime <= 0.0f)
     {
         KnockTime = KnockDuration;
     }

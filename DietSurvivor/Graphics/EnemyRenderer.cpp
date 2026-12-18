@@ -29,7 +29,7 @@ void EnemyRenderer::DrawEnemies(SpriteRenderer& Drawer, const Texture& Atlas,
         const float Size = R * 2.3f;
         if (View.Contains(X, Y, Size * 0.5f))
         {
-            Drawer.Draw(Atlas, Target.GetSprite(), X - View.X, Y - View.Y,
+            Drawer.Draw(Atlas, Target.GetSprite(), X - View.X, Y - View.Y - Target.JumpHeight(),
                 Size, Size, 0.0f, false, Target.GetHitFlash());
         }
     }
@@ -44,6 +44,11 @@ void EnemyRenderer::DrawEnemies(SpriteRenderer& Drawer, const Texture& Atlas,
 void EnemyRenderer::DrawShadow(Renderer& Canvas, const Enemy& Target)
 {
     const auto [X, Y, R] = Target.GetCollisionCircle();
+    if (Target.IsElite())
+    {
+        Canvas.DrawCircle(X, Y, R * 1.2f, 0xFFB125, 0.33f);
+        Canvas.DrawCircle(X, Y, R * 1.09f, 0xFFF3AC, 0.33f);
+    }
     if (Target.IsEnraged())
     {
         Canvas.DrawCircle(X, Y, R * 1.2f, 0xFF2947, 0.55f);

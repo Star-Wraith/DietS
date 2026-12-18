@@ -48,6 +48,8 @@ public:
     bool TakeDamage(int Damage);
 
     // 플레이어 경험치 획득 및 레벨업 처리
+    void SetEnergy(bool bActive) { bEnergy = bActive; }
+    void Heal(int Amount);
     void AddExperience(int Amount);
 
     // 강화 선택 기회 1회 소비
@@ -82,8 +84,9 @@ public:
     // 다음 레벨업에 필요한 경험치 반환
     int GetRequiredExperience() const
     {
-        return BaseRequiredExperience +
-            (Level - 1) * ExperienceIncrease;
+        // 첫 다섯 단계는 30씩 늘리고 이후 대량 웨이브에서는 증가폭도 점차 키운다.
+        const int Extra = Level > 5 ? Level - 5 : 0;
+        return BaseRequiredExperience + (Level - 1) * ExperienceIncrease + 4 * Extra * Extra;
     }
 
     // 남은 강화 선택 횟수 반환
@@ -232,7 +235,7 @@ private:
     static constexpr int BaseRequiredExperience = 30;
 
     // 레벨당 필요 경험치 증가량
-    static constexpr int ExperienceIncrease = 10;
+    static constexpr int ExperienceIncrease = 30;
 
     // 피격 후 무적 지속 시간
     static constexpr float HitInvincibleTime = 1.0f;
@@ -273,6 +276,8 @@ private:
 
     // 현재 플레이어 레벨
     int Level = 1;
+
+    bool bEnergy = false; // 에너지 드링크는 구르기가 아닌 걷기 속도에만 적용한다.
 
     // 현재 보유 경험치
     int Experience = 0;
