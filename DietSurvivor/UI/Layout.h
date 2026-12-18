@@ -12,6 +12,7 @@ namespace Layout
     inline constexpr Button Shop{ 708, 321, 384, 53 };
     inline constexpr Button Options{ 708, 391, 384, 53 };
     inline constexpr Button Quit{ 708, 461, 384, 49 };
+    inline constexpr Button Refund{ 615, 557, 228, 45 };
     inline constexpr Button ShopBack{ 862, 557, 175, 45 };
     inline constexpr Button Resume{ 194, 213, 370, 52 };
     inline constexpr Button PauseOptions{ 194, 282, 370, 52 };
@@ -36,8 +37,8 @@ namespace Layout
     inline constexpr Button Cancel{ 372, 414, 251, 54 };
     inline constexpr Button Confirm{ 657, 414, 251, 54 };
 
-    inline Button Row(int Index) { return { 232, 130 + 53.0f * Index, 816, 52 }; }
-    inline Slider Volume(int Index) { return { { 598, Row(Index).Y, 335, 52 } }; }
+    inline Button Row(int Index) { return { 232, 130 + 47.0f * Index, 816, 46 }; }
+    inline Slider Volume(int Index) { return { { 598, Row(Index).Y, 335, 46 } }; }
     inline Button Training(std::size_t Index) { return { 226, 121 + 54.0f * Index, 828, 51 }; }
     inline Button Gear(std::size_t Index)
     {

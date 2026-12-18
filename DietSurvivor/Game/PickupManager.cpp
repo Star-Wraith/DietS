@@ -29,8 +29,25 @@ void PickupManager::Drop(const FCircle& Body, int Experience)
         // 두 그림이 겹치지 않게 동전을 옆에 놓고 월드 경계와 나무 안쪽을 피한다.
         const float Offset = Body.X > World::Size - 30.0f ? -22.0f : 22.0f;
         const auto Coin = World::ResolveMove({ Body.X, Body.Y, 9.0f }, Body.X + Offset, Body.Y);
-        Pickups.push_back({ Coin, EPickupType::Gold, 1 });
+        DropGold(Coin, 1);
     }
+}
+
+void PickupManager::DropGold(FCircle Body, int Amount)
+{
+    if (bSettled || Amount <= 0) return;
+    Body.Radius = 9.0f;
+    Pickups.push_back({ Body, EPickupType::Gold, Amount });
+}
+
+void PickupManager::AddGold(int Amount)
+{
+    if (bSettled || Amount <= 0) return;
+    // 묶음 골드와 1골드 동전의 합계가 같도록 소수 부분은 판이 끝날 때까지 이월한다.
+    Amount *= bGoldRush ? 3 : 1;
+    GoldRemainder += Amount * GoldPercent;
+    RunGold += Amount + GoldRemainder / 100;
+    GoldRemainder %= 100;
 }
 
 int PickupManager::Update(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd)
@@ -65,10 +82,7 @@ int PickupManager::Update(float DeltaTime, const FCircle& PlayerStart, const FCi
         }
         else
         {
-            const int Amount = Item.Amount * (bGoldRush ? 3 : 1);
-            GoldRemainder += Amount * GoldPercent;
-            RunGold += Amount + GoldRemainder / 100;
-            GoldRemainder %= 100;
+            AddGold(Item.Amount);
         }
         // 뒤에서부터 순회하므로 마지막 원소를 옮겨도 같은 프레임에 두 번 처리되지 않는다.
         Item = Pickups.back();

@@ -136,6 +136,13 @@ int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerS
             EnemyPool.ReleaseAt(Index - 1);
         }
     }
+    // 독으로 사망한 적도 동일한 처치 이벤트를 남긴다. 풀에서 제거되므로 역순으로 순회한다.
+    for (std::size_t I = GetEnemyCount(); I > 0; --I)
+    {
+        const int Poison = EnemyPool.GetActiveObject(I - 1).TickPoison(DeltaTime);
+        if (Poison > 0) DamageEnemyAt(I - 1, Poison, EUpgradeType::Syringe);
+    }
+    if (bBossDefeated) return 0;
     UpdateWave(DeltaTime, Seconds, View);
 
     // 소환된 적은 다음 프레임부터 행동한다.
@@ -145,7 +152,7 @@ int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerS
         auto& Current = EnemyPool.GetActiveObject(Index);
         if (bFrozen && !Current.IsBoss() && !Current.IsElite())
         {
-            Current.Freeze();
+            Current.Freeze(DeltaTime);
             continue;
         }
         const auto Attack = Current.Update(DeltaTime, PlayerEnd.X, PlayerEnd.Y, View);
@@ -164,7 +171,7 @@ int EnemyManager::GetContactDamage(const FCircle& PlayerStart, const FCircle& Pl
     for (std::size_t Index = 0; Index < GetEnemyCount(); ++Index)
     {
         const auto& Current = GetActiveEnemy(Index);
-        if ((bFrozen && !Current.IsElite() && !Current.IsBoss()) || Current.JumpHeight() > 10) continue;
+        if ((bFrozen && !Current.IsElite() && !Current.IsBoss()) || Current.IsStunned() || Current.JumpHeight() > 10) continue;
         if (CrossesPlayer(Current.GetPreviousCircle(), Current.GetCollisionCircle(), PlayerStart, PlayerEnd))
         {
             Damage = (std::max)(Damage, EnemyData::Get(Current.GetType()).ContactDamage);
@@ -299,7 +306,7 @@ std::optional<FEnemyHit> EnemyManager::FindFirstHit(
     return FEnemyHit{ *HitActiveIndex, EarliestHitTime };
 }
 
-void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Source)
+void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Source, FHitContext Hit)
 {
     Enemy& Target = EnemyPool.GetActiveObject(Index);
     const int PreviousHP = Target.GetHP();
@@ -309,6 +316,7 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Sou
         return;
     }
 
+    if (!Target.IsDead()) Target.ApplyHit(Hit);
     constexpr int HeavyDamage = 25;
     const int Reward = Target.IsDead() ? EnemyData::Get(Target.GetType()).Experience : 0;
     Hits.push_back({ Target.GetCollisionCircle(), PreviousHP - Target.GetHP(),
@@ -325,19 +333,36 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Sou
     }
 }
 
-void EnemyManager::DamageArea(const FCircle& Area, int Damage, EUpgradeType Source)
+void EnemyManager::DamageArea(const FCircle& Area, int Damage, EUpgradeType Source,
+    bool bEvolved, bool bSecond, unsigned int WaveId)
 {
     // 뒤에서부터 처리하면 사망한 자리에 이미 검사한 적이 들어온다.
     for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
     {
         if (Collision::Intersects(Area, GetActiveEnemy(Index - 1).GetCollisionCircle()))
         {
-            DamageEnemyAt(Index - 1, Damage, Source);
+            auto& Target = EnemyPool.GetActiveObject(Index - 1);
+            if (WaveId && !Target.MarkWave(WaveId)) continue;
+            FHitContext Hit{ Target.GetX() - Area.X, Target.GetY() - Area.Y };
+            if (Source == EUpgradeType::Vitamin)
+            {
+                Hit.Push = bEvolved ? 100.0f : 70.0f;
+                if (bSecond) Hit.Stun = 1;
+            }
+            else if (Source == EUpgradeType::Broccoli)
+            {
+                Hit.Push = bEvolved ? 10.0f : 5.0f;
+                if (bEvolved) Hit.Slow = 0.45f;
+            }
+            else if (Source == EUpgradeType::Tomato) Hit.Push = bEvolved ? 25.0f : 16.0f;
+            else if (Source == EUpgradeType::Cabbage) Hit.Push = 85;
+            DamageEnemyAt(Index - 1, Damage, Source, Hit);
         }
     }
 }
 
-void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, EUpgradeType Source)
+void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, EUpgradeType Source,
+    bool bEvolved, FCircle Origin, float Interval)
 {
     for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
     {
@@ -346,7 +371,16 @@ void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, E
         {
             if (Collision::SweepCircle(Path.Start, Path.End, Circle))
             {
-                DamageEnemyAt(Index - 1, Damage, Source);
+                if (Source == EUpgradeType::Cabbage && !EnemyPool.GetActiveObject(Index - 1).TouchLeaf(Interval)) break;
+                FHitContext Hit{ Path.End.X - Path.Start.X, Path.End.Y - Path.Start.Y };
+                if (Source == EUpgradeType::Cabbage)
+                    Hit = { Circle.X - Origin.X, Circle.Y - Origin.Y, bEvolved ? 85.0f : 55.0f };
+                else if (Source == EUpgradeType::Syringe)
+                {
+                    Hit.Push = bEvolved ? 30.0f : 20.0f;
+                    if (bEvolved) Hit.Poison = (std::max)(1, Damage / 4);
+                }
+                DamageEnemyAt(Index - 1, Damage, Source, Hit);
                 break; // 분열 지점에 겹쳐도 한 발당 한 번만 피격
             }
         }

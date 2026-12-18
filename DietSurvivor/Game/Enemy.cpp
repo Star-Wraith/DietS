@@ -73,22 +73,21 @@ FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, const 
     }
     PreviousCircle = GetCollisionCircle();
     FlashTime = (std::max)(0.0f, FlashTime - DeltaTime);
-    if (KnockTime > 0.0f)
+    KnockCooldown -= DeltaTime;
+    LeafDelay -= DeltaTime;
+    SlowTime -= DeltaTime;
+    const float Blocked = (std::max)(StunTime, KnockTime);
+    StunTime -= DeltaTime;
+    if (KnockTime > 0)
     {
-        // 공격 예고와 돌진은 이미 정한 경로를 지킨다. 일반 이동 중에만 바깥으로 최대 16px 민다.
-        const float DX = X - TargetX;
-        const float DY = Y - TargetY;
-        const float Distance = std::hypot(DX, DY);
-        if (Distance > 0.0f && Warning.Type == EEnemyAttack::Idle && DashTime <= 0.0f)
-        {
-            const float Step = 16.0f * (std::min)(DeltaTime, KnockTime) / KnockDuration;
-            const auto End = World::ResolveMove(GetCollisionCircle(),
-                X + DX / Distance * Step, Y + DY / Distance * Step);
-            X = End.X;
-            Y = End.Y;
-        }
-        KnockTime = (std::max)(0.0f, KnockTime - DeltaTime);
+        const float Step = (std::min)(DeltaTime, KnockTime) / KnockDuration;
+        const auto End = World::ResolveMove(GetCollisionCircle(), X + KnockX * Step, Y + KnockY * Step);
+        X = End.X;
+        Y = End.Y;
+        KnockTime -= DeltaTime;
     }
+    if (Blocked >= DeltaTime) return {};
+    DeltaTime -= (std::max)(0.0f, Blocked);
     const auto Attack = UpdateBehavior(DeltaTime, TargetX, TargetY, View);
     UpdateAnimation(DeltaTime, Attack.Type);
     return Attack;
@@ -113,7 +112,7 @@ FEnemyAttack Enemy::UpdateBehavior(float DeltaTime, float TargetX, float TargetY
     if (MarchTime > 0)
     {
         MarchTime -= DeltaTime;
-        MoveTowardsTarget(DeltaTime, X, Y + MarchDirection * 500, MoveSpeed * 1.35f);
+        MoveTowardsTarget(DeltaTime, X, Y + MarchDirection * 500, MoveSpeed * 1.35f * (IsSlowed() ? 0.6f : 1.0f));
         return {};
     }
     if (DashTime > 0.0f)
@@ -176,7 +175,7 @@ FEnemyAttack Enemy::UpdateBehavior(float DeltaTime, float TargetX, float TargetY
         TargetX += Offset;
         TargetY -= Offset * 0.5f;
     }
-    const float Speed = (IsBoss() || bElite) && !bOnScreen ? 550.0f : MoveSpeed;
+    const float Speed = (IsBoss() || bElite) && !bOnScreen ? 550.0f : MoveSpeed * (IsSlowed() ? 0.6f : 1.0f);
     MoveTowardsTarget(DeltaTime, TargetX, TargetY, Speed);
     return {};
 }
@@ -298,7 +297,44 @@ void Enemy::BeginWarning(float TargetX, float TargetY)
     }
 }
 
-// 적 데미지 처리
+// 밀림과 상태 효과를 처리하되 보스의 이동과 공격 패턴은 유지한다.
+void Enemy::ApplyHit(const FHitContext& Hit)
+{
+    if (Hit.Poison > 0)
+    {
+        // 재명중해도 다음 독 피해 시각은 미루지 않는다.
+        if (!IsPoisoned()) NextTick = 1;
+        TicksLeft = 3;
+        PoisonDamage = Hit.Poison;
+    }
+    if (IsBoss()) return;
+    SlowTime = (std::max)(SlowTime, Hit.Slow);
+    if (Warning.Type != EEnemyAttack::Idle || DashTime > 0) return;
+    if (!bElite) StunTime = (std::max)(StunTime, Hit.Stun);
+    if (Hit.Push <= 0 || KnockCooldown > 0.00001f) return;
+    const float Scale = bElite ? 0.2f : Type == EEnemyType::Pizza ? 0.6f :
+        Type == EEnemyType::Chicken ? 0.5f : 1.0f;
+    const float Length = std::hypot(Hit.DX, Hit.DY);
+    KnockX = (Length > 0 ? Hit.DX / Length : 0) * Hit.Push * Scale;
+    KnockY = (Length > 0 ? Hit.DY / Length : 1) * Hit.Push * Scale;
+    KnockTime = KnockDuration;
+    KnockCooldown = 0.2f;
+}
+
+int Enemy::TickPoison(float DeltaTime)
+{
+    if (!IsPoisoned()) return 0;
+    NextTick -= DeltaTime;
+    int Damage = 0;
+    while (TicksLeft > 0 && NextTick <= 0.00001f)
+    {
+        Damage += PoisonDamage;
+        --TicksLeft;
+        NextTick += 1;
+    }
+    return Damage;
+}
+
 bool Enemy::TakeDamage(int Damage)
 {
     // 비활성화 상태 검사
@@ -320,10 +356,6 @@ bool Enemy::TakeDamage(int Damage)
     }
 
     FlashTime = FlashDuration;
-    if (!IsBoss() && !bElite && Warning.Type == EEnemyAttack::Idle && DashTime <= 0.0f)
-    {
-        KnockTime = KnockDuration;
-    }
 
     // 적 체력 감소
     HP = (std::max)(

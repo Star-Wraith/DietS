@@ -12,7 +12,7 @@
  * 효과음의 종류를 구분한다. 같은 종류의 동시 요청은 한 채널로 합치고
  * 다른 종류의 소리는 배경 음악 위에 독립적으로 재생한다.
  */
-enum class ECue : std::size_t { Fire, Hit, Pickup, Upgrade, Victory, Defeat, Hover, Click, Warning, Chest, Evolve, Count };
+enum class ECue : std::size_t { Fire, Hit, Pickup, Upgrade, Victory, Defeat, Hover, Click, Warning, Chest, Evolve, RollReady, Break, Typhoon, Count };
 
 /**
  * EMusicScene 열거형

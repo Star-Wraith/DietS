@@ -32,6 +32,17 @@ struct FEnemyAttack
     FCircle GetSummonPoint(int Index) const;
 };
 
+/// 한 번의 타격이 남기는 밀림 방향과 상태 효과. 피해량 계산과 별개로 적용한다.
+struct FHitContext
+{
+    float DX = 0;
+    float DY = 0;
+    float Push = 0;
+    float Stun = 0;
+    float Slow = 0;
+    int Poison = 0;
+};
+
 /**
  * Enemy 클래스
  *
@@ -61,6 +72,24 @@ public:
 
     // 적 데미지 처리
     // 실제 데미지가 적용되면 true 반환
+    void ApplyHit(const FHitContext& Hit);
+    int TickPoison(float DeltaTime);
+    bool IsStunned() const { return StunTime > 0; }
+    bool IsSlowed() const { return SlowTime > 0; }
+    bool IsPoisoned() const { return TicksLeft > 0; }
+    // 세 잎이 동시에 닿아도 적 하나에는 공격 간격당 한 번만 적용한다.
+    bool TouchLeaf(float Interval)
+    {
+        if (LeafDelay > 0.00001f) return false;
+        LeafDelay = Interval;
+        return true;
+    }
+    bool MarkWave(unsigned int Id)
+    {
+        if (Id == LastWave) return false;
+        LastWave = Id;
+        return true;
+    }
     bool TakeDamage(int Damage);
 
     // 1에서 0으로 줄어드는 밝기. 픽셀 셰이더에서 흰색을 섞을 때 사용한다.
@@ -76,7 +105,13 @@ public:
     }
     bool IsElite() const { return bElite; }
     float JumpHeight() const;
-    void Freeze() { PreviousCircle = GetCollisionCircle(); }
+    void Freeze(float DeltaTime)
+    {
+        PreviousCircle = GetCollisionCircle();
+        // 시간 정지 중에도 무기별 재타격과 피격 표시 시간은 흐른다.
+        LeafDelay -= DeltaTime;
+        FlashTime = FlashTime > DeltaTime ? FlashTime - DeltaTime : 0;
+    }
     bool IsBoss() const { return Type == EEnemyType::Boss; }
     bool IsEnraged() const { return IsBoss() && HP <= MaxHP / 2; }
     const FEnemyAttack& GetWarning() const { return Warning; }
@@ -149,7 +184,17 @@ private:
     static constexpr float FlashDuration = 0.11f;
     static constexpr float KnockDuration = 0.10f;
     float FlashTime = 0.0f;     // 피격 강조가 사라질 때까지 남은 시간(초)
-    float KnockTime = 0.0f;     // 밀려나는 동안에도 공격 쿨타임과 이동은 계속 갱신된다.
+    float LeafDelay = 0;
+    float KnockX = 0;
+    float KnockY = 0;
+    float KnockCooldown = 0;
+    float StunTime = 0;
+    float SlowTime = 0;
+    float NextTick = 0;
+    int PoisonDamage = 0;
+    int TicksLeft = 0;
+    unsigned int LastWave = 0;
+    float KnockTime = 0.0f;     // 밀리는 동안 일반 이동과 공격 대기 시간은 멈춘다.
 
     SpriteAnimation Animation;   // 풀에서 꺼낼 때 Spawn이 이전 개체의 재생 위치를 지운다.
 

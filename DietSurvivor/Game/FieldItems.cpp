@@ -6,6 +6,7 @@ void FieldItems::Reset()
 {
     Times.fill(0);
     Crates.clear();
+    Breaks.clear();
     Drops.clear();
     DropDelay = 5;
     CrateDelay = 0;
@@ -14,6 +15,8 @@ void FieldItems::Reset()
 void FieldItems::Update(float DeltaTime, const FCircle& Player)
 {
     for (auto& Remaining : Times) Remaining = (std::max)(0.0f, Remaining - DeltaTime);
+    for (auto& Event : Breaks) Event.Age += DeltaTime;
+    std::erase_if(Breaks, [](const FPropBreak& Event) { return Event.Age >= 0.4f; });
     DropDelay -= DeltaTime;
     CrateDelay -= DeltaTime;
     if (CrateDelay > 0) return;
@@ -33,10 +36,21 @@ void FieldItems::Update(float DeltaTime, const FCircle& Player)
     }
 }
 
-void FieldItems::Scatter(FCircle Body)
+EProp FieldItems::StyleAt(float X, float Y)
+{
+    return static_cast<EProp>((static_cast<int>(X) + 3 * static_cast<int>(Y)) % 5);
+}
+
+void FieldItems::Scatter(FCircle Body, EFieldItem First, EFieldItem Second)
 {
     Body.Radius = 16;
-    int Roll = std::uniform_int_distribution<int>(1, 100)(Random);
+    // 특화 보상은 기본 가중치 100에 40을 추가한다. 적 처치 시엔 기본 표만 사용한다.
+    int Roll = std::uniform_int_distribution<int>(1, First == EFieldItem::Count ? 100 : 140)(Random);
+    if (Roll > 100)
+    {
+        Drops.push_back({ Body, Roll > 120 && Second != EFieldItem::Count ? Second : First });
+        return;
+    }
     for (std::size_t I = 0; I < FieldTable.size(); ++I)
         if ((Roll -= FieldTable[I].Weight) <= 0)
         {
@@ -60,7 +74,28 @@ void FieldItems::Strike(const FCircle& Start, const FCircle& End)
     std::erase_if(Crates, [&](const FCircle& Body)
     {
         if (!Collision::SweepCircle(Start, End, Body)) return false;
-        Scatter(Body);
+        // 기물별로 빈 기물, 골드, 특수 아이템을 한 번만 추첨한다.
+        struct FPropLoot
+        {
+            int Empty;
+            int Gold;
+            EFieldItem First;
+            EFieldItem Second = EFieldItem::Count;
+        };
+        static constexpr FPropLoot Table[] = {
+            { 50, 30, EFieldItem::Magnet, EFieldItem::Gold },
+            { 65, 25, EFieldItem::Bomb },
+            { 30, 25, EFieldItem::Energy },
+            { 40, 20, EFieldItem::Heal },
+            { 20, 30, EFieldItem::Power, EFieldItem::Shield }
+        };
+        const auto Type = StyleAt(Body.X, Body.Y);
+        const auto& Rule = Table[static_cast<std::size_t>(Type)];
+        const int Roll = std::uniform_int_distribution<int>(1, 100)(Random);
+        int Coins = 0;
+        if (Roll > Rule.Empty + Rule.Gold) Scatter(Body, Rule.First, Rule.Second);
+        else if (Roll > Rule.Empty) Coins = std::uniform_int_distribution<int>(3, 10)(Random);
+        Breaks.push_back({ Body, Type, Coins });
         return true;
     });
 }

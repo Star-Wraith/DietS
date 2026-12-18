@@ -153,6 +153,9 @@ bool Audio::Initialize()
     Build(ECue::Warning, Rate / 8, { 60, 54, 60, 54 });
     Build(ECue::Chest, Rate / 9, { 60, 64, 67, 72, 76, 79, 84 });
     Build(ECue::Evolve, Rate / 12, { 67, 72, 76, 79, 84, 88, 91, 96 });
+    Build(ECue::RollReady, Rate / 28, { 79, 86 });
+    Build(ECue::Break, Rate / 38, { 54, 39, 46, 32 });
+    Build(ECue::Typhoon, Rate / 22, { 51, 58, 65, 70, 77, 82 });
     Build(ECue::Hover, Rate / 25, { 69 });
     Build(ECue::Click, Rate / 24, { 74, 81 });
     for (auto& Track : Sounds)

@@ -11,8 +11,8 @@
 namespace
 {
     using Path = std::filesystem::path;
-    constexpr auto SlotHeader = "DietSurvivorSlot 2";
-    constexpr auto SettingsHeader = "DietSurvivorSettings 2";
+    constexpr auto SlotHeader = "DietSurvivorSlot 3";
+    constexpr auto SettingsHeader = "DietSurvivorSettings 3";
 
     // 우발적인 파일 손상을 감지하는 FNV-1a 체크섬이다.
     std::uint32_t Checksum(const std::string& Text)
@@ -47,7 +47,7 @@ namespace
         return false;
     }
 
-    ESlotState Read(const Path& File, std::string_view Expected, std::string& Body, bool* VersionOne = nullptr)
+    ESlotState Read(const Path& File, std::string_view Expected, std::string& Body, int& Version)
     {
         if (Absent(File)) return ESlotState::Empty;
         std::error_code Error;
@@ -58,13 +58,11 @@ namespace
         std::string Header;
         std::getline(Input, Header);
         if (Header.ends_with('\r')) Header.pop_back();
-        if (VersionOne)
-        {
-            *VersionOne = (Expected == SlotHeader && Header == "DietSurvivorSlot 1") ||
-                (Expected == SettingsHeader && Header == "DietSurvivorSettings 1") ||
-                (Expected == "DietSurvivor 2" && Header == "DietSurvivor 1");
-        }
-        if (Header != Expected && !(VersionOne && *VersionOne))
+        // 같은 종류의 파일만 이전하며 알 수 없는 상위 버전은 보존한다.
+        const auto Prefix = Expected.substr(0, Expected.size() - 1);
+        Version = Header.empty() ? 0 : Header.back() - '0';
+        if (Header.size() != Expected.size() || !Header.starts_with(Prefix)
+            || Version < 1 || Version > Expected.back() - '0')
         {
             // 인식할 수 있는 다른 버전은 손상으로 취급하거나 자동 교체하지 않는다.
             return Header.starts_with("DietSurvivor") ? ESlotState::Unavailable : ESlotState::Damaged;
@@ -92,20 +90,34 @@ namespace
             && Options.Resolution >= 0 && Options.Resolution < static_cast<int>(FSettings::Widths.size());
     }
 
-    bool DecodeProfile(std::istream& Input, FProfile& P, FSettings* Legacy = nullptr, bool bVersionOne = false)
+    bool DecodeProfile(std::istream& Input, FProfile& P, FSettings* Legacy = nullptr, int Version = 3)
     {
         if (!(Input >> P.Gold >> P.BestSeconds >> P.BestKills)
             || P.Gold < 0 || P.BestSeconds < 0 || P.BestKills < 0) return false;
-        if (Legacy && !DecodeOptions(Input, *Legacy, bVersionOne)) return false;
+        if (Legacy && !DecodeOptions(Input, *Legacy, Version == 1)) return false;
         for (std::size_t I = 0; I < static_cast<std::size_t>(ETraining::Reroll); ++I)
         {
             auto& Level = P.Levels[I];
             if (!(Input >> Level) || Level < 0 || Level > TrainingTable[I].MaxLevel) return false;
         }
+        // v1/v2는 구매액을 저장하지 않아 당시의 단계별 가격을 합산한다.
+        const auto TrainingCost = [&](bool bPrevious)
+        {
+            constexpr int Old[] = { 15, 25, 25, 15, 20, 20, 120, 80 };
+            static_assert(std::size(Old) == TrainingTable.size());
+            int Cost = 0;
+            for (std::size_t I = 0; I < P.Levels.size(); ++I)
+            {
+                const int N = P.Levels[I];
+                Cost += (bPrevious ? Old[I] : TrainingTable[I].BasePrice) * N * (N + 1) / 2;
+            }
+            return Cost;
+        };
         if (Legacy)
         {
             // 구버전에 없던 누적 통계는 이전 시점 이후부터 집계한다.
             P.Name = L"러너1";
+            P.TrainingSpent = TrainingCost(true);
             return (Input >> std::ws).eof();
         }
 
@@ -125,7 +137,7 @@ namespace
                 return false;
             P.Name.push_back(static_cast<wchar_t>(Code));
         }
-        if (!bVersionOne)
+        if (Version >= 2)
         {
             int& Reroll = P.Levels[static_cast<std::size_t>(ETraining::Reroll)];
             if (!(Input >> Reroll >> P.DifficultyUnlocked >> P.Discovered)
@@ -134,6 +146,9 @@ namespace
                 || P.Discovered >= (1u << UpgradeData::WeaponCount)) return false;
         }
         else if (P.Wins > 0) P.DifficultyUnlocked = 1;
+        if (Version < 3) P.TrainingSpent = TrainingCost(true);
+        else if (!(Input >> P.TrainingSpent >> P.BestCombo) || P.BestCombo < 0
+            || P.TrainingSpent < TrainingCost(true) || P.TrainingSpent > TrainingCost(false)) return false;
         return (Input >> std::ws).eof();
     }
 
@@ -148,19 +163,20 @@ namespace
             << ' ' << P.Losses << ' ' << P.TotalKills << ' ' << P.TotalGold << ' ' << P.FastestWin
             << ' ' << P.Name.size();
         for (wchar_t Ch : P.Name) Values << ' ' << static_cast<int>(Ch);
-        Values << ' ' << P.RerollsUnlocked() << ' ' << P.DifficultyUnlocked << ' ' << P.Discovered;
+        Values << ' ' << P.RerollsUnlocked() << ' ' << P.DifficultyUnlocked << ' ' << P.Discovered
+            << ' ' << P.TrainingSpent << ' ' << P.BestCombo;
         return Values.str();
     }
 
     ESlotState ReadProfile(const Path& File, FProfile& Profile, std::string& Body)
     {
-        bool bOld = false;
-        const auto Status = Read(File, SlotHeader, Body, &bOld);
+        int Version = 0;
+        const auto Status = Read(File, SlotHeader, Body, Version);
         if (Status != ESlotState::Ready) return Status;
         std::istringstream Input(Body);
         FProfile Candidate;
-        if (!DecodeProfile(Input, Candidate, nullptr, bOld)) return ESlotState::Damaged;
-        if (bOld) Body = Encode(Candidate);
+        if (!DecodeProfile(Input, Candidate, nullptr, Version)) return ESlotState::Damaged;
+        if (Version < 3) Body = Encode(Candidate);
         Profile = Candidate;
         return ESlotState::Ready;
     }
@@ -184,8 +200,18 @@ bool FProfile::Purchase(std::size_t Index)
     {
         return false;
     }
+    TrainingSpent += Price(Index);
     Gold -= Price(Index);
     ++Levels[Index];
+    return true;
+}
+
+bool FProfile::RefundTraining()
+{
+    if (TrainingSpent <= 0 || Gold > INT_MAX - TrainingSpent) return false;
+    Gold += TrainingSpent;
+    Levels.fill(0);
+    TrainingSpent = 0;
     return true;
 }
 
@@ -235,14 +261,15 @@ bool ProfileStore::Initialize(const Path& LegacyFile, FSettings& Settings)
     };
     const auto OptionsFile = Root / L"Settings.sav";
     std::string Body;
-    bool bOldOptions = false;
-    auto Status = Read(OptionsFile, SettingsHeader, Body, &bOldOptions);
+    int OptionsVersion = 0;
+    auto Status = Read(OptionsFile, SettingsHeader, Body, OptionsVersion);
     if (Status == ESlotState::Ready)
     {
         FSettings Loaded;
         std::istringstream Input(Body);
         if (DecodeOptions(Input, Loaded, false) &&
-            (bOldOptions || ((Input >> Loaded.WeaponOpacity) && Loaded.WeaponOpacity >= 0 && Loaded.WeaponOpacity <= 100))
+            (OptionsVersion == 1 || ((Input >> Loaded.WeaponOpacity) && Loaded.WeaponOpacity >= 0 && Loaded.WeaponOpacity <= 100))
+            && (OptionsVersion < 3 || (Input >> Loaded.bDamageWarning))
             && (Input >> std::ws).eof()) Settings = Loaded;
         else Status = ESlotState::Damaged;
     }
@@ -253,15 +280,15 @@ bool ProfileStore::Initialize(const Path& LegacyFile, FSettings& Settings)
         Status = ESlotState::Empty;
     }
 
-    bool bVersionOne = false;
-    const auto LegacyStatus = Read(LegacyFile, "DietSurvivor 2", Body, &bVersionOne);
+    int LegacyVersion = 0;
+    const auto LegacyStatus = Read(LegacyFile, "DietSurvivor 2", Body, LegacyVersion);
     if (LegacyStatus == ESlotState::Empty) return true;
     if (LegacyStatus == ESlotState::Damaged) return Preserve(LegacyFile);
     if (LegacyStatus != ESlotState::Ready) return false;
     FProfile Old;
     FSettings Options;
     std::istringstream Input(Body);
-    if (!DecodeProfile(Input, Old, &Options, bVersionOne)) return Preserve(LegacyFile);
+    if (!DecodeProfile(Input, Old, &Options, LegacyVersion)) return Preserve(LegacyFile);
 
     // 이전 도중 종료됐을 때는 아직 없는 파일만 생성하며 기존 슬롯은 덮어쓰지 않는다.
     if (Status == ESlotState::Empty)
@@ -270,7 +297,7 @@ bool ProfileStore::Initialize(const Path& LegacyFile, FSettings& Settings)
         Settings = Options;
     }
     if (Absent(SlotFile(0)) && Absent(Backup(SlotFile(0))) && !Save(0, Old)) return false;
-    if (!ReadSlot(0).CanPlay() || Read(OptionsFile, SettingsHeader, Body, &bOldOptions) != ESlotState::Ready) return false;
+    if (!ReadSlot(0).CanPlay() || Read(OptionsFile, SettingsHeader, Body, OptionsVersion) != ESlotState::Ready) return false;
     // 원본의 이름을 바꿔 다음 시작 때 같은 기록을 다시 가져오지 않는다.
     return MoveFileW(LegacyFile.c_str(), (Root / L"SaveSlot1.legacy").c_str()) != FALSE;
 }
@@ -318,7 +345,7 @@ bool ProfileStore::SaveSettings(const FSettings& Options) const
     std::ostringstream Values;
     Values << Options.bEnemyHP << ' ' << Options.Music << ' ' << Options.Effects
         << ' ' << Options.bShake << ' ' << Options.bDamage << ' ' << Options.bBorderless
-        << ' ' << Options.Resolution << ' ' << Options.WeaponOpacity;
+        << ' ' << Options.Resolution << ' ' << Options.WeaponOpacity << ' ' << Options.bDamageWarning;
     return Write(Root / L"Settings.sav", SettingsHeader, Values.str());
 }
 

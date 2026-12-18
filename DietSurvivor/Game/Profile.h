@@ -35,14 +35,14 @@ struct FTrainingData
 };
 
 inline constexpr std::array<FTrainingData, static_cast<std::size_t>(ETraining::Count)> TrainingTable{{
-    { L"최대 체력", ESprite::Water, 10, L" HP", 15, 5 },
-    { L"공격력", ESprite::Protein, 2, L"", 25, 5 },
-    { L"공격 간격 감소", ESprite::Gloves, 3, L"%", 25, 5 },
-    { L"이동 속도", ESprite::Shoes, 10, L" px/s", 15, 5 },
-    { L"경험치 획득", ESprite::Watch, 10, L"%", 20, 5 },
-    { L"골드 획득", ESprite::Coin, 10, L"%", 20, 5 },
-    { L"추가 목숨", ESprite::Heart, 1, L"개", 120, 1 },
-    { L"매 판 리롤", ESprite::Bag, 1, L"회", 80, 5 }
+    { L"최대 체력", ESprite::Water, 10, L" HP", 50, 5 },
+    { L"공격력", ESprite::Protein, 2, L"", 80, 5 },
+    { L"공격 간격 감소", ESprite::Gloves, 3, L"%", 80, 5 },
+    { L"이동 속도", ESprite::Shoes, 10, L" px/s", 50, 5 },
+    { L"경험치 획득", ESprite::Watch, 10, L"%", 70, 5 },
+    { L"골드 획득량", ESprite::Coin, 10, L"%", 70, 5 },
+    { L"추가 목숨", ESprite::Heart, 1, L"개", 400, 1 },
+    { L"매 판 리롤", ESprite::Bag, 1, L"회", 160, 5 }
 }};
 
 /**
@@ -63,6 +63,7 @@ struct FSettings
     bool bEnemyHP = false;
     bool bDamage = true;
     bool bShake = true;
+    bool bDamageWarning = true;
 };
 
 /**
@@ -75,6 +76,7 @@ struct FProfile
 {
     int Value(ETraining Type) const;
     int Price(std::size_t Index) const;
+    bool RefundTraining();
     bool Purchase(std::size_t Index);
     FUpgradeBonuses GetBonuses() const;
 
@@ -84,6 +86,8 @@ struct FProfile
     int Gold = 0;
     int BestSeconds = 0;
     int BestKills = 0;
+    int BestCombo = 0;
+    int TrainingSpent = 0; // 구매 당시 지불한 금액만 돌려준다.
     std::wstring Name;
     std::int64_t LastPlayed = 0;  // 마지막 판 종료 시각 (Unix 초)
     std::int64_t TotalSeconds = 0;

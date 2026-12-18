@@ -73,8 +73,8 @@ void Application::DrawField(const FWorldView& View)
         if (!View.Contains(X, Y, R)) continue;
         C.DrawUIRect(X - 25, Y + 12, 50, 10, 0x152C2B, 0.4f, 5);
         // 위치에 따라 외형을 고정한다. 렌더링 중 난수를 소비하지 않는다.
-        const int Style = (static_cast<int>(X) + 3 * static_cast<int>(Y)) % 5;
-        if (Style == 1) // 공원 쓰레기통
+        const auto Style = FieldItems::StyleAt(X, Y);
+        if (Style == EProp::Bin) // 공원 쓰레기통
         {
             C.DrawUIRect(X - 18, Y - 18, 36, 38, 0x132D36, 1, 4);
             C.DrawUIRect(X - 15, Y - 15, 30, 32, 0x419C8A, 1, 3);
@@ -82,7 +82,7 @@ void Application::DrawField(const FWorldView& View)
             C.DrawUIRect(X - 21, Y - 21, 42, 10, 0x132D36, 1, 3);
             C.DrawUIRect(X - 18, Y - 19, 36, 5, 0x8ED3A8);
         }
-        else if (Style == 2) // 음료 자판기
+        else if (Style == EProp::Vending) // 음료 자판기
         {
             C.DrawUIRect(X - 22, Y - 37, 44, 58, 0x30233C, 1, 4);
             C.DrawUIRect(X - 19, Y - 34, 38, 52, 0xE55156);
@@ -92,7 +92,7 @@ void Application::DrawField(const FWorldView& View)
             C.DrawUIRect(X - 11, Y + 6, 22, 9, 0x30233C);
             C.DrawUIRect(X + 8, Y - 4, 7, 6, 0xFFE66D);
         }
-        else if (Style == 3) // 피크닉 바구니
+        else if (Style == EProp::Basket) // 피크닉 바구니
         {
             C.DrawRing(X, Y - 6, 13, 6, 0x5B342F, 1);
             C.DrawUIRect(X - 22, Y - 7, 44, 27, 0x522B2E, 1, 6);
@@ -101,7 +101,7 @@ void Application::DrawField(const FWorldView& View)
                 C.DrawUIRect(X - 21 + I * 6, Y - 6, 6, 10, I % 2 ? 0xED4945 : 0xFFF6D9);
             C.DrawUIRect(X - 16, Y + 9, 32, 4, 0xA65A33);
         }
-        else if (Style == 4) // 운동용품 가방
+        else if (Style == EProp::Bag) // 운동용품 가방
         {
             C.DrawSprite(ESprite::Bag, X, Y, 48);
         }
@@ -115,6 +115,22 @@ void Application::DrawField(const FWorldView& View)
             C.DrawUIRect(X - 18, Y - 18, 36, 4, 0xFFE49C);
         }
         C.DrawSprite(ESprite::Impact, X + 18, Y - 21, 12 + 4 * std::sin(Time * 5));
+    }
+    for (const auto& Event : Field.GetBreaks())
+    {
+        constexpr UINT32 Colors[] = { 0xFFBC65, 0xA0F4DE, 0xFFE467, 0xFF9760, 0x8ECCFF };
+        const auto Color = Colors[static_cast<std::size_t>(Event.Type)];
+        const float T = Event.Age / 0.4f;
+        for (int I = 0; I < 10; ++I)
+        {
+            const float A = I * Tau / 10 + Event.Body.X;
+            const float X = Event.Body.X + std::cos(A) * T * (40 + 5 * I);
+            const float Y = Event.Body.Y + std::sin(A) * T * 44 - 145 * T * (1 - T);
+            const float W = Event.Type == EProp::Crate ? 12.0f : 5.0f;
+            if (Event.Type == EProp::Vending || Event.Type == EProp::Bin)
+                C.DrawLine(X, Y, X + 10 * std::cos(A), Y + 10 * std::sin(A), 3, Color, 1 - T);
+            else C.DrawUIRect(X, Y, W, 5, Color, 1 - T);
+        }
     }
     for (const auto& Item : Field.GetDrops())
     {

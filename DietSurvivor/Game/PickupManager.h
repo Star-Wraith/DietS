@@ -45,7 +45,9 @@ public:
     void Drop(const FCircle& Body, int Experience);
     int Update(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd);
     void Magnetize();
-    void AddGold(int Amount) { RunGold += Amount; }
+    void DropGold(FCircle Body, int Amount);
+    void AddGold(int Amount);
+    int GetGoldPercent() const { return GoldPercent; }
     void SetGoldRush(bool bActive) { bGoldRush = bActive; }
     bool SettleRun();
 

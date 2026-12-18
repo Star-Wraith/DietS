@@ -15,6 +15,7 @@ void ProjectileManager::Initialize()
     ProjectilePool.Initialize(MaxProjectileCount);
 
     Areas.clear();
+    Pending.clear();
 
 #ifdef _DEBUG
 
@@ -164,7 +165,7 @@ void ProjectileManager::Update(float DeltaTime, EnemyManager& EnemySystem)
         Area.UntilTick -= DeltaTime;
         while (Area.bPersistent && Area.TicksLeft > 0 && Area.UntilTick <= 0.0f)
         {
-            EnemySystem.DamageArea(Area.Circle, Area.Damage, Area.Source);
+            EnemySystem.DamageArea(Area.Circle, Area.Damage, Area.Source, Area.bEvolved);
             --Area.TicksLeft;
             Area.UntilTick += 0.4f;
         }
@@ -224,11 +225,14 @@ void ProjectileManager::Update(float DeltaTime, EnemyManager& EnemySystem)
         // 생존한 투사체만 다음 인덱스로 이동
         ++Index;
     }
-
+    // 추가탄은 다른 추가탄을 만들지 않으므로 반복 중 Pending이 늘어나지 않는다.
+    for (const auto& Shot : Pending)
+        SpawnProjectile(Shot.X, Shot.Y, Shot.TargetX, Shot.TargetY, Shot.Stats, EnemySystem);
+    Pending.clear();
 
 #ifdef _DEBUG
 
-    // 오브젝트 풀 상태 검증
+    // 오브젝트 풀 상태 검증 및 추가탄 반납 확인
     assert(
         ProjectilePool.GetActiveCount() +
         ProjectilePool.GetFreeCount() ==
@@ -330,7 +334,23 @@ bool ProjectileManager::CheckProjectileCollision(
         // 직격 시 짧은 파편 연출만 남긴다. 폭발 판정과 지속 피해는 만들지 않는다.
         Areas.push_back({ { std::lerp(StartCircle.X, EndCircle.X, Hit->Time),
             std::lerp(StartCircle.Y, EndCircle.Y, Hit->Time), 24 }, 0, Stats.Source, false, 0.18f });
-        EnemySystem.DamageEnemyAt(Hit->Index, Stats.Damage, Stats.Source);
+        const auto Point = Areas.back().Circle;
+        const bool bCarrot = Stats.Source == EUpgradeType::Carrot;
+        const auto Before = EnemySystem.GetKillCount();
+        const float Push = bCarrot ? (Stats.bEvolved ? 20.0f : 15.0f) : (Stats.bEvolved ? 25.0f : 16.0f);
+        EnemySystem.DamageEnemyAt(Hit->Index, Stats.Damage, Stats.Source,
+            { CurrentProjectile.GetVX(), CurrentProjectile.GetVY(), Push });
+        if (bCarrot && Stats.bEvolved && !Stats.bSecondary && EnemySystem.GetKillCount() > Before)
+        {
+            if (const auto Target = EnemySystem.FindNearestEnemy(Point.X, Point.Y))
+            {
+                auto Next = Stats;
+                Next.bSecondary = true;
+                Next.TargetId = Target->SpawnId;
+                Pending.push_back({ Point.X, Point.Y, Target->X + (Target->DistanceSquared < 0.001f ? 1 : 0),
+                    Target->Y, Next });
+            }
+        }
         return true;
     }
 
@@ -341,7 +361,22 @@ bool ProjectileManager::CheckProjectileCollision(
         Stats.AreaRadius
     };
     const bool bPersistent = Stats.Source == EUpgradeType::Broccoli;
-    EnemySystem.DamageArea(Area, Stats.Damage, Stats.Source);
+    EnemySystem.DamageArea(Area, Stats.Damage, Stats.Source, Stats.bEvolved);
+    if (Stats.Source == EUpgradeType::Tomato && Stats.bEvolved && !Stats.bSecondary)
+    {
+        auto Fragment = Stats;
+        Fragment.bSecondary = true;
+        Fragment.AreaRadius = 0;
+        Fragment.LifeTime = 0.45f;
+        Fragment.Damage = (std::max)(1, Stats.Damage / 2);
+        Fragment.CollisionRadius *= 0.6f;
+        for (int I = 0; I < 4; ++I)
+        {
+            const float A = 0.785398f + I * 1.570796f;
+            Pending.push_back({ Area.X, Area.Y, Area.X + std::cos(A), Area.Y + std::sin(A), Fragment });
+        }
+    }
     Areas.push_back({ Area, Stats.Damage, Stats.Source, bPersistent, bPersistent ? 2.0f : 0.18f });
+    Areas.back().bEvolved = Stats.bEvolved;
     return true;
 }

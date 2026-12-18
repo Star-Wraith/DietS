@@ -44,21 +44,29 @@ public:
 
     float GetPulseTime() const { return PulseTime; }
     float GetPathTime() const { return PathTime; }
-    const FCircle& GetCabbage() const { return Cabbage; }
+    std::span<const FAttackPath> GetLeaves() const { return { Leaves.data(), LeafCount }; }
+    const FCircle& GetWave() const { return Wave; }
+    bool DidStartWave() const { return bStartWave; }
     const FCircle& GetPulse() const { return Pulse; }
     std::span<const FAttackPath> GetPaths() const { return { Paths.data(), PathCount }; }
 
 private:
     bool Fire(EUpgradeType Type, const FWeaponState& Weapon, const Player& Owner,
         EnemyManager& Enemies, ProjectileManager& Projectiles);
-    void PulseVitamin(const Player& Owner, EnemyManager& Enemies);
+    void PulseVitamin(const Player& Owner, EnemyManager& Enemies, bool bSecond = false);
+    void Orbit(float DeltaTime, const FWeaponState& Weapon, const Player& Owner, EnemyManager& Enemies);
     void Pierce(const FWeaponState& Weapon, const Player& Owner, EnemyManager& Enemies);
 
     bool bFired = false;  // 한 프레임에 여러 발을 발사해도 효과음 요청은 한 번으로 합친다.
     std::array<FWeaponState, UpgradeData::WeaponCount> Weapons{};
     bool bFlipSpread = false;
     float OrbitAngle = 0.0f;
-    FCircle Cabbage{};
+    std::array<FAttackPath, 3> Leaves{};
+    std::size_t LeafCount = 0;
+    FCircle Wave{};
+    bool bStartWave = false;
+    float OrbitTime = 0;
+    unsigned int WaveId = 0;
     FCircle Pulse{};
     float PulseTime = 0.0f;
     float SecondPulseDelay = 0.0f;

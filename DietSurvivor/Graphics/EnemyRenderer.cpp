@@ -44,6 +44,9 @@ void EnemyRenderer::DrawEnemies(SpriteRenderer& Drawer, const Texture& Atlas,
 void EnemyRenderer::DrawShadow(Renderer& Canvas, const Enemy& Target)
 {
     const auto [X, Y, R] = Target.GetCollisionCircle();
+    if (Target.IsSlowed()) Canvas.DrawRing(X, Y, R * 1.2f, 3, 0x86EB65, 0.8f);
+    if (Target.IsPoisoned()) Canvas.DrawCircle(X - R * 0.7f, Y - R, 5, 0xCB6CFF);
+    if (Target.IsStunned()) Canvas.DrawSprite(ESprite::Impact, X, Y - R - 10, 21);
     if (Target.IsElite())
     {
         Canvas.DrawCircle(X, Y, R * 1.2f, 0xFFB125, 0.33f);

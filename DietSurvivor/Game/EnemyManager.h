@@ -145,9 +145,11 @@ public:
     std::optional<FEnemyHit> FindFirstHit(const FCircle& StartCircle, const FCircle& EndCircle) const;
 
     // 모든 무기가 동일한 사망 및 경험치 처리를 거친다.
-    void DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Source);
-    void DamageArea(const FCircle& Area, int Damage, EUpgradeType Source);
-    void DamagePaths(std::span<const FAttackPath> Paths, int Damage, EUpgradeType Source);
+    void DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Source, FHitContext Hit = {});
+    void DamageArea(const FCircle& Area, int Damage, EUpgradeType Source, bool bEvolved = false,
+        bool bSecond = false, unsigned int WaveId = 0);
+    void DamagePaths(std::span<const FAttackPath> Paths, int Damage, EUpgradeType Source,
+        bool bEvolved = false, FCircle Origin = {}, float Interval = 0);
 
     // 이번 전투 프레임에서 발생한 모든 명중. 다음 Update에서 비운다.
     std::span<const FHitEvent> GetHits() const { return Hits; }

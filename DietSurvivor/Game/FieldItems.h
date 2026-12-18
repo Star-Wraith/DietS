@@ -5,6 +5,19 @@
 #include <random>
 #include <vector>
 
+/// 기물의 외형과 파괴 보상표에 공통으로 쓰는 순서다.
+enum class EProp { Crate, Bin, Vending, Basket, Bag };
+
+/// 보상이 없는 기물도 파편과 소리를 남기도록 파괴 위치와 경과 시간을 보관한다.
+struct FPropBreak
+{
+    FCircle Body;
+    EProp Type;
+    int Gold;
+    float Age = 0;
+    bool bPending = true;
+};
+
 /** 바닥에서 직접 닿아 사용하는 소모품과 엘리트 전용 보물상자를 구분한다. */
 enum class EFieldItem : std::size_t
 {
@@ -39,6 +52,19 @@ struct FFieldDrop
 class FieldItems
 {
 public:
+    static EProp StyleAt(float X, float Y);
+    const auto& GetBreaks() const { return Breaks; }
+    // 프레임 시간이 0이거나 같은 프레임에 여러 번 조회해도 보상은 한 번만 지급한다.
+    template<typename Handler>
+    void ConsumeBreaks(Handler OnBreak)
+    {
+        for (auto& Event : Breaks)
+        {
+            if (!Event.bPending) continue;
+            Event.bPending = false;
+            OnBreak(Event);
+        }
+    }
     void Reset();
     void Update(float DeltaTime, const FCircle& Player);
     void OnKill(const FCircle& Body, bool bElite);
@@ -50,7 +76,8 @@ public:
     const auto& GetCrates() const { return Crates; }
 
 private:
-    void Scatter(FCircle Body);
+    void Scatter(FCircle Body, EFieldItem First = EFieldItem::Count, EFieldItem Second = EFieldItem::Count);
+    std::vector<FPropBreak> Breaks;
     std::vector<FFieldDrop> Drops;
     std::vector<FCircle> Crates;
     std::array<float, FieldTable.size()> Times{};

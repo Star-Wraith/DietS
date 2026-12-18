@@ -88,7 +88,7 @@ private:
      * 파괴적인 동작은 기존 화면 위에서 한 번 더 확인한다.
      * 취소하면 세이브나 전투 상태를 바꾸지 않고 이전 화면으로 돌아간다.
      */
-    enum class EConfirm { None, Restart, Title, Exit, DeleteSave, Changes, Display };
+    enum class EConfirm { None, Restart, Title, Exit, Refund, DeleteSave, Changes, Display };
 
     /**
      * FWeaponResult 구조체
@@ -244,6 +244,20 @@ private:
     bool bAudioReady = false;
 
     // 실제 게임이 진행된 누적 시간
+    /// 구르던 위치와 당시의 애니메이션 프레임을 짧게 보관하는 잔상이다.
+    struct FRollTrail
+    {
+        FCircle Body{};
+        ESprite Sprite{};
+        float Life = 0;
+    };
+    std::array<FRollTrail, 5> Trails{};
+    float TrailDelay = 0;
+    float ReadyFlash = 0;
+    float HitWarning = 0;
+    float ComboTime = 0;
+    int Combo = 0;
+    int RunBestCombo = 0;
     double SurvivalTime = 0.0;
 
     // 캐릭터, 맵, 아이콘에 공통으로 쓰는 텍스처

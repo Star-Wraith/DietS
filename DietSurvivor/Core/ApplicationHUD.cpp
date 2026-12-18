@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cwchar>
+#include <cmath>
 
 void Application::DrawHealthBars(const FWorldView& View)
 {
@@ -27,7 +28,9 @@ void Application::DrawHealthBars(const FWorldView& View)
     const float Y = MainPlayer.GetY();
     const float Top = Y + 120 < View.Y + View.Height ? Y + 36 : Y - 52;
     Bar(MainPlayer.GetX(), Top, 66, 6, static_cast<float>(MainPlayer.GetHP()) / MainPlayer.GetMaxHP(), 0x63EA95);
-    Bar(MainPlayer.GetX(), Top + 10, 66, 3, MainPlayer.GetRollReadyRatio(), 0x66E2FF);
+    if (ReadyFlash > 0)
+        GraphicsRenderer.DrawUIRect(MainPlayer.GetX() - 38, Top + 7, 76, 9, 0xBEF8FF, ReadyFlash * 4, 4);
+    Bar(MainPlayer.GetX(), Top + 10, 66, 3, MainPlayer.GetRollReadyRatio(), ReadyFlash > 0 ? 0xFFFFFF : 0x66E2FF);
 }
 
 void Application::DrawHUD()
@@ -35,6 +38,21 @@ void Application::DrawHUD()
     auto& Canvas = GraphicsRenderer;
     const float Scale = (std::min)(Canvas.GetWidth() / 1280, Canvas.GetHeight() / 720);
     const float Width = Canvas.GetWidth() / Scale;
+    if (AppliedSettings.bDamageWarning)
+    {
+        const float Health = static_cast<float>(MainPlayer.GetHP()) / MainPlayer.GetMaxHP();
+        const float Pulse = 0.5f + 0.5f * std::sin(static_cast<float>(SurvivalTime) * (Health <= 0.15f ? 8 : 4));
+        const float Low = Health <= 0.15f ? 0.38f + Pulse * 0.45f : Health <= 0.30f ? 0.14f + Pulse * 0.3f : 0;
+        const float Alpha = (std::max)(Low, HitWarning * 3);
+        const float W = Canvas.GetWidth(), H = Canvas.GetHeight();
+        for (int I = 0; Alpha > 0 && I < 8; ++I)
+        {
+            const float D = I * 4 * Scale, S = 4 * Scale;
+            const float Opacity = Alpha * (1 - I / 8.0f);
+            for (float Y : { D, H - D - S }) Canvas.DrawUIRect(D, Y, W - D * 2, S, 0xF22E44, Opacity);
+            for (float X : { D, W - D - S }) Canvas.DrawUIRect(X, D + S, S, H - 2 * (D + S), 0xF22E44, Opacity);
+        }
+    }
     Canvas.SetUITransform(Scale, 0, Canvas.GetHeight() - 76 * Scale);
     wchar_t Text[100]{};
     Canvas.DrawUIRect(14, 0, 294, 62, 0x102532, 0.96f, 12);
@@ -73,6 +91,19 @@ void Application::DrawHUD()
     }
 
     Canvas.SetUITransform(Scale, 0, 0);
+    if (Combo >= 2)
+    {
+        const wchar_t* Rank = Combo >= 500 ? L"DIET MASTER!" : Combo >= 200 ? L"CALORIE BURN!" :
+            Combo >= 100 ? L"PERFECT!" : Combo >= 50 ? L"EXCELLENT!" :
+            Combo >= 30 ? L"GREAT!" : Combo >= 10 ? L"NICE!" : L"";
+        const UINT32 Tint = Combo >= 100 ? 0xFF916F : Combo >= 30 ? 0xFFDC67 : 0x88F5D8;
+        const float X = Width - 246;
+        Canvas.DrawUIRect(X, 81, 232, Combo >= 10 ? 98.0f : 61.0f, 0x0A2031, 0.89f, 12);
+        swprintf_s(Text, L"%d COMBO", Combo);
+        Canvas.DrawUIText(Text, X, 83, 232, 44, 0xFFFFFF);
+        Canvas.DrawUIRect(X + 16, 129, 200 * ComboTime / 3, 5, Tint, 1, 2);
+        if (Combo >= 10) Canvas.DrawUIText(Rank, X, 136, 232, 39, Tint);
+    }
     // 상단의 세 패널과 보스 배너가 같은 논리 너비를 쓰도록 한다.
     EnemyRenderer::DrawStatus(Canvas, EnemySystem, SurvivalTime, Width);
     Effects.DrawBossBanner(Canvas, Width);

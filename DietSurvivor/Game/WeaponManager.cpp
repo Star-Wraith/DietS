@@ -41,6 +41,8 @@ void WeaponManager::Update(float DeltaTime, const Player& Owner,
     EnemyManager& Enemies, ProjectileManager& Projectiles)
 {
     bFired = false;
+    bStartWave = false;
+    Wave = {};
     PulseTime -= DeltaTime;
     PathTime -= DeltaTime;
     if (PulseTime <= 0.0f)
@@ -58,7 +60,7 @@ void WeaponManager::Update(float DeltaTime, const Player& Owner,
         SecondPulseDelay -= DeltaTime;
         if (SecondPulseDelay <= 0.0f)
         {
-            PulseVitamin(Owner, Enemies);
+            PulseVitamin(Owner, Enemies, true);
         }
     }
 
@@ -74,12 +76,8 @@ void WeaponManager::Update(float DeltaTime, const Player& Owner,
         // 공전은 매 프레임 갱신하고 접촉 피해만 공격 주기로 제한한다.
         if (Type == EUpgradeType::Cabbage)
         {
-            const float Speed = Weapon.bEvolved ? 4.5f : 3.0f;
-            OrbitAngle = std::fmod(OrbitAngle + Speed * DeltaTime, 2.0f * std::numbers::pi_v<float>);
-            const float Distance = Weapon.bEvolved ? 100.0f : 80.0f;
-            Cabbage = { Owner.GetX() + Distance * std::cos(OrbitAngle),
-                Owner.GetY() + Distance * std::sin(OrbitAngle),
-                (Weapon.bEvolved ? 32.0f : 20.0f) * Weapon.RangeScale };
+            Orbit(DeltaTime, Weapon, Owner, Enemies);
+            continue;
         }
 
         // 대기 상태에서 쏜 첫 발은 온전한 주기를 사용한다.
@@ -96,9 +94,6 @@ void WeaponManager::Update(float DeltaTime, const Player& Owner,
         bool bAttacked = true;
         switch (Type)
         {
-        case EUpgradeType::Cabbage:
-            Enemies.DamageArea(Cabbage, Weapon.Damage, Type);
-            break;
         case EUpgradeType::Vitamin:
             PulseVitamin(Owner, Enemies);
             if (Weapon.bEvolved)
@@ -114,7 +109,7 @@ void WeaponManager::Update(float DeltaTime, const Player& Owner,
             break;
         }
 
-        if (bAttacked && Type != EUpgradeType::Cabbage) bFired = true;
+        if (bAttacked) bFired = true;
 
         // 대상이 없거나 풀이 가득 찼다면 다음 프레임에 바로 재시도한다.
         Weapon.Cooldown = bAttacked ? (std::max)(0.0f, Weapon.Cooldown + Weapon.Interval) : 0.0f;
@@ -187,12 +182,51 @@ bool WeaponManager::Fire(EUpgradeType Type, const FWeaponState& Weapon, const Pl
     return bLaunched;
 }
 
-void WeaponManager::PulseVitamin(const Player& Owner, EnemyManager& Enemies)
+void WeaponManager::Orbit(float DeltaTime, const FWeaponState& Weapon, const Player& Owner, EnemyManager& Enemies)
+{
+    constexpr float Tau = 2 * std::numbers::pi_v<float>;
+    constexpr float Period = 3.0f;
+    constexpr float Burst = 0.9f;
+    const bool bWind = Weapon.bEvolved;
+    if (bWind)
+    {
+        OrbitTime += DeltaTime;
+        if (OrbitTime >= Period)
+        {
+            OrbitTime -= Period;
+            ++WaveId;
+            bStartWave = true;
+        }
+    }
+    // 태풍이 한 번 펼쳐질 때 파동은 적 하나에 한 번만 맞고, 공전하는 잎은 별도로 타격한다.
+    const float Phase = WaveId ? (std::min)(1.0f, OrbitTime / Burst) : 0;
+    const float Extension = std::sin(Phase * Tau / 2);
+    const float Distance = bWind ? 120 + 180 * Extension : 80;
+    OrbitAngle = std::fmod(OrbitAngle + (bWind ? 4.5f + 8 * Extension : 3) * DeltaTime, Tau);
+    if (WaveId && OrbitTime <= Burst / 2 + DeltaTime)
+    {
+        Wave = { Owner.GetX(), Owner.GetY(), Phase >= 0.5f ? 300.0f : Distance };
+        Enemies.DamageArea(Wave, Weapon.Damage, EUpgradeType::Cabbage, true, false, WaveId);
+    }
+    const std::size_t Count = bWind ? Leaves.size() : 1;
+    for (std::size_t I = 0; I < Count; ++I)
+    {
+        const float A = OrbitAngle + Tau * I / Count;
+        const FCircle Tip{ Owner.GetX() + Distance * std::cos(A), Owner.GetY() + Distance * std::sin(A),
+            (bWind ? 32.0f : 20.0f) * Weapon.RangeScale };
+        Leaves[I] = { LeafCount == Count ? Leaves[I].End : Tip, Tip };
+    }
+    LeafCount = Count;
+    Enemies.DamagePaths(GetLeaves(), Weapon.Damage, EUpgradeType::Cabbage, bWind,
+        Owner.GetCollisionCircle(), Weapon.Interval);
+}
+
+void WeaponManager::PulseVitamin(const Player& Owner, EnemyManager& Enemies, bool bSecond)
 {
     const auto& Weapon = GetWeapon(EUpgradeType::Vitamin);
     Pulse = { Owner.GetX(), Owner.GetY(), 145.0f * Weapon.RangeScale };
     PulseTime = 0.18f;
-    Enemies.DamageArea(Pulse, Weapon.Damage, EUpgradeType::Vitamin);
+    Enemies.DamageArea(Pulse, Weapon.Damage, EUpgradeType::Vitamin, Weapon.bEvolved, bSecond);
 }
 
 // 주사기는 즉시 관통 판정을 내리고 그 경로만 잠시 화면에 남긴다.
@@ -222,5 +256,5 @@ void WeaponManager::Pierce(const FWeaponState& Weapon, const Player& Owner, Enem
             }
         }
     }
-    Enemies.DamagePaths(GetPaths(), Weapon.Damage, EUpgradeType::Syringe);
+    Enemies.DamagePaths(GetPaths(), Weapon.Damage, EUpgradeType::Syringe, Weapon.bEvolved);
 }

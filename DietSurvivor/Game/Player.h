@@ -171,6 +171,7 @@ public:
     }
 
     // 구르기 준비 바에 사용할 진행률 (0은 사용 직후, 1은 준비 완료)
+    static constexpr float RollCooldown = 2.0f;
     float GetRollReadyRatio() const { return 1.0f - RollCooldownTimer / RollCooldown; }
 
     float GetRollCooldown() const
@@ -246,7 +247,6 @@ private:
     // 구르기 관련 설정값
     static constexpr float RollSpeed = 900.0f;
     static constexpr float RollDuration = 0.2f;
-    static constexpr float RollCooldown = 1.0f;
     static constexpr float RollInvincibleTime = 0.15f;
 
     // 피격 동작은 조작이나 무적 타이머를 중단하지 않는다.

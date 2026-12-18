@@ -160,6 +160,21 @@ void Application::UpdateConfirm()
     case EConfirm::Exit:
         PostMessageW(MainWindow.GetHandle(), WM_CLOSE, 0, 0);
         break;
+    case EConfirm::Refund:
+    {
+        FProfile Next = Profile;
+        if (!Next.RefundTraining())
+        {
+            Notice = L"환불 가능한 금액을 확인하세요.";
+            return;
+        }
+        bSaveFailed = !Store.Save(ActiveSlot, Next);
+        if (bSaveFailed) return;
+        Profile = Next;
+        Notice = L"훈련을 초기화하고 구매 금액을 전액 돌려받았습니다.";
+        Sound.Play(ECue::Pickup);
+        break;
+    }
     case EConfirm::DeleteSave:
         if (!Store.DeleteSlot(TargetSlot))
         {
@@ -194,7 +209,7 @@ void Application::UpdateMenu()
         Notice = nullptr;
         return;
     }
-    const std::size_t Count = bShop ? TrainingTable.size() : 10;
+    const std::size_t Count = bShop ? TrainingTable.size() : 11;
     if (DragRow < 0 && (Key(VK_UP) || Key('W') || Key(VK_DOWN) || Key('S')))
     {
         const bool bUp = Key(VK_UP) || Key('W');
@@ -209,6 +224,12 @@ void Application::UpdateMenu()
         return;
     }
 
+    if (Key('F') || Clicked(Layout::Refund))
+    {
+        if (Profile.TrainingSpent > 0) OpenConfirm(EConfirm::Refund);
+        else Notice = L"환불할 훈련이 없습니다.";
+        return;
+    }
     bool bBuy = Key(VK_RETURN);
     for (std::size_t I = 0; I < Count; ++I)
     {
@@ -392,10 +413,10 @@ void Application::UpdateSettings()
     }
 
     bool bActivate = InputSystem.IsKeyPressed(VK_RETURN);
-    for (int I = 0; I < 10; ++I)
+    for (int I = 0; I < 11; ++I)
     {
-        const auto Area = I == 8 ? Layout::Reset : (I == 9 ? Layout::Apply : Layout::Row(I));
-        if (I == 9 && Next == AppliedSettings) continue;
+        const auto Area = I == 9 ? Layout::Reset : (I == 10 ? Layout::Apply : Layout::Row(I));
+        if (I == 10 && Next == AppliedSettings) continue;
         if (Area.Hover(Mouse) && !Area.Contains(Mouse.LastX, Mouse.LastY)) SelectedRow = I;
         if (Clicked(Area))
         {
@@ -431,12 +452,13 @@ void Application::UpdateSettings()
     case 7:
         Next.WeaponOpacity = std::clamp(Next.WeaponOpacity + Step, 0, 100);
         break;
-    case 8:
+    case 8: Next.bDamageWarning = !Next.bDamageWarning; break;
+    case 9:
         if (!bActivate) return;
         Next = {};
         PreviewAudio(true);
         break;
-    case 9:
+    case 10:
         if (bActivate) ApplySettings(false);
         break;
     }

@@ -28,6 +28,7 @@ struct FImpactArea
     bool bPersistent;         // 착탄 후 추가 피해를 줄지 결정한다.
     float Remaining;          // 영역이 사라질 때까지 남은 시간(초)
     float UntilTick = 0.4f;   // 다음 추가 피해까지 남은 시간(초)
+    bool bEvolved = false;
     int TicksLeft = 4;        // 최초 착탄 피해를 제외한 남은 횟수
 };
 
@@ -75,6 +76,13 @@ public:
     }
 
 private:
+    /// 풀을 순회하는 동안에는 추가 발사를 예약하고 원래 탄환을 반납한 뒤 발사한다.
+    struct FPendingShot
+    {
+        float X, Y, TargetX, TargetY;
+        FProjectileStats Stats;
+    };
+    std::vector<FPendingShot> Pending;
     // 투사체 이동 경로와 적의 충돌 검사
     bool CheckProjectileCollision(
         const Projectile& CurrentProjectile,

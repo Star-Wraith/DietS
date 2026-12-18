@@ -818,6 +818,9 @@ void Application::StartRun()
     constexpr float PlayerBoundsHeight = 71.25f;
     MainPlayer.Initialize(World::Center, World::Center, PlayerBoundsWidth, PlayerBoundsHeight,
         Profile.Value(ETraining::Life));
+    Trails = {};
+    TrailDelay = ReadyFlash = HitWarning = ComboTime = 0;
+    Combo = RunBestCombo = 0;
     Field.Reset();
     PickupText.fill(0);
     Rerolls = Profile.RerollsUnlocked();
@@ -983,7 +986,26 @@ void Application::UpdatePlaying(float DeltaTime)
 
     // 이동과 충돌은 월드 좌표에서 처리하고 카메라는 이동 후 위치를 따라간다.
     const auto PlayerStart = MainPlayer.GetCollisionCircle();
+    const bool bCooling = MainPlayer.GetRollCooldown() > 0;
     MainPlayer.Update(DeltaTime, InputSystem);
+    ComboTime = (std::max)(0.0f, ComboTime - DeltaTime);
+    if (ComboTime <= 0) Combo = 0;
+    HitWarning = (std::max)(0.0f, HitWarning - DeltaTime);
+    ReadyFlash = (std::max)(0.0f, ReadyFlash - DeltaTime);
+    if (bCooling && MainPlayer.GetRollCooldown() <= 0)
+    {
+        ReadyFlash = 0.24f;
+        Sound.Play(ECue::RollReady);
+    }
+    for (auto& Trail : Trails) Trail.Life -= DeltaTime;
+    TrailDelay -= DeltaTime;
+    if (MainPlayer.IsRolling() && TrailDelay <= 0)
+    {
+        ReadyFlash = 0;
+        std::shift_right(Trails.begin(), Trails.end(), 1);
+        Trails.front() = { PlayerStart, MainPlayer.GetSprite(), 0.16f };
+        TrailDelay = 0.03f;
+    }
     const auto PlayerEnd = MainPlayer.GetCollisionCircle();
     const int ShotDamage = EnemySystem.Update(
         DeltaTime, SurvivalTime, PlayerStart, PlayerEnd, GetView());
@@ -1040,6 +1062,7 @@ void Application::UpdatePlaying(float DeltaTime)
         const int PreviousHP = MainPlayer.GetHP();
         if (MainPlayer.TakeDamage(Damage))
         {
+            HitWarning = 0.3f;
             Effects.OnPlayerHit(PlayerEnd, (std::min)(PreviousHP, Damage));
         }
     }
@@ -1059,9 +1082,17 @@ void Application::UpdateField(const FCircle& Start, const FCircle& End)
         if (Area.Radius > 0) Field.Strike(Area, Area);
     };
     Strike(WeaponSystem.GetPulse());
-    Strike(WeaponSystem.GetCabbage());
+    for (const auto& Leaf : WeaponSystem.GetLeaves()) Field.Strike(Leaf.Start, Leaf.End);
+    Strike(WeaponSystem.GetWave());
+    if (WeaponSystem.DidStartWave()) Sound.Play(ECue::Typhoon);
     for (const auto& Area : ProjectileSystem.GetAreas()) if (Area.Damage > 0) Strike(Area.Circle);
     for (const auto& Path : WeaponSystem.GetPaths()) Field.Strike(Path.Start, Path.End);
+
+    Field.ConsumeBreaks([this](const FPropBreak& Event)
+    {
+        Loot.DropGold(Event.Body, Event.Gold);
+        Sound.Play(ECue::Break);
+    });
 
     // 한 프레임에 상자를 두 개 열어 선택 횟수를 덮어쓰지 않는다.
     while (!EnemySystem.IsBossDefeated())
@@ -1200,6 +1231,9 @@ HRESULT Application::Render()
         GraphicsRenderer.DrawUIRect(MainPlayer.GetX() - 23, MainPlayer.GetY() + 19,
             46, 14, 0x183438, 0.34f, 7);
         EnemyRenderer::DrawWarnings(GraphicsRenderer, EnemySystem);
+        for (const auto& Trail : Trails)
+            if (Trail.Life > 0)
+                GraphicsRenderer.DrawSprite(Trail.Sprite, Trail.Body.X, Trail.Body.Y, 62, 0, Trail.Life * 3);
         RenderWeapons();
         const HRESULT Result = GraphicsRenderer.EndUI();
         if (FAILED(Result))
@@ -1388,15 +1422,48 @@ void Application::RenderWeapons()
             Angle * 360 / Tau - 135, Alpha);
     }
 
-    const auto& Leaf = WeaponSystem.GetCabbage();
-    if (Leaf.Radius > 0)
+    const auto& Wave = WeaponSystem.GetWave();
+    if (Wave.Radius > 0)
     {
+        C.DrawRing(Wave.X, Wave.Y, Wave.Radius, 7, 0x94FFBF, Alpha * 0.8f);
+        C.DrawRing(Wave.X, Wave.Y, Wave.Radius - 12, 3, 0xFAFFBD, Alpha * 0.65f);
+        for (int I = 0; I < 15; ++I)
+        {
+            const float A = Time * 4 + I * Tau / 15;
+            Spark(Wave.X + Wave.Radius * std::cos(A), Wave.Y + Wave.Radius * std::sin(A), 6, 0xFFFFCA);
+        }
+    }
+    for (const auto& Path : WeaponSystem.GetLeaves())
+    {
+        const auto& Leaf = Path.End;
         const bool bWind = UpgradeSystem.IsEvolved(EUpgradeType::Cabbage);
         const float X = MainPlayer.GetX(), Y = MainPlayer.GetY();
         const float A = std::atan2(Leaf.Y - Y, Leaf.X - X);
-        for (int I = 1; I <= (bWind ? 24 : 9); ++I)
+        const float Radius = std::hypot(Leaf.X - X, Leaf.Y - Y);
+        if (bWind)
         {
-            const float D = (bWind ? 100.0f : 80.0f) + std::sin(I * 1.2f) * 6;
+            // 두 줄의 바람을 안쪽으로 감아 세 잎이 회전하는 방향을 보여 준다.
+            for (int Strand = 0; Strand < 2; ++Strand)
+            {
+                float PX = Leaf.X, PY = Leaf.Y;
+                for (int I = 1; I <= 22; ++I)
+                {
+                    const float T = I / 22.0f;
+                    const float B = A - T * (Strand ? 1.72f : 2.06f);
+                    const float D = Radius * (1 - T * T * 0.65f) - Strand * 22 * std::sin(T * 3.14159f);
+                    const float NX = X + std::cos(B) * D, NY = Y + std::sin(B) * D;
+                    C.DrawLine(PX, PY, NX, NY, (Strand ? 6 : 15) * (1 - T) + 1,
+                        Strand ? 0xFFFFBF : 0x76FFEA, Alpha * (1 - T * 0.88f));
+                    if (!Strand && I % 5 == 0)
+                        C.DrawSprite(ESprite::GrassTuft, NX, NY, 22 - 8 * T, B * 360 / Tau, Alpha);
+                    PX = NX;
+                    PY = NY;
+                }
+            }
+        }
+        else for (int I = 1; I <= 9; ++I)
+        {
+            const float D = Radius + std::sin(I * 1.2f) * 6;
             C.DrawSprite(ESprite::GrassTuft, X + std::cos(A - I * 0.12f) * D,
                 Y + std::sin(A - I * 0.12f) * D, 21 - I * 0.6f, I * 45.0f, Alpha * 0.65f);
         }
