@@ -22,6 +22,7 @@ struct FPixelInput
     float4 Position : SV_POSITION;
     float4 Color : COLOR;
     float2 UV : TEXCOORD0;
+    float HitFlash : TEXCOORD1;
 };
 
 // 픽셀 셰이더 진입점
@@ -33,6 +34,9 @@ float4 main(FPixelInput Input) : SV_TARGET
         Input.UV
     );
 
-    // 텍스처 색상과 정점 색상 결합
+    // 알파가 미리 곱해진 텍스처이므로 흰색도 알파만큼만 더한다.
+    // 투명 픽셀의 RGB는 0으로 유지되어 사각형 테두리가 나타나지 않는다.
+    TextureColor.rgb = lerp(TextureColor.rgb, TextureColor.aaa, saturate(Input.HitFlash));
+
     return TextureColor * Input.Color;
 }

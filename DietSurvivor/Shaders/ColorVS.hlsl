@@ -12,6 +12,7 @@ cbuffer TransformBuffer : register(b0)
 {
     row_major float4x4 Transform;
     float4 UVRect;  // xy는 한 칸의 시작 UV, zw는 전체에서 차지하는 비율
+    float4 Effects;  // x는 피격 강조 강도
 };
 
 /**
@@ -38,6 +39,7 @@ struct FVertexOutput
     float4 Position : SV_POSITION;
     float4 Color : COLOR;
     float2 UV : TEXCOORD0;
+    float HitFlash : TEXCOORD1;
 };
 
 // 정점 셰이더 진입점
@@ -59,6 +61,7 @@ FVertexOutput main(FVertexInput Input)
 
     // 정점 색상 전달
     Output.Color = Input.Color;
+    Output.HitFlash = Effects.x;
 
     // 텍스처 좌표 전달
     Output.UV = UVRect.xy + Input.UV * UVRect.zw;

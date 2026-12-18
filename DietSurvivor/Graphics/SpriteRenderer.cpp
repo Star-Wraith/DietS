@@ -337,7 +337,8 @@ void SpriteRenderer::Draw(
     float Width,
     float Height,
     float Rotation,
-    bool bFlipX)
+    bool bFlipX,
+    float HitFlash)
 {
     // 유효하지 않은 텍스처 및 크기 검사
     if (InTexture.GetSRV() == nullptr ||
@@ -402,6 +403,8 @@ void SpriteRenderer::Draw(
         BufferData.UVRect.x += BufferData.UVRect.z;
         BufferData.UVRect.z = -BufferData.UVRect.z;
     }
+
+    BufferData.Effects.x = HitFlash;
 
     // 8. Constant Buffer 갱신
     DeviceContext->UpdateSubresource(

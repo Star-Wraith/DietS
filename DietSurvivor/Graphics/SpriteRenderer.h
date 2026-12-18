@@ -21,6 +21,9 @@ struct alignas(16) FSpriteConstantBuffer
 
     // ColorVS의 UVRect와 같은 순서로 시작 U, 시작 V, 너비, 높이를 보낸다.
     DirectX::XMFLOAT4 UVRect;
+
+    // HLSL 상수 버퍼의 16바이트 정렬을 유지한다. x는 피격 시 흰색을 섞을 비율이다.
+    DirectX::XMFLOAT4 Effects;
 };
 
 // Constant Buffer 크기 검증
@@ -79,7 +82,8 @@ public:
         float Width,
         float Height,
         float Rotation = 0.0f,
-        bool bFlipX = false
+        bool bFlipX = false,
+        float HitFlash = 0.0f
     );
 
 private:

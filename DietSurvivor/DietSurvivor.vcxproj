@@ -168,6 +168,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClInclude Include="Game\EnemyData.h" />
     <ClInclude Include="Game\World.h" />
     <ClInclude Include="Game\Enemy.h" />
+    <ClInclude Include="Game\PickupManager.h" />
     <ClInclude Include="Game\EnemyManager.h" />
     <ClInclude Include="Game\Player.h" />
     <ClInclude Include="Game\Projectile.h" />
@@ -176,6 +177,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClInclude Include="Game\UpgradeData.h" />
     <ClInclude Include="Game\UpgradeManager.h" />
     <ClInclude Include="Graphics\ColorShader.h" />
+    <ClInclude Include="Graphics\CombatEffects.h" />
     <ClInclude Include="Graphics\EnemyRenderer.h" />
     <ClInclude Include="Graphics\WorldRenderer.h" />
     <ClInclude Include="Graphics\Renderer.h" />
@@ -189,6 +191,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClCompile Include="Core\Window.cpp" />
     <ClCompile Include="Game\World.cpp" />
     <ClCompile Include="Game\Enemy.cpp" />
+    <ClCompile Include="Game\PickupManager.cpp" />
     <ClCompile Include="Game\EnemyManager.cpp" />
     <ClCompile Include="Game\Player.cpp" />
     <ClCompile Include="Game\Projectile.cpp" />
@@ -196,6 +199,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClCompile Include="Game\ProjectileManager.cpp" />
     <ClCompile Include="Game\UpgradeManager.cpp" />
     <ClCompile Include="Graphics\ColorShader.cpp" />
+    <ClCompile Include="Graphics\CombatEffects.cpp" />
     <ClCompile Include="Graphics\EnemyRenderer.cpp" />
     <ClCompile Include="Graphics\WorldRenderer.cpp" />
     <ClCompile Include="Graphics\Renderer.cpp" />

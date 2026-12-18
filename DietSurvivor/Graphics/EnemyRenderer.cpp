@@ -1,12 +1,13 @@
 #include "EnemyRenderer.h"
 #include "Renderer.h"
+#include "SpriteRenderer.h"
 #include "../Game/EnemyManager.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cwchar>
 
-void EnemyRenderer::DrawEnemies(Renderer& Canvas, const EnemyManager& Enemies)
+void EnemyRenderer::DrawWarnings(Renderer& Canvas, const EnemyManager& Enemies)
 {
     for (std::size_t Index = 0; Index < Enemies.GetEnemyCount(); ++Index)
     {
@@ -14,16 +15,33 @@ void EnemyRenderer::DrawEnemies(Renderer& Canvas, const EnemyManager& Enemies)
     }
     for (std::size_t Index = 0; Index < Enemies.GetEnemyCount(); ++Index)
     {
-        DrawFood(Canvas, Enemies.GetActiveEnemy(Index));
+        DrawShadow(Canvas, Enemies.GetActiveEnemy(Index));
+    }
+}
+
+void EnemyRenderer::DrawEnemies(SpriteRenderer& Drawer, const Texture& Atlas,
+    const EnemyManager& Enemies, const FWorldView& View)
+{
+    for (std::size_t Index = 0; Index < Enemies.GetEnemyCount(); ++Index)
+    {
+        const auto& Target = Enemies.GetActiveEnemy(Index);
+        const auto [X, Y, R] = Target.GetCollisionCircle();
+        const float Size = R * 2.3f;
+        if (View.Contains(X, Y, Size * 0.5f))
+        {
+            Drawer.Draw(Atlas, Target.GetSprite(), X - View.X, Y - View.Y,
+                Size, Size, 0.0f, false, Target.GetHitFlash());
+        }
     }
     for (const auto& Shot : Enemies.GetShots())
     {
         const auto& C = Shot.Circle;
-        Canvas.DrawSprite(ESprite::EnemyShot, C.X, C.Y, C.Radius * 2.6f);
+        const float Size = C.Radius * 2.6f;
+        Drawer.Draw(Atlas, ESprite::EnemyShot, C.X - View.X, C.Y - View.Y, Size, Size);
     }
 }
 
-void EnemyRenderer::DrawFood(Renderer& Canvas, const Enemy& Target)
+void EnemyRenderer::DrawShadow(Renderer& Canvas, const Enemy& Target)
 {
     const auto [X, Y, R] = Target.GetCollisionCircle();
     if (Target.IsEnraged())
@@ -31,7 +49,6 @@ void EnemyRenderer::DrawFood(Renderer& Canvas, const Enemy& Target)
         Canvas.DrawCircle(X, Y, R * 1.2f, 0xFF2947, 0.55f);
     }
     Canvas.DrawUIRect(X - R * 0.8f, Y + R * 0.59f, R * 1.6f, R * 0.46f, 0x183438, 0.32f, R * 0.23f);
-    Canvas.DrawSprite(Target.GetSprite(), X, Y, R * 2.3f);
 }
 
 void EnemyRenderer::DrawWarning(Renderer& Canvas, const Enemy& Target)

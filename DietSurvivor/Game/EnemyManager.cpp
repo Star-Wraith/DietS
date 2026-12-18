@@ -30,8 +30,8 @@ void EnemyManager::Initialize()
     // 누적 적 처치 수 초기화
     KillCount = 0;
 
-    // 지급 대기 경험치 초기화
-    PendingExperience = 0;
+    Hits.clear();
+    Hits.reserve(MaxEnemyCount);
 
 #ifdef _DEBUG
 
@@ -115,6 +115,7 @@ void EnemyManager::Initialize()
 int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerStart,
     const FCircle& PlayerEnd, const FWorldView& View)
 {
+    Hits.clear();
     if (bBossDefeated)
     {
         return 0;
@@ -289,10 +290,19 @@ std::optional<FEnemyHit> EnemyManager::FindFirstHit(
 void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage)
 {
     Enemy& Target = EnemyPool.GetActiveObject(Index);
-    if (Target.TakeDamage(Damage) && Target.IsDead())
+    const int PreviousHP = Target.GetHP();
+    if (!Target.TakeDamage(Damage))
+    {
+        return;
+    }
+
+    constexpr int HeavyDamage = 25;
+    const int Reward = Target.IsDead() ? EnemyData::Get(Target.GetType()).Experience : 0;
+    Hits.push_back({ Target.GetCollisionCircle(), PreviousHP - Target.GetHP(),
+        Reward, Target.IsDead(), Damage >= HeavyDamage });
+    if (Target.IsDead())
     {
         ++KillCount;
-        PendingExperience += EnemyData::Get(Target.GetType()).Experience;
         if (Target.IsBoss())
         {
             bBossDefeated = true;
@@ -330,17 +340,6 @@ void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage)
     }
 }
 
-// 누적된 처치 경험치를 반환하고 초기화
-int EnemyManager::ConsumePendingExperience()
-{
-    // 지급할 경험치 저장
-    const int Experience = PendingExperience;
-
-    // 중복 지급 방지를 위한 초기화
-    PendingExperience = 0;
-
-    return Experience;
-}
 
 // 일반 생성과 대량 등장은 서로 다른 타이머를 사용한다.
 void EnemyManager::UpdateWave(float DeltaTime, double Seconds, const FWorldView& View)

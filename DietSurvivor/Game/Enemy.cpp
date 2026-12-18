@@ -52,6 +52,23 @@ FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, const 
         return {};
     }
     PreviousCircle = GetCollisionCircle();
+    FlashTime = (std::max)(0.0f, FlashTime - DeltaTime);
+    if (KnockTime > 0.0f)
+    {
+        // 공격 예고와 돌진은 이미 정한 경로를 지킨다. 일반 이동 중에만 바깥으로 최대 16px 민다.
+        const float DX = X - TargetX;
+        const float DY = Y - TargetY;
+        const float Distance = std::hypot(DX, DY);
+        if (Distance > 0.0f && Warning.Type == EEnemyAttack::Idle && DashTime <= 0.0f)
+        {
+            const float Step = 16.0f * (std::min)(DeltaTime, KnockTime) / KnockDuration;
+            const auto End = World::ResolveMove(GetCollisionCircle(),
+                X + DX / Distance * Step, Y + DY / Distance * Step);
+            X = End.X;
+            Y = End.Y;
+        }
+        KnockTime = (std::max)(0.0f, KnockTime - DeltaTime);
+    }
     const auto Attack = UpdateBehavior(DeltaTime, TargetX, TargetY, View);
     UpdateAnimation(DeltaTime, Attack.Type);
     return Attack;
@@ -243,6 +260,12 @@ bool Enemy::TakeDamage(int Damage)
     if (Damage <= 0)
     {
         return false;
+    }
+
+    FlashTime = FlashDuration;
+    if (!IsBoss() && Warning.Type == EEnemyAttack::Idle && DashTime <= 0.0f)
+    {
+        KnockTime = KnockDuration;
     }
 
     // 적 체력 감소

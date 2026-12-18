@@ -78,6 +78,22 @@ struct FEnemyHit
 };
 
 /**
+ * FHitEvent 구조체
+ *
+ * EnemyManager가 적을 풀에 돌려보내기 전에 명중 결과를 값으로 복사한다.
+ * Application은 무기 처리가 끝난 뒤 이 기록으로 전리품과 화면 효과를 만든다.
+ * 적의 포인터나 풀 인덱스를 보관하지 않으므로 슬롯이 바뀌어도 위치가 유지된다.
+ */
+struct FHitEvent
+{
+    FCircle Body;      // 명중 당시 월드 좌표와 적 반지름(px)
+    int Damage;        // 남은 체력을 초과한 부분을 제외한 실제 감소량
+    int Experience;    // 처치한 적의 구슬에 담을 기본 경험치. 생존하면 0
+    bool bKilled;
+    bool bHeavy;       // 공격 자체의 위력으로 판정하므로 막타의 남은 체력에 좌우되지 않는다.
+};
+
+/**
  * EnemyManager 클래스
  *
  * 게임에 등장하는 다수의 적을 관리하는 클래스.
@@ -126,8 +142,8 @@ public:
     void DamageArea(const FCircle& Area, int Damage);
     void DamagePaths(std::span<const FAttackPath> Paths, int Damage);
 
-    // 누적된 처치 경험치를 반환하고 초기화
-    int ConsumePendingExperience();
+    // 이번 전투 프레임에서 발생한 모든 명중. 다음 Update에서 비운다.
+    std::span<const FHitEvent> GetHits() const { return Hits; }
 
     // 누적 적 처치 수 반환
     std::size_t GetKillCount() const
@@ -192,6 +208,6 @@ private:
     // 누적 적 처치 수
     std::size_t KillCount = 0;
 
-    // 플레이어에게 지급할 누적 경험치
-    int PendingExperience = 0;
+    // 같은 적을 여러 무기가 맞혀도 처치 기록은 풀에 반환하기 직전 한 번만 생긴다.
+    std::vector<FHitEvent> Hits;
 };

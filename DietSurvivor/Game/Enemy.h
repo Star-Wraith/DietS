@@ -61,6 +61,8 @@ public:
     // 실제 데미지가 적용되면 true 반환
     bool TakeDamage(int Damage);
 
+    // 1에서 0으로 줄어드는 밝기. 픽셀 셰이더에서 흰색을 섞을 때 사용한다.
+    float GetHitFlash() const { return FlashTime / FlashDuration; }
     ESprite GetSprite() const { return Animation.GetFrame(); }
     EEnemyType GetType() const { return Type; }
     bool IsBoss() const { return Type == EEnemyType::Boss; }
@@ -131,6 +133,11 @@ private:
         float TargetY,
         float Speed
     );
+
+    static constexpr float FlashDuration = 0.11f;
+    static constexpr float KnockDuration = 0.10f;
+    float FlashTime = 0.0f;     // 피격 강조가 사라질 때까지 남은 시간(초)
+    float KnockTime = 0.0f;     // 밀려나는 동안에도 공격 쿨타임과 이동은 계속 갱신된다.
 
     SpriteAnimation Animation;   // 풀에서 꺼낼 때 Spawn이 이전 개체의 재생 위치를 지운다.
 

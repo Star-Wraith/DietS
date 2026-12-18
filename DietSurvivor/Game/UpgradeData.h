@@ -87,7 +87,7 @@ struct FUpgradeBonuses
     int CooldownPercent = 0;   // 기본 공격 간격에서 줄일 비율
     int MaxHPBonus = 0;
     float MoveSpeedBonus = 0.0f;
-    int ExperiencePercent = 0; // 처치 경험치에 더할 비율
+    int ExperiencePercent = 0; // 구슬 경험치에 더할 비율
     int RangePercent = 0;      // 무기별 공격 범위를 늘릴 비율
 };
 
@@ -114,7 +114,7 @@ namespace UpgradeData
         { EUpgradeType::Shoes, EUpgradeCategory::Passive, L"운동화", L"이동 속도 +%d", 30 },
         { EUpgradeType::Gloves, EUpgradeCategory::Passive, L"헬스 장갑", L"공격 간격 -%d%%\n최소 간격 0.1초", 10 },
         { EUpgradeType::Water, EUpgradeCategory::Passive, L"물통", L"최대 체력 +%d", 20 },
-        { EUpgradeType::Watch, EUpgradeCategory::Passive, L"스마트워치", L"처치 경험치 +%d%%", 10 },
+        { EUpgradeType::Watch, EUpgradeCategory::Passive, L"스마트워치", L"구슬 경험치 +%d%%", 10 },
         { EUpgradeType::Bag, EUpgradeCategory::Passive, L"운동 가방", L"공격 범위 +%d%%", 10 }
     }};
 

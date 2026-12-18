@@ -819,6 +819,8 @@ void Application::StartRun()
     constexpr float PlayerBoundsHeight = 71.25f;
     MainPlayer.Initialize(World::Center, World::Center, PlayerBoundsWidth, PlayerBoundsHeight);
     EnemySystem.Initialize();
+    Loot.StartRun();
+    Effects.Reset();
     ProjectileSystem.Initialize();
     UpgradeSystem.Initialize();
     WeaponSystem.Initialize(UpgradeSystem);
@@ -898,9 +900,13 @@ void Application::Update(float DeltaTime)
     }
     if (State == EGameState::Victory || State == EGameState::GameOver)
     {
+        // 프레임 사이에 승패가 확정된 경우에도 재시작으로 기록을 지우기 전에 정산한다.
+        // 전투 종료 때 이미 정산했다면 보유 골드는 바뀌지 않는다.
+        Loot.SettleRun();
         if (State == EGameState::GameOver)
         {
             MainPlayer.UpdateDeathAnimation(DeltaTime);
+            Effects.Update(DeltaTime);
         }
         if (InputSystem.IsKeyPressed('R'))
         {
@@ -993,6 +999,8 @@ void Application::Update(float DeltaTime)
 void Application::UpdatePlaying(float DeltaTime)
 {
     SurvivalTime += DeltaTime;
+    Effects.Update(DeltaTime);
+    const bool bHadBoss = EnemySystem.GetBoss() != nullptr;
 
     // 이동과 충돌은 월드 좌표에서 처리하고 카메라는 이동 후 위치를 따라간다.
     const auto PlayerStart = MainPlayer.GetCollisionCircle();
@@ -1001,25 +1009,56 @@ void Application::UpdatePlaying(float DeltaTime)
     const int ShotDamage = EnemySystem.Update(
         DeltaTime, SurvivalTime, PlayerStart, PlayerEnd, GetView());
 
+    if (!bHadBoss && EnemySystem.GetBoss())
+    {
+        Effects.OnBossSpawn();
+    }
+
     // 기존 투사체를 먼저 움직여 새로 발사된 탄이 같은 프레임에 이동하지 않게 한다.
     ProjectileSystem.Update(DeltaTime, EnemySystem);
     WeaponSystem.Update(DeltaTime, MainPlayer, EnemySystem, ProjectileSystem);
 
-    // 적 처치로 획득한 경험치 확인
-    const int GainedExperience =
-        EnemySystem.ConsumePendingExperience();
-
-    // 플레이어에게 경험치 지급
-    if (GainedExperience > 0)
+    // 먼저 바닥에 있던 전리품을 수거한다. 방금 생성한 구슬은 다음 프레임부터 추적한다.
+    const int Collected = Loot.Update(DeltaTime, PlayerStart, PlayerEnd);
+    if (Collected > 0)
     {
-        MainPlayer.AddExperience(GainedExperience * (100 + ExperiencePercent) / 100);
+        const int PreviousLevel = MainPlayer.GetLevel();
+        MainPlayer.AddExperience(Collected * (100 + ExperiencePercent) / 100);
+        if (MainPlayer.GetLevel() > PreviousLevel)
+        {
+            Effects.OnLevelUp(PlayerEnd);
+        }
+    }
+
+    // 화면 밖에서 처치해도 보상은 남긴다. 보이지 않는 공격으로 화면을 흔들지는 않는다.
+    const auto View = GetView();
+    for (const auto& Hit : EnemySystem.GetHits())
+    {
+        if (Hit.bKilled)
+        {
+            Loot.Drop(Hit.Body, Hit.Experience);
+        }
+        if (View.Contains(Hit.Body.X, Hit.Body.Y, Hit.Body.Radius))
+        {
+            Effects.OnEnemyHit(Hit);
+        }
     }
 
     // 보스 처치 프레임에는 승리를 확정한다. 접촉과 탄환이 겹치면 큰 피해 한 번만 적용한다.
     if (!EnemySystem.IsBossDefeated())
     {
-        const int ContactDamage = EnemySystem.GetContactDamage(PlayerStart, PlayerEnd);
-        MainPlayer.TakeDamage((std::max)(ShotDamage, ContactDamage));
+        const int Damage = (std::max)(ShotDamage, EnemySystem.GetContactDamage(PlayerStart, PlayerEnd));
+        const int PreviousHP = MainPlayer.GetHP();
+        if (MainPlayer.TakeDamage(Damage))
+        {
+            Effects.OnPlayerHit(PlayerEnd, (std::min)(PreviousHP, Damage));
+        }
+    }
+
+    // 여분 목숨으로 부활하면 IsDead가 false이므로 판이 끝나지 않는다.
+    if (MainPlayer.IsDead() || EnemySystem.IsBossDefeated())
+    {
+        Loot.SettleRun();
     }
 }
 
@@ -1112,16 +1151,17 @@ const wchar_t* Application::GetGameStateText() const
 // 바닥과 적, 공격 효과, 플레이어, 화면 UI 순으로 그린다.
 HRESULT Application::Render()
 {
-    const auto View = GetView();
     const auto State = GetGameState();
+    const auto View = State == EGameState::Title ? GetView() : Effects.GetRenderView(GetView());
     GraphicsRenderer.BeginUI();
     GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
     WorldRenderer::Draw(GraphicsRenderer, View);
     if (State != EGameState::Title)
     {
+        Effects.DrawPickups(GraphicsRenderer, Loot, View);
         GraphicsRenderer.DrawUIRect(MainPlayer.GetX() - 23, MainPlayer.GetY() + 19,
             46, 14, 0x183438, 0.34f, 7);
-        EnemyRenderer::DrawEnemies(GraphicsRenderer, EnemySystem);
+        EnemyRenderer::DrawWarnings(GraphicsRenderer, EnemySystem);
         RenderWeapons();
         const HRESULT Result = GraphicsRenderer.EndUI();
         if (FAILED(Result))
@@ -1132,6 +1172,7 @@ HRESULT Application::Render()
         // Direct3D 스프라이트는 화면 좌표를 받으므로 카메라 원점을 한 번만 뺀다.
         GraphicsRenderer.BindFrameTarget();
         SpriteDrawer.Begin(View.Width, View.Height);
+        EnemyRenderer::DrawEnemies(SpriteDrawer, AtlasTexture, EnemySystem, View);
 
         // 발사 위치가 플레이어 중심이므로 투사체를 먼저 그려 얼굴이 가려지지 않게 한다.
         for (std::size_t Index = 0; Index < ProjectileSystem.GetProjectileCount(); ++Index)
@@ -1145,13 +1186,15 @@ HRESULT Application::Render()
 
         constexpr float PlayerSize = 66.0f;
         SpriteDrawer.Draw(AtlasTexture, MainPlayer.GetSprite(), MainPlayer.GetX() - View.X,
-            MainPlayer.GetY() - View.Y, PlayerSize, PlayerSize, 0.0f, MainPlayer.GetFacingX() < 0.0f);
+            MainPlayer.GetY() - View.Y, PlayerSize, PlayerSize, 0.0f,
+            MainPlayer.GetFacingX() < 0.0f, Effects.GetPlayerFlash());
 
         GraphicsRenderer.BeginUI();
         GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
         const auto Body = MainPlayer.GetCollisionCircle();
         GraphicsRenderer.DrawCircle(Body.X, Body.Y, Body.Radius,
             MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
+        Effects.DrawWorld(GraphicsRenderer);
     }
 
     // 카메라 이동이 상태 표시와 카드 위치에 영향을 주지 않도록 변환을 복원한다.
@@ -1159,6 +1202,7 @@ HRESULT Application::Render()
     if (IsInCombat())
     {
         EnemyRenderer::DrawStatus(GraphicsRenderer, EnemySystem, SurvivalTime);
+        Effects.DrawBossBanner(GraphicsRenderer);
     }
     if (State == EGameState::LevelUp)
     {
@@ -1186,6 +1230,14 @@ void Application::RenderOverlay(EGameState State)
             MainPlayer.GetHP(), MainPlayer.GetMaxHP(), MainPlayer.GetExtraLives());
         GraphicsRenderer.DrawSprite(ESprite::Heart, 26, 24, 28);
         GraphicsRenderer.DrawUIText(Text, 38, 0, 310, 48, 0xF8FFF2);
+        GraphicsRenderer.DrawUIRect(902, 0, 350, 48, 0x10212B, 0.9f, 12);
+        GraphicsRenderer.DrawSprite(ESprite::Experience, 928, 24, 29);
+        swprintf_s(Text, L"Lv.%d   %d / %d", MainPlayer.GetLevel(),
+            MainPlayer.GetExperience(), MainPlayer.GetRequiredExperience());
+        GraphicsRenderer.DrawUIText(Text, 946, 0, 185, 48, 0xACF4FF);
+        GraphicsRenderer.DrawSprite(ESprite::Coin, 1156, 24, 29);
+        swprintf_s(Text, L"%d", Loot.GetRunGold());
+        GraphicsRenderer.DrawUIText(Text, 1172, 0, 76, 48, 0xFFE588);
         if (MainPlayer.IsReviving())
         {
             GraphicsRenderer.DrawUIRect(368, 0, 230, 48, 0x10212B, 0.9f, 12);
@@ -1221,6 +1273,11 @@ void Application::RenderOverlay(EGameState State)
             Time / 60, Time % 60, MainPlayer.GetLevel(), EnemySystem.GetKillCount());
     }
     GraphicsRenderer.DrawUIText(Text, 0, 145, 640, 44, 0xFFFFFF);
+    if (!bStart && !bPause)
+    {
+        swprintf_s(Text, L"이번 판  +%d G      보유  %d G", Loot.GetRunGold(), Loot.GetTotalGold());
+        GraphicsRenderer.DrawUIText(Text, 0, 180, 640, 32, 0xFFE588);
+    }
     GraphicsRenderer.DrawUIRect(110, 218, 420, 61, Accent, 1, 16);
     GraphicsRenderer.DrawUIText(bStart ? L"ENTER     게임 시작" : (bPause ? L"P     계속하기" : L"R     다시 시작"),
         110, 218, 420, 61, 0x112933);

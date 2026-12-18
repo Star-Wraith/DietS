@@ -7,6 +7,8 @@
 #include "../Graphics/Renderer.h"
 #include "../Graphics/SpriteRenderer.h"
 #include "../Graphics/Texture.h"
+#include "../Graphics/CombatEffects.h"
+#include "../Game/PickupManager.h"
 #include "../Game/Player.h"
 #include "../Game/EnemyManager.h"
 #include "../Game/ProjectileManager.h"
@@ -155,6 +157,10 @@ private:
     // 무기별 공격 및 투사체 관리 시스템
     WeaponManager WeaponSystem;
     ProjectileManager ProjectileSystem;
+
+    // 이번 판의 전리품과 화면 효과는 독립적으로 초기화한다.
+    PickupManager Loot;
+    CombatEffects Effects;
 
     // 플레이어 강화 관리 시스템
     UpgradeManager UpgradeSystem;
