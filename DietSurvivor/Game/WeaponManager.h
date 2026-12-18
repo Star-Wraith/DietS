@@ -32,6 +32,7 @@ class WeaponManager
 {
 public:
     void Initialize(const UpgradeManager& Upgrades);
+    bool DidFire() const { return bFired; }
     void ApplyUpgrades(const UpgradeManager& Upgrades);
     void Update(float DeltaTime, const Player& Owner,
         EnemyManager& Enemies, ProjectileManager& Projectiles);
@@ -51,6 +52,7 @@ private:
     void PulseVitamin(const Player& Owner, EnemyManager& Enemies);
     void Pierce(const FWeaponState& Weapon, const Player& Owner, EnemyManager& Enemies);
 
+    bool bFired = false;  // 한 프레임에 여러 발을 발사해도 효과음 요청은 한 번으로 합친다.
     std::array<FWeaponState, UpgradeData::WeaponCount> Weapons{};
     bool bFlipSpread = false;
     float OrbitAngle = 0.0f;

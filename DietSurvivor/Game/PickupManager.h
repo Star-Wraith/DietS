@@ -35,20 +35,19 @@ struct FPickup
  * PickupManager 클래스
  *
  * 전리품의 생성, 자석 이동과 수거를 담당한다. 수거된 경험치는 Application에 한 번만
- * 반환하며 골드는 승패가 확정될 때 이번 판의 합계를 보유 골드에 한 번만 반영한다.
+ * 반환하며 골드는 승패가 확정될 때 이번 판의 합계를 프로필에 한 번만 반영하도록 알린다.
  * 적의 생성 순서에 영향을 주지 않도록 드롭 전용 난수 엔진을 사용한다.
  */
 class PickupManager
 {
 public:
-    void StartRun();
+    void StartRun(int BonusPercent = 0);
     void Drop(const FCircle& Body, int Experience);
     int Update(float DeltaTime, const FCircle& PlayerStart, const FCircle& PlayerEnd);
-    void SettleRun();
+    bool SettleRun();
 
     std::span<const FPickup> GetPickups() const { return Pickups; }
     int GetRunGold() const { return RunGold; }
-    int GetTotalGold() const { return TotalGold; }
 
 private:
     static constexpr int GoldChance = 20;           // 일반 적 처치마다 동전 한 개가 나올 확률(%)
@@ -58,6 +57,7 @@ private:
     std::vector<FPickup> Pickups;
     std::mt19937 RandomEngine{ std::random_device{}() };
     int RunGold = 0;
-    int TotalGold = 0;          // 실행 중 완료한 판의 합계. 새 판을 시작해도 유지한다.
+    int GoldPercent = 0;
+    int GoldRemainder = 0;     // 1골드 미만의 보너스를 누적해 다음 수거에 반영한다.
     bool bSettled = false;
 };

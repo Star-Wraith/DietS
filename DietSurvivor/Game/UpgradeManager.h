@@ -26,7 +26,7 @@ class UpgradeManager
 {
 public:
     // 강화 시스템 초기화
-    void Initialize();
+    void Initialize(const FUpgradeBonuses& Training = {});
 
     // 지정한 강화 종류의 현재 레벨 반환
     int GetUpgradeLevel(EUpgradeType Type) const;
@@ -66,6 +66,9 @@ public:
 private:
     // 한 번에 제공할 최대 강화 선택지 개수
     static constexpr std::size_t MaxChoiceCount = 3;
+
+    // 시작 시 복사한 상점 보너스는 카드 선택과 무관하게 이번 판 내내 유지한다.
+    FUpgradeBonuses Permanent;
 
     // 강화 종류별 현재 레벨
     std::array<

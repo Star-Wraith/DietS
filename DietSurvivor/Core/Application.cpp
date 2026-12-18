@@ -9,20 +9,20 @@
 #include <cmath>
 #include "../Game/UpgradeData.h"
 
+// 카드와 전투가 같은 그림을 사용한다. 패시브 앞에는 진화 무기 여섯 칸이 있다.
+ESprite Application::GetUpgradeSprite(EUpgradeType Type, bool bEvolved)
+{
+    constexpr int WeaponCount = static_cast<int>(UpgradeData::WeaponCount);
+    static_assert(WeaponCount == static_cast<int>(ESprite::FireTomato) - static_cast<int>(ESprite::Tomato));
+    static_assert(static_cast<int>(EUpgradeType::Count) + WeaponCount ==
+        static_cast<int>(ESprite::Experience) - static_cast<int>(ESprite::Tomato));
+    const int Index = static_cast<int>(Type);
+    const int Offset = (Index >= WeaponCount || bEvolved) ? WeaponCount : 0;
+    return static_cast<ESprite>(static_cast<int>(ESprite::Tomato) + Index + Offset);
+}
+
 namespace
 {
-    // 카드와 전투가 같은 그림을 사용한다. 패시브 앞에는 진화 무기 여섯 칸이 있다.
-    ESprite GetUpgradeSprite(EUpgradeType Type, bool bEvolved)
-    {
-        constexpr int WeaponCount = static_cast<int>(UpgradeData::WeaponCount);
-        static_assert(WeaponCount == static_cast<int>(ESprite::FireTomato) - static_cast<int>(ESprite::Tomato));
-        static_assert(static_cast<int>(EUpgradeType::Count) + WeaponCount ==
-            static_cast<int>(ESprite::Experience) - static_cast<int>(ESprite::Tomato));
-        const int Index = static_cast<int>(Type);
-        const int Offset = (Index >= WeaponCount || bEvolved) ? WeaponCount : 0;
-        return static_cast<ESprite>(static_cast<int>(ESprite::Tomato) + Index + Offset);
-    }
-
     // DirectX 오류 코드 출력
     int ShowGraphicsError(HRESULT Result)
     {
@@ -240,6 +240,9 @@ int Application::Run(
 #endif
 
 
+    LoadProfile(ProfileStore::DefaultPath());
+    bAudioReady = Sound.Initialize();
+
     // 5. 윈도우 표시
     MainWindow.Show(ShowCommand);
 
@@ -253,6 +256,7 @@ int Application::Run(
     double TitleElapsedTime = 0.0;
 
     MSG Message = {};
+    bool bWaitingForWindow = false;
 
     // 7. 게임 루프
     while (true)
@@ -277,16 +281,6 @@ int Application::Run(
             DispatchMessage(&Message);
         }
 
-        // 최소화 상태에서는 게임 및 렌더링 대기
-        if (IsIconic(MainWindow.GetHandle()))
-        {
-            WaitMessage();
-
-            FrameTimer.ResetFrameTime();
-
-            continue;
-        }
-
         // 현재 윈도우 내부 영역 확인
         RECT ClientRect = {};
 
@@ -305,13 +299,19 @@ int Application::Run(
             ClientRect.bottom - ClientRect.top
             );
 
-        if (Width == 0 || Height == 0)
+        // 최소화 중 다른 메시지를 받아도 음악을 재개하지 않는다.
+        if (IsIconic(MainWindow.GetHandle()) || Width == 0 || Height == 0)
         {
+            if (!bWaitingForWindow) Sound.SetPaused(true);
+            bWaitingForWindow = true;
             WaitMessage();
-
-            FrameTimer.ResetFrameTime();
-
             continue;
+        }
+        if (bWaitingForWindow)
+        {
+            bWaitingForWindow = false;
+            Sound.SetPaused(bPaused);
+            FrameTimer.ResetFrameTime();
         }
 
         // 렌더링 대상 크기 변경
@@ -811,18 +811,23 @@ void Application::RenderUpgradeCard(
 // 타이틀에서 시작하거나 결과 화면에서 재시작해도 같은 절차를 거친다.
 void Application::StartRun()
 {
+    Menu = EMenu::None;
+    Notice = nullptr;
+    Sound.StopEffects();
+    Sound.SetPaused(false);
     bTitle = false;
     bPaused = false;
     SurvivalTime = 0.0;
     // 기존 이동 경계 크기를 유지한다. 아틀라스 해상도가 바뀌어도 맵 가장자리에서 멈추는 위치는 같다.
     constexpr float PlayerBoundsWidth = 99.5f;
     constexpr float PlayerBoundsHeight = 71.25f;
-    MainPlayer.Initialize(World::Center, World::Center, PlayerBoundsWidth, PlayerBoundsHeight);
+    MainPlayer.Initialize(World::Center, World::Center, PlayerBoundsWidth, PlayerBoundsHeight,
+        Profile.Value(ETraining::Life));
     EnemySystem.Initialize();
-    Loot.StartRun();
+    Loot.StartRun(Profile.Value(ETraining::Gold));
     Effects.Reset();
     ProjectileSystem.Initialize();
-    UpgradeSystem.Initialize();
+    UpgradeSystem.Initialize(Profile.GetBonuses());
     WeaponSystem.Initialize(UpgradeSystem);
     ApplyUpgradeBonuses();
     FrameTimer.ResetFrameTime();
@@ -876,6 +881,20 @@ Application::EGameState Application::GetGameState() const
 // 게임 로직 업데이트
 void Application::Update(float DeltaTime)
 {
+    if (Menu != EMenu::None)
+    {
+        UpdateMenu();
+        return;
+    }
+
+    if ((bTitle || bPaused) && (InputSystem.IsKeyPressed('O') || (bTitle && InputSystem.IsKeyPressed('G'))))
+    {
+        Menu = InputSystem.IsKeyPressed('O') ? EMenu::Settings : EMenu::Shop;
+        SelectedRow = 0;
+        Notice = nullptr;
+        return;
+    }
+
     // ESC 키 입력 시 종료 요청
     if (InputSystem.IsKeyPressed(VK_ESCAPE))
     {
@@ -902,7 +921,7 @@ void Application::Update(float DeltaTime)
     {
         // 프레임 사이에 승패가 확정된 경우에도 재시작으로 기록을 지우기 전에 정산한다.
         // 전투 종료 때 이미 정산했다면 보유 골드는 바뀌지 않는다.
-        Loot.SettleRun();
+        FinishRun();
         if (State == EGameState::GameOver)
         {
             MainPlayer.UpdateDeathAnimation(DeltaTime);
@@ -921,6 +940,7 @@ void Application::Update(float DeltaTime)
     if (InputSystem.IsKeyPressed('P') && (IsInCombat() || bPaused))
     {
         bPaused = !bPaused;
+        Sound.SetPaused(bPaused);
         FrameTimer.ResetFrameTime();
         return;
     }
@@ -1018,8 +1038,13 @@ void Application::UpdatePlaying(float DeltaTime)
     ProjectileSystem.Update(DeltaTime, EnemySystem);
     WeaponSystem.Update(DeltaTime, MainPlayer, EnemySystem, ProjectileSystem);
 
+    if (WeaponSystem.DidFire()) Sound.Play(ECue::Fire);
+    if (!EnemySystem.GetHits().empty()) Sound.Play(ECue::Hit);
+
     // 먼저 바닥에 있던 전리품을 수거한다. 방금 생성한 구슬은 다음 프레임부터 추적한다.
+    const int PreviousGold = Loot.GetRunGold();
     const int Collected = Loot.Update(DeltaTime, PlayerStart, PlayerEnd);
+    if (Collected > 0 || Loot.GetRunGold() > PreviousGold) Sound.Play(ECue::Pickup);
     if (Collected > 0)
     {
         const int PreviousLevel = MainPlayer.GetLevel();
@@ -1058,7 +1083,7 @@ void Application::UpdatePlaying(float DeltaTime)
     // 여분 목숨으로 부활하면 IsDead가 false이므로 판이 끝나지 않는다.
     if (MainPlayer.IsDead() || EnemySystem.IsBossDefeated())
     {
-        Loot.SettleRun();
+        FinishRun();
     }
 }
 
@@ -1083,6 +1108,7 @@ void Application::UpdateLevelUp()
         // 선택한 강화 또는 진화 적용
         if (UpgradeSystem.SelectChoice(Index))
         {
+            Sound.Play(ECue::Upgrade);
             // 선택한 강화 효과 적용
             ApplyUpgradeBonuses();
 
@@ -1194,16 +1220,12 @@ HRESULT Application::Render()
         const auto Body = MainPlayer.GetCollisionCircle();
         GraphicsRenderer.DrawCircle(Body.X, Body.Y, Body.Radius,
             MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
+        if (IsInCombat()) DrawHealthBars(View);
         Effects.DrawWorld(GraphicsRenderer);
     }
 
     // 카메라 이동이 상태 표시와 카드 위치에 영향을 주지 않도록 변환을 복원한다.
     GraphicsRenderer.SetUITransform(1.0f, 0.0f, 0.0f);
-    if (IsInCombat())
-    {
-        EnemyRenderer::DrawStatus(GraphicsRenderer, EnemySystem, SurvivalTime);
-        Effects.DrawBossBanner(GraphicsRenderer);
-    }
     if (State == EGameState::LevelUp)
     {
         RenderLevelUpUI();
@@ -1213,78 +1235,6 @@ HRESULT Application::Render()
         RenderOverlay(State);
     }
     return GraphicsRenderer.EndUI();
-}
-
-void Application::RenderOverlay(EGameState State)
-{
-    const float Width = GraphicsRenderer.GetWidth();
-    const float Height = GraphicsRenderer.GetHeight();
-    const float Scale = (std::min)(Width / 1280.0f, Height / 720.0f);
-    wchar_t Text[128]{};
-    if (IsInCombat())
-    {
-        // 1차 상태 표시. 상세 HUD는 DAY 11에서 확장한다.
-        GraphicsRenderer.SetUITransform(Scale, 12.0f * Scale, Height - 60.0f * Scale);
-        GraphicsRenderer.DrawUIRect(0, 0, 354, 48, 0x10212B, 0.9f, 12);
-        swprintf_s(Text, L"HP %d / %d   ·   여분 목숨 %d",
-            MainPlayer.GetHP(), MainPlayer.GetMaxHP(), MainPlayer.GetExtraLives());
-        GraphicsRenderer.DrawSprite(ESprite::Heart, 26, 24, 28);
-        GraphicsRenderer.DrawUIText(Text, 38, 0, 310, 48, 0xF8FFF2);
-        GraphicsRenderer.DrawUIRect(902, 0, 350, 48, 0x10212B, 0.9f, 12);
-        GraphicsRenderer.DrawSprite(ESprite::Experience, 928, 24, 29);
-        swprintf_s(Text, L"Lv.%d   %d / %d", MainPlayer.GetLevel(),
-            MainPlayer.GetExperience(), MainPlayer.GetRequiredExperience());
-        GraphicsRenderer.DrawUIText(Text, 946, 0, 185, 48, 0xACF4FF);
-        GraphicsRenderer.DrawSprite(ESprite::Coin, 1156, 24, 29);
-        swprintf_s(Text, L"%d", Loot.GetRunGold());
-        GraphicsRenderer.DrawUIText(Text, 1172, 0, 76, 48, 0xFFE588);
-        if (MainPlayer.IsReviving())
-        {
-            GraphicsRenderer.DrawUIRect(368, 0, 230, 48, 0x10212B, 0.9f, 12);
-            GraphicsRenderer.DrawUIText(L"부활!  잠시 무적", 368, 0, 230, 48, 0xFFEF92);
-        }
-        return;
-    }
-
-    const bool bStart = State == EGameState::Title;
-    const bool bPause = State == EGameState::Paused;
-    const bool bWin = State == EGameState::Victory;
-    const UINT32 Accent = State == EGameState::GameOver ? 0xFF947A : 0xA7F7A1;
-    GraphicsRenderer.DrawUIRect(0, 0, Width, Height, 0x071A22, 0.55f);
-    GraphicsRenderer.SetUITransform(Scale, (Width - 640 * Scale) * 0.5f, (Height - 394 * Scale) * 0.5f);
-    GraphicsRenderer.DrawUIRect(0, 9, 640, 394, 0x061520, 0.43f, 30);
-    GraphicsRenderer.DrawUIRect(0, 0, 640, 394, 0x102532, 0.98f, 30);
-
-    // 플레이어와 대표 무기, 보스를 제목 위에 배치한다.
-    const wchar_t* Title = bStart ? L"DIET SURVIVOR" :
-        (bPause ? L"일시정지" : (bWin ? L"최종 보스 처치!  승리" : L"게임 오버"));
-    GraphicsRenderer.DrawSprite(ESprite::Tomato, 246, 53, 42);
-    GraphicsRenderer.DrawSprite(ESprite::Player, 320, 47, 80);
-    GraphicsRenderer.DrawSprite(ESprite::Boss, 394, 53, 54);
-    GraphicsRenderer.DrawUIText(Title, 0, 83, 640, 60, Accent, true);
-    if (bStart)
-    {
-        swprintf_s(Text, L"공원에서 15분을 버티고 대형 햄버거를 처치하세요.");
-    }
-    else
-    {
-        const int Time = static_cast<int>(SurvivalTime);
-        swprintf_s(Text, L"생존  %02d:%02d     ·     레벨  %d     ·     처치  %zu",
-            Time / 60, Time % 60, MainPlayer.GetLevel(), EnemySystem.GetKillCount());
-    }
-    GraphicsRenderer.DrawUIText(Text, 0, 145, 640, 44, 0xFFFFFF);
-    if (!bStart && !bPause)
-    {
-        swprintf_s(Text, L"이번 판  +%d G      보유  %d G", Loot.GetRunGold(), Loot.GetTotalGold());
-        GraphicsRenderer.DrawUIText(Text, 0, 180, 640, 32, 0xFFE588);
-    }
-    GraphicsRenderer.DrawUIRect(110, 218, 420, 61, Accent, 1, 16);
-    GraphicsRenderer.DrawUIText(bStart ? L"ENTER     게임 시작" : (bPause ? L"P     계속하기" : L"R     다시 시작"),
-        110, 218, 420, 61, 0x112933);
-    GraphicsRenderer.DrawUIText(bStart || bPause ? L"WASD / 방향키   이동      SPACE   구르기" : L"T   타이틀로 돌아가기",
-        0, 298, 640, 38, 0xD8E8E9);
-    GraphicsRenderer.DrawUIText(bStart ? L"P   일시정지      ESC   종료" : L"ESC   종료",
-        0, 337, 640, 38, 0xAFBFC8);
 }
 
 // 공격 범위와 관통 경로는 도형으로 유지하고, 무기 종류와 진화 상태는 그림으로 구분한다.

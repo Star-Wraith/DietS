@@ -40,6 +40,7 @@ void WeaponManager::ApplyUpgrades(const UpgradeManager& Upgrades)
 void WeaponManager::Update(float DeltaTime, const Player& Owner,
     EnemyManager& Enemies, ProjectileManager& Projectiles)
 {
+    bFired = false;
     PulseTime -= DeltaTime;
     PathTime -= DeltaTime;
     if (PulseTime <= 0.0f)
@@ -112,6 +113,8 @@ void WeaponManager::Update(float DeltaTime, const Player& Owner,
             bAttacked = Fire(Type, Weapon, Owner, Enemies, Projectiles);
             break;
         }
+
+        if (bAttacked && Type != EUpgradeType::Cabbage) bFired = true;
 
         // 대상이 없거나 풀이 가득 찼다면 다음 프레임에 바로 재시도한다.
         Weapon.Cooldown = bAttacked ? (std::max)(0.0f, Weapon.Cooldown + Weapon.Interval) : 0.0f;

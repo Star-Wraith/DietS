@@ -28,7 +28,7 @@ public:
     float GetPlayerFlash() const { return PlayerFlash / FlashDuration; }
     void DrawPickups(Renderer& Canvas, const PickupManager& Loot, const FWorldView& View) const;
     void DrawWorld(Renderer& Canvas) const;
-    void DrawBossBanner(Renderer& Canvas) const;
+    void DrawBossBanner(Renderer& Canvas, float ViewWidth) const;
 
 private:
     /**

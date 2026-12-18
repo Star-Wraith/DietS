@@ -57,6 +57,9 @@
     <ClInclude Include="Core\Input.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="Core\Audio.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="Game\Player.h">
       <Filter>Game</Filter>
     </ClInclude>
@@ -70,6 +73,9 @@
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="Game\PickupManager.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Profile.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="Game\EnemyManager.h">
@@ -134,6 +140,15 @@
     <ClCompile Include="Core\Input.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Core\Audio.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\ApplicationHUD.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\ApplicationMenu.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Player.cpp">
       <Filter>Game</Filter>
     </ClCompile>
@@ -144,6 +159,9 @@
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="Game\PickupManager.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Profile.cpp">
       <Filter>Game</Filter>
     </ClCompile>
     <ClCompile Include="Game\EnemyManager.cpp">

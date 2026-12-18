@@ -36,7 +36,8 @@ public:
         float StartX,
         float StartY,
         float InWidth,
-        float InHeight
+        float InHeight,
+        int BonusLives = 0
     );
 
     // 플레이어 상태 업데이트
@@ -166,7 +167,9 @@ public:
             HitInvincibleTimer > 0.0f;
     }
 
-    // 남은 구르기 쿨타임 반환
+    // 구르기 준비 바에 사용할 진행률 (0은 사용 직후, 1은 준비 완료)
+    float GetRollReadyRatio() const { return 1.0f - RollCooldownTimer / RollCooldown; }
+
     float GetRollCooldown() const
     {
         return RollCooldownTimer;

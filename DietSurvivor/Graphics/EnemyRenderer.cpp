@@ -85,9 +85,8 @@ void EnemyRenderer::DrawWarning(Renderer& Canvas, const Enemy& Target)
     }
 }
 
-void EnemyRenderer::DrawStatus(Renderer& Canvas, const EnemyManager& Enemies, double Seconds)
+void EnemyRenderer::DrawStatus(Renderer& Canvas, const EnemyManager& Enemies, double Seconds, float Width)
 {
-    const float Width = Canvas.GetWidth();
 
     wchar_t Text[96]{};
     const float BarWidth = (std::min)(Width * 0.8f, 520.0f);
@@ -106,9 +105,8 @@ void EnemyRenderer::DrawStatus(Renderer& Canvas, const EnemyManager& Enemies, do
     }
     else
     {
-        const int Time = static_cast<int>(Seconds);
-        swprintf_s(Text, L"웨이브 %zu / %zu      %02d:%02d  /  15:00",
-            EnemyData::WaveIndex(Seconds) + 1, EnemyData::Waves.size(), Time / 60, Time % 60);
+        swprintf_s(Text, L"웨이브 %zu / %zu      ·      보스 등장  15:00",
+            EnemyData::WaveIndex(Seconds) + 1, EnemyData::Waves.size());
     }
     Canvas.DrawUIText(Text, Left, 12, BarWidth, 40, Seconds >= EnemyData::BossSeconds - EnemyData::WarningSeconds
         ? 0xFFB68D : 0xFFFFFF);

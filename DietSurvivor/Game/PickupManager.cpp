@@ -4,8 +4,10 @@
 #include <algorithm>
 #include <cmath>
 
-void PickupManager::StartRun()
+void PickupManager::StartRun(int BonusPercent)
 {
+    GoldPercent = BonusPercent;
+    GoldRemainder = 0;
     Pickups.clear();
     Pickups.reserve(512);
     RunGold = 0;
@@ -62,7 +64,9 @@ int PickupManager::Update(float DeltaTime, const FCircle& PlayerStart, const FCi
         }
         else
         {
-            RunGold += Item.Amount;
+            GoldRemainder += Item.Amount * GoldPercent;
+            RunGold += Item.Amount + GoldRemainder / 100;
+            GoldRemainder %= 100;
         }
         // 뒤에서부터 순회하므로 마지막 원소를 옮겨도 같은 프레임에 두 번 처리되지 않는다.
         Item = Pickups.back();
@@ -71,12 +75,10 @@ int PickupManager::Update(float DeltaTime, const FCircle& PlayerStart, const FCi
     return Experience;
 }
 
-void PickupManager::SettleRun()
+bool PickupManager::SettleRun()
 {
-    if (!bSettled)
-    {
-        TotalGold += RunGold;
-        bSettled = true;
-        Pickups.clear();
-    }
+    if (bSettled) return false;
+    bSettled = true;
+    Pickups.clear();
+    return true;
 }

@@ -19,7 +19,7 @@ public:
     static void DrawWarnings(Renderer& Canvas, const EnemyManager& Enemies);
     static void DrawEnemies(SpriteRenderer& Drawer, const Texture& Atlas,
         const EnemyManager& Enemies, const FWorldView& View);
-    static void DrawStatus(Renderer& Canvas, const EnemyManager& Enemies, double Seconds);
+    static void DrawStatus(Renderer& Canvas, const EnemyManager& Enemies, double Seconds, float Width);
 
 private:
     static void DrawShadow(Renderer& Canvas, const Enemy& Target);

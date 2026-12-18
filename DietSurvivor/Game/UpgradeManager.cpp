@@ -3,8 +3,9 @@
 #include <algorithm>
 
 // 강화 시스템 초기화
-void UpgradeManager::Initialize()
+void UpgradeManager::Initialize(const FUpgradeBonuses& Training)
 {
+    Permanent = Training;
     // 모든 강화 레벨을 0으로 초기화
     UpgradeLevels.fill(0);
     UpgradeLevels[UpgradeData::ToIndex(EUpgradeType::Tomato)] = 1;
@@ -183,12 +184,12 @@ FUpgradeBonuses UpgradeManager::CalculateBonuses() const
         return UpgradeData::Find(Type)->ValuePerLevel * GetUpgradeLevel(Type);
     };
 
-    FUpgradeBonuses Bonuses;
-    Bonuses.AttackDamageBonus = Total(EUpgradeType::Protein);
-    Bonuses.CooldownPercent = Total(EUpgradeType::Gloves);
-    Bonuses.MaxHPBonus = Total(EUpgradeType::Water);
-    Bonuses.MoveSpeedBonus = static_cast<float>(Total(EUpgradeType::Shoes));
-    Bonuses.ExperiencePercent = Total(EUpgradeType::Watch);
-    Bonuses.RangePercent = Total(EUpgradeType::Bag);
+    FUpgradeBonuses Bonuses = Permanent;
+    Bonuses.AttackDamageBonus += Total(EUpgradeType::Protein);
+    Bonuses.CooldownPercent += Total(EUpgradeType::Gloves);
+    Bonuses.MaxHPBonus += Total(EUpgradeType::Water);
+    Bonuses.MoveSpeedBonus += static_cast<float>(Total(EUpgradeType::Shoes));
+    Bonuses.ExperiencePercent += Total(EUpgradeType::Watch);
+    Bonuses.RangePercent += Total(EUpgradeType::Bag);
     return Bonuses;
 }

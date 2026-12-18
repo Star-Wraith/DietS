@@ -137,12 +137,12 @@ void CombatEffects::DrawWorld(Renderer& Canvas) const
     }
 }
 
-void CombatEffects::DrawBossBanner(Renderer& Canvas) const
+void CombatEffects::DrawBossBanner(Renderer& Canvas, float ViewWidth) const
 {
     if (BannerTime <= 0.0f) return;
-    const float Width = (std::min)(Canvas.GetWidth() * 0.84f, 412.0f);
-    const float Left = (Canvas.GetWidth() - Width) * 0.5f;
-    const float Top = 72.0f - (std::max)(0.0f, BannerTime - 1.4f) * 90.0f;
+    constexpr float Width = 412.0f;
+    const float Left = (ViewWidth - Width) * 0.5f;
+    const float Top = 82.0f - (std::max)(0.0f, BannerTime - 1.4f) * 70.0f;
     Canvas.DrawUIRect(Left, Top, Width, 54, 0x451932, 0.94f, 12);
     Canvas.DrawSprite(ESprite::BossRoar, Left + 32, Top + 27, 46);
     Canvas.DrawUIText(L"최종 보스  ·  대형 햄버거 등장!", Left + 54, Top, Width - 60, 54, 0xFFDD88);

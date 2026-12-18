@@ -11,7 +11,8 @@ void Player::Initialize(
     float StartX,
     float StartY,
     float InWidth,
-    float InHeight)
+    float InHeight,
+    int BonusLives)
 {
     X = StartX;
     Y = StartY;
@@ -25,7 +26,7 @@ void Player::Initialize(
 
     // 현재 체력 초기화
     HP = MaxHP;
-    ExtraLives = StartingLives;
+    ExtraLives = StartingLives + BonusLives;
     RevivalTimer = 0.0f;
 
     // 성장 정보 초기화

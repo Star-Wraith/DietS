@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Input.h"
+#include "Audio.h"
+#include "../Game/Profile.h"
 #include "Window.h"
 #include "Timer.h"
 
@@ -69,6 +71,24 @@ private:
         Victory,    // 최종 보스 처치
         GameOver    // 플레이어 사망
     };
+
+    /**
+     * EMenu 열거형
+     *
+     * 타이틀과 일시정지 화면 위에 여는 하위 메뉴다. 닫을 때 이전 상태를 유지하고
+     * 메뉴를 조작하는 동안 전투 입력과 시간이 진행되지 않게 한다.
+     */
+    enum class EMenu { None, Shop, Settings };
+
+    void LoadProfile(const std::filesystem::path& Path);
+    void FinishRun();
+    void UpdateMenu();
+    void DrawShop();
+    void DrawSettings();
+    static ESprite GetUpgradeSprite(EUpgradeType Type, bool bEvolved);
+    void DrawHUD();
+    void DrawHealthBars(const FWorldView& View);
+    void DrawMenu(EGameState State);
 
     // 공용 스프라이트 아틀라스 로드
     HRESULT LoadAtlas();
@@ -141,6 +161,16 @@ private:
     // 타이틀과 일시정지는 입력으로 전환하고 나머지 상태는 전투 결과에서 판정한다.
     bool bTitle = true;
     bool bPaused = false;
+
+    // 프로필과 오디오 장치는 판이 바뀌어도 유지된다.
+    ProfileStore Store;
+    FProfile Profile;
+    Audio Sound;
+    EMenu Menu = EMenu::None;
+    std::size_t SelectedRow = 0;
+    const wchar_t* Notice = nullptr;
+    bool bSaveFailed = false;
+    bool bAudioReady = false;
 
     // 실제 게임이 진행된 누적 시간
     double SurvivalTime = 0.0;
