@@ -27,7 +27,7 @@ public:
     FWorldView GetRenderView(FWorldView View) const;
     float GetPlayerFlash() const { return PlayerFlash / FlashDuration; }
     void DrawPickups(Renderer& Canvas, const PickupManager& Loot, const FWorldView& View) const;
-    void DrawWorld(Renderer& Canvas) const;
+    void DrawWorld(Renderer& Canvas, bool bShowDamage) const;
     void DrawBossBanner(Renderer& Canvas, float ViewWidth) const;
 
 private:

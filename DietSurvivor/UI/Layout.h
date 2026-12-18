@@ -1,0 +1,44 @@
+#pragma once
+#include "Slider.h"
+#include <algorithm>
+
+// 그리는 위치와 클릭 판정은 이곳의 1280×720 기준 영역을 공유한다.
+namespace Layout
+{
+    inline constexpr Button Start{ 708, 251, 384, 53 };
+    inline constexpr Button Shop{ 708, 321, 384, 53 };
+    inline constexpr Button Options{ 708, 391, 384, 53 };
+    inline constexpr Button Quit{ 708, 461, 384, 49 };
+    inline constexpr Button ShopBack{ 862, 557, 175, 45 };
+    inline constexpr Button Resume{ 194, 213, 370, 52 };
+    inline constexpr Button PauseOptions{ 194, 282, 370, 52 };
+    inline constexpr Button Restart{ 194, 351, 370, 52 };
+    inline constexpr Button Title{ 194, 420, 370, 52 };
+    inline constexpr Button Exit{ 194, 489, 370, 52 };
+    inline constexpr Button Again{ 448, 386, 384, 50 };
+    inline constexpr Button Return{ 448, 450, 384, 50 };
+    inline constexpr Button Close{ 448, 514, 384, 46 };
+    inline constexpr Button Reset{ 232, 564, 245, 52 };
+    inline constexpr Button Delete{ 495, 564, 285, 52 };
+    inline constexpr Button Back{ 798, 564, 250, 52 };
+    inline constexpr Button Cancel{ 372, 414, 251, 54 };
+    inline constexpr Button Confirm{ 657, 414, 251, 54 };
+
+    inline Button Row(int Index) { return { 232, 132 + 60.0f * Index, 816, 52 }; }
+    inline Slider Volume(int Index) { return { { 598, Row(Index).Y, 335, 52 } }; }
+    inline Button Training(std::size_t Index) { return { 226, 150 + 57.0f * Index, 828, 51 }; }
+    inline Button Gear(std::size_t Index)
+    {
+        return { 657 + (Index % 6) * 77.0f, 199 + (Index / 6) * 81.0f, 68, 68 };
+    }
+    inline Button Card(std::size_t Index, std::size_t Count)
+    {
+        return { 640 - (Count * 344.0f - 24) / 2 + Index * 344.0f, 205, 320, 360 };
+    }
+    inline Button Pause(float Width, float Height)
+    {
+        // HUD는 화면 우측 상단에 정렬하므로 중앙 패널 좌표로 환산해 검사한다.
+        const float Scale = (std::min)(Width / 1280, Height / 720);
+        return { 640 + Width / (2 * Scale) - 164, 360 - Height / (2 * Scale) + 12, 150, 46 };
+    }
+}

@@ -4,9 +4,25 @@
 #include <cstddef>
 
 /**
+ * FPointer 구조체
+ *
+ * 클릭의 시작과 끝을 함께 보관해 누른 채 다른 버튼으로 이동한 경우를 구별한다.
+ * Input은 클라이언트 픽셀을 저장하고 메뉴는 UI 좌표로 바꾼 복사본을 사용한다.
+ */
+struct FPointer
+{
+    float X = -10000, Y = -10000;
+    float StartX = -10000, StartY = -10000;
+    float LastX = -10000, LastY = -10000;
+    bool bHeld = false;
+    bool bPressed = false;
+    bool bClicked = false;
+};
+
+/**
  * Input 클래스
  *
- * 게임에서 사용하는 키보드 입력 상태를 관리한다.
+ * 게임에서 사용하는 키보드와 마우스 입력 상태를 관리한다.
  *
  * 주요 역할
  * - 현재 눌려 있는 키 상태 관리
@@ -34,6 +50,15 @@ public:
     // 키가 해제되었을 때 호출
     void OnKeyUp(std::size_t Key);
 
+    void MovePointer(int X, int Y);
+    void PressPointer(int X, int Y);
+    void ReleasePointer(int X, int Y);
+    void CancelPointer();
+    bool IsDragging() const { return Pointer.bHeld; }
+    FPointer GetPointer(float Width, float Height) const;
+    void LoseFocus();
+    bool ConsumeFocusLoss();
+
     // 모든 키 입력 상태 초기화
     void Reset();
 
@@ -49,6 +74,9 @@ public:
 private:
     // 관리할 가상 키 코드의 개수
     static constexpr std::size_t KeyCount = 256;
+
+    FPointer Pointer;
+    bool bLostFocus = false;
 
     // 현재 눌려 있는 키
     std::bitset<KeyCount> KeysDown;

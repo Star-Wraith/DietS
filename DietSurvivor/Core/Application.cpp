@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "../UI/Layout.h"
 #include "../Graphics/EnemyRenderer.h"
 #include "../Graphics/WorldRenderer.h"
 
@@ -244,6 +245,7 @@ int Application::Run(
     bAudioReady = Sound.Initialize();
 
     // 5. 윈도우 표시
+    MainWindow.SetDisplay(Profile.Settings.bBorderless, FSettings::Widths[Profile.Settings.Resolution]);
     MainWindow.Show(ShowCommand);
 
     // 6. 게임 타이머 초기화
@@ -280,6 +282,9 @@ int Application::Run(
             TranslateMessage(&Message);
             DispatchMessage(&Message);
         }
+
+        // 최소화 대기 전에 처리해 복귀한 첫 프레임에도 전투가 진행되지 않게 한다.
+        CheckFocus();
 
         // 현재 윈도우 내부 영역 확인
         RECT ClientRect = {};
@@ -503,7 +508,7 @@ void Application::RenderLevelUpUI()
 
     // 강화 선택 안내
     GraphicsRenderer.DrawUIText(
-        L"강화할 아이템을 선택하세요",
+        L"카드를 클릭하거나 숫자 키로 선택하세요",
         0.0f,
         135.0f,
         BaseWidth,
@@ -520,39 +525,15 @@ void Application::RenderLevelUpUI()
         return;
     }
 
-    // 강화 카드 크기 및 간격
-    constexpr float CardWidth = 320.0f;
-    constexpr float CardHeight = 360.0f;
-    constexpr float CardSpacing = 24.0f;
-
-    // 전체 카드 영역의 가로 크기 계산
-    const float TotalWidth =
-        CardWidth * static_cast<float>(ChoiceCount) +
-        CardSpacing * static_cast<float>(ChoiceCount - 1);
-
-    // 첫 번째 카드의 시작 위치
-    const float StartX =
-        (BaseWidth - TotalWidth) * 0.5f;
-
-    constexpr float StartY = 205.0f;
-
-    // 강화 카드 순회 및 렌더링
-    for (std::size_t Index = 0;
-        Index < ChoiceCount;
-        ++Index)
+    for (std::size_t Index = 0; Index < ChoiceCount; ++Index)
     {
-        const float CardX =
-            StartX +
-            static_cast<float>(Index) *
-            (CardWidth + CardSpacing);
-
-        RenderUpgradeCard(
-            Index,
-            CardX,
-            StartY,
-            CardWidth,
-            CardHeight
-        );
+        const auto Area = Layout::Card(Index, ChoiceCount);
+        const bool bHover = Area.Hover(Mouse);
+        const float Lift = Area.Pressed(Mouse) ? -3.0f : (bHover ? 8.0f : 0.0f);
+        if (bHover)
+            GraphicsRenderer.DrawUIRect(Area.X - 4, Area.Y - Lift - 4,
+                Area.Width + 8, Area.Height + 8, 0xFFF6C6, 1, 21);
+        RenderUpgradeCard(Index, Area.X, Area.Y - Lift, Area.Width, Area.Height);
     }
 
     // 남은 강화 선택 횟수 출력
@@ -813,7 +794,7 @@ void Application::StartRun()
 {
     Menu = EMenu::None;
     Notice = nullptr;
-    Sound.StopEffects();
+    Sound.SetResultScreen(false);
     Sound.SetPaused(false);
     bTitle = false;
     bPaused = false;
@@ -881,73 +862,8 @@ Application::EGameState Application::GetGameState() const
 // 게임 로직 업데이트
 void Application::Update(float DeltaTime)
 {
-    if (Menu != EMenu::None)
-    {
-        UpdateMenu();
-        return;
-    }
-
-    if ((bTitle || bPaused) && (InputSystem.IsKeyPressed('O') || (bTitle && InputSystem.IsKeyPressed('G'))))
-    {
-        Menu = InputSystem.IsKeyPressed('O') ? EMenu::Settings : EMenu::Shop;
-        SelectedRow = 0;
-        Notice = nullptr;
-        return;
-    }
-
-    // ESC 키 입력 시 종료 요청
-    if (InputSystem.IsKeyPressed(VK_ESCAPE))
-    {
-        PostMessageW(
-            MainWindow.GetHandle(),
-            WM_CLOSE,
-            0,
-            0
-        );
-
-        return;
-    }
-
-    const auto State = GetGameState();
-    if (State == EGameState::Title)
-    {
-        if (InputSystem.IsKeyPressed(VK_RETURN))
-        {
-            StartRun();
-        }
-        return;
-    }
-    if (State == EGameState::Victory || State == EGameState::GameOver)
-    {
-        // 프레임 사이에 승패가 확정된 경우에도 재시작으로 기록을 지우기 전에 정산한다.
-        // 전투 종료 때 이미 정산했다면 보유 골드는 바뀌지 않는다.
-        FinishRun();
-        if (State == EGameState::GameOver)
-        {
-            MainPlayer.UpdateDeathAnimation(DeltaTime);
-            Effects.Update(DeltaTime);
-        }
-        if (InputSystem.IsKeyPressed('R'))
-        {
-            StartRun();
-        }
-        else if (InputSystem.IsKeyPressed('T'))
-        {
-            bTitle = true;
-        }
-        return;
-    }
-    if (InputSystem.IsKeyPressed('P') && (IsInCombat() || bPaused))
-    {
-        bPaused = !bPaused;
-        Sound.SetPaused(bPaused);
-        FrameTimer.ResetFrameTime();
-        return;
-    }
-    if (bPaused)
-    {
-        return;
-    }
+    Mouse = InputSystem.GetPointer(GraphicsRenderer.GetWidth(), GraphicsRenderer.GetHeight());
+    if (UpdateControls(DeltaTime)) return;
 
 #ifdef _DEBUG
 
@@ -1100,7 +1016,7 @@ void Application::UpdateLevelUp()
         const std::size_t Key = '1' + Index;
 
         // 해당 선택지의 키가 눌리지 않은 경우
-        if (!InputSystem.IsKeyPressed(Key))
+        if (!InputSystem.IsKeyPressed(Key) && !Clicked(Layout::Card(Index, UpgradeSystem.GetChoiceCount())))
         {
             continue;
         }
@@ -1178,7 +1094,7 @@ const wchar_t* Application::GetGameStateText() const
 HRESULT Application::Render()
 {
     const auto State = GetGameState();
-    const auto View = State == EGameState::Title ? GetView() : Effects.GetRenderView(GetView());
+    const auto View = State == EGameState::Title || !Profile.Settings.bShake ? GetView() : Effects.GetRenderView(GetView());
     GraphicsRenderer.BeginUI();
     GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
     WorldRenderer::Draw(GraphicsRenderer, View);
@@ -1221,7 +1137,7 @@ HRESULT Application::Render()
         GraphicsRenderer.DrawCircle(Body.X, Body.Y, Body.Radius,
             MainPlayer.IsInvincible() ? 0xFFE693 : 0x84F9FC, 0.08f);
         if (IsInCombat()) DrawHealthBars(View);
-        Effects.DrawWorld(GraphicsRenderer);
+        Effects.DrawWorld(GraphicsRenderer, Profile.Settings.bDamage);
     }
 
     // 카메라 이동이 상태 표시와 카드 위치에 영향을 주지 않도록 변환을 복원한다.

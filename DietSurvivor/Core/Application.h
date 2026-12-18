@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Input.h"
+#include "../UI/Button.h"
 #include "Audio.h"
 #include "../Game/Profile.h"
 #include "Window.h"
@@ -80,6 +81,26 @@ private:
      */
     enum class EMenu { None, Shop, Settings };
 
+    /**
+     * EConfirm 열거형
+     *
+     * 파괴적인 동작은 기존 화면 위에서 한 번 더 확인한다.
+     * 취소하면 세이브나 전투 상태를 바꾸지 않고 이전 화면으로 돌아간다.
+     */
+    enum class EConfirm { None, Restart, Title, Exit, DeleteSave };
+
+    bool Clicked(const Button& Area);
+    bool UpdateControls(float DeltaTime);
+    void CheckFocus();
+    void PauseGame(bool bPause);
+    void ReturnToTitle();
+    void OpenConfirm(EConfirm Action);
+    void UpdateConfirm();
+    void DrawConfirm();
+    void UpdateSettings();
+    void CommitSettings(const FSettings& Options);
+    void CancelDrag();
+    void DrawPause();
     void LoadProfile(const std::filesystem::path& Path);
     void FinishRun();
     void UpdateMenu();
@@ -167,6 +188,10 @@ private:
     FProfile Profile;
     Audio Sound;
     EMenu Menu = EMenu::None;
+    EConfirm Confirm = EConfirm::None;
+    FPointer Mouse;
+    int DragRow = -1;
+    int PreviewValue = 0;
     std::size_t SelectedRow = 0;
     const wchar_t* Notice = nullptr;
     bool bSaveFailed = false;

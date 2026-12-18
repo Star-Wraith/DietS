@@ -98,7 +98,7 @@ void CombatEffects::DrawPickups(Renderer& Canvas, const PickupManager& Loot, con
     }
 }
 
-void CombatEffects::DrawWorld(Renderer& Canvas) const
+void CombatEffects::DrawWorld(Renderer& Canvas, bool bShowDamage) const
 {
     for (const auto& Burst : Bursts)
     {
@@ -125,6 +125,7 @@ void CombatEffects::DrawWorld(Renderer& Canvas) const
         }
     }
 
+    if (!bShowDamage) return;
     for (const auto& Number : Numbers)
     {
         wchar_t Text[24]{};

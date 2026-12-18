@@ -43,6 +43,24 @@ inline constexpr std::array<FTrainingData, static_cast<std::size_t>(ETraining::C
 }};
 
 /**
+ * FSettings 구조체
+ *
+ * 기록과 별개로 초기화할 수 있는 옵션이다. 음량은 0~100, 창 크기는
+ * 지원하는 세 가지 16:9 해상도의 인덱스로 저장한다.
+ */
+struct FSettings
+{
+    static constexpr std::array<int, 3> Widths{ 1280, 1600, 1920 };
+    int Music = 50;
+    int Effects = 70;
+    int Resolution = 0;
+    bool bBorderless = false;
+    bool bEnemyHP = false;
+    bool bDamage = true;
+    bool bShake = true;
+};
+
+/**
  * FProfile 구조체
  *
  * 여러 판에 걸쳐 유지할 값만 담는다. 구매 후보를 복사해 파일 저장에 성공한 뒤
@@ -58,9 +76,7 @@ struct FProfile
     int Gold = 0;
     int BestSeconds = 0;
     int BestKills = 0;
-    bool bEnemyHP = false;
-    bool bMusic = true;
-    bool bSound = true;
+    FSettings Settings;
     std::array<int, TrainingTable.size()> Levels{};
 };
 
@@ -79,6 +95,7 @@ public:
     static std::filesystem::path DefaultPath();
     ELoadResult Load(const std::filesystem::path& File, FProfile& Profile);
     bool Save(const FProfile& Profile) const;
+    bool DeleteSave() const;
 
 private:
     std::filesystem::path Path;

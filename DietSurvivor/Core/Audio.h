@@ -12,7 +12,7 @@
  * 효과음의 종류를 구분한다. 같은 종류의 동시 요청은 한 채널로 합치고
  * 다른 종류의 소리는 배경 음악 위에 독립적으로 재생한다.
  */
-enum class ECue : std::size_t { Fire, Hit, Pickup, Upgrade, Victory, Defeat, Count };
+enum class ECue : std::size_t { Fire, Hit, Pickup, Upgrade, Victory, Defeat, Hover, Click, Count };
 
 /**
  * Audio 클래스
@@ -30,7 +30,8 @@ public:
     Audio& operator=(const Audio&) = delete;
 
     bool Initialize();
-    void SetOptions(bool bMusic, bool bEffects);
+    void SetOptions(int MusicPercent, int EffectsPercent);
+    void SetResultScreen(bool bVisible);
     void SetPaused(bool bPaused);
     void Play(ECue Cue);
     void StopEffects();
@@ -56,7 +57,8 @@ private:
     FTrack Music;
     std::array<FTrack, static_cast<std::size_t>(ECue::Count)> Sounds;
     bool bReady = false;
-    bool bMusicOn = true;
-    bool bEffectsOn = true;
+    int MusicVolume = 50;
+    int EffectsVolume = 70;
+    bool bResultScreen = false;
     bool bSuspended = false;
 };

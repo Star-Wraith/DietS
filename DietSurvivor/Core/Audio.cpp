@@ -90,12 +90,14 @@ bool Audio::Initialize()
     Build(ECue::Upgrade, Rate / 11, { 72, 76, 79, 84 });
     Build(ECue::Victory, Rate / 6, { 72, 76, 79, 84, 0, 79, 84, 88 });
     Build(ECue::Defeat, Rate / 5, { 64, 62, 60, 55, 48 });
+    Build(ECue::Hover, Rate / 25, { 69 });
+    Build(ECue::Click, Rate / 24, { 74, 81 });
     for (auto& Track : Sounds)
         if (FAILED(Engine->CreateSourceVoice(&Track.Voice, &Format))) return false;
 
     Submit(Music, true);
     bReady = true;
-    SyncMusic();
+    SetOptions(MusicVolume, EffectsVolume);
     return true;
 }
 
@@ -112,15 +114,26 @@ void Audio::SyncMusic()
 {
     if (!bReady) return;
     // 음악 버퍼는 초기화 시 한 번만 제출한다. 재개할 때 멈춘 위치부터 이어서 재생한다.
-    if (bMusicOn && !bSuspended) Music.Voice->Start();
+    if (MusicVolume > 0 && !bSuspended && !bResultScreen) Music.Voice->Start();
     else Music.Voice->Stop();
 }
 
-void Audio::SetOptions(bool bMusic, bool bEffects)
+void Audio::SetOptions(int MusicPercent, int EffectsPercent)
 {
-    bMusicOn = bMusic;
-    bEffectsOn = bEffects;
-    if (!bEffectsOn) StopEffects();
+    MusicVolume = std::clamp(MusicPercent, 0, 100);
+    EffectsVolume = std::clamp(EffectsPercent, 0, 100);
+    if (!bReady) return;
+    Music.Voice->SetVolume(MusicVolume / 100.0f);
+    for (auto& Track : Sounds) Track.Voice->SetVolume(EffectsVolume / 100.0f);
+    if (EffectsVolume == 0) StopEffects();
+    SyncMusic();
+}
+
+void Audio::SetResultScreen(bool bVisible)
+{
+    // 결과음과 겹치지 않게 전투음과 배경 음악을 끈다. 창을 복원해도 결과 화면에서는 음악을 재개하지 않는다.
+    bResultScreen = bVisible;
+    StopEffects();
     SyncMusic();
 }
 
@@ -133,7 +146,8 @@ void Audio::SetPaused(bool bPaused)
 
 void Audio::Play(ECue Cue)
 {
-    if (!bReady || !bEffectsOn || bSuspended) return;
+    const bool bMenuSound = Cue == ECue::Hover || Cue == ECue::Click;
+    if (!bReady || EffectsVolume == 0 || (bSuspended && !bMenuSound)) return;
     auto& Track = Sounds[static_cast<std::size_t>(Cue)];
     XAUDIO2_VOICE_STATE State{};
     Track.Voice->GetState(&State, XAUDIO2_VOICE_NOSAMPLESPLAYED);

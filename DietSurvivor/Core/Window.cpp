@@ -1,4 +1,6 @@
 #include "Window.h"
+#include <windowsx.h>
+#include <algorithm>
 
 namespace
 {
@@ -97,6 +99,37 @@ void Window::Show(int ShowCommand) const
     UpdateWindow(Handle);
 }
 
+bool Window::SetDisplay(bool bBorderless, int ClientWidth)
+{
+    MONITORINFO Info{ sizeof(MONITORINFO) };
+    if (!GetMonitorInfoW(MonitorFromWindow(Handle, MONITOR_DEFAULTTONEAREST), &Info)) return false;
+    const DWORD Style = bBorderless ? WS_POPUP : WS_OVERLAPPEDWINDOW;
+    RECT Area = Info.rcMonitor;
+    if (!bBorderless)
+    {
+        // 제목 표시줄과 작업 표시줄까지 고려해 창이 화면 밖으로 벗어나지 않게 한다.
+        RECT Border{};
+        if (!AdjustWindowRect(&Border, Style, FALSE)) return false;
+        const auto& Work = Info.rcWork;
+        const int ExtraX = Border.right - Border.left;
+        const int ExtraY = Border.bottom - Border.top;
+        const int W = (std::min)({ ClientWidth, int(Work.right - Work.left) - ExtraX,
+            (int(Work.bottom - Work.top) - ExtraY) * 16 / 9 });
+        if (W <= 0) return false;
+        Area.left = (Work.left + Work.right - W - ExtraX) / 2;
+        Area.top = (Work.top + Work.bottom - W * 9 / 16 - ExtraY) / 2;
+        Area.right = Area.left + W + ExtraX;
+        Area.bottom = Area.top + W * 9 / 16 + ExtraY;
+    }
+    if (IsZoomed(Handle)) ShowWindow(Handle, SW_RESTORE);
+    const LONG_PTR Old = GetWindowLongPtrW(Handle, GWL_STYLE);
+    if (!SetWindowLongPtrW(Handle, GWL_STYLE, Style | (Old & WS_VISIBLE))) return false;
+    if (SetWindowPos(Handle, nullptr, Area.left, Area.top, Area.right - Area.left, Area.bottom - Area.top,
+        SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)) return true;
+    SetWindowLongPtrW(Handle, GWL_STYLE, Old);
+    return false;
+}
+
 // Windows 메시지 처리
 LRESULT CALLBACK Window::WndProc(
     HWND WindowHandle,
@@ -134,6 +167,40 @@ LRESULT CALLBACK Window::WndProc(
 
         break;
     }
+
+    case WM_MOUSEMOVE:
+        if (WindowObject)
+        {
+            WindowObject->InputSystem.MovePointer(GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam));
+            if (!WindowObject->bTrackingMouse)
+            {
+                TRACKMOUSEEVENT Track{ sizeof(TRACKMOUSEEVENT), TME_LEAVE, WindowHandle, 0 };
+                WindowObject->bTrackingMouse = TrackMouseEvent(&Track) != FALSE;
+            }
+        }
+        return 0;
+    case WM_MOUSELEAVE:
+        if (WindowObject)
+        {
+            WindowObject->bTrackingMouse = false;
+            if (GetCapture() != WindowHandle) WindowObject->InputSystem.MovePointer(-10000, -10000);
+        }
+        return 0;
+    case WM_LBUTTONDOWN:
+        if (WindowObject)
+        {
+            SetCapture(WindowHandle);
+            WindowObject->InputSystem.PressPointer(GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam));
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (WindowObject) WindowObject->InputSystem.ReleasePointer(GET_X_LPARAM(LParam), GET_Y_LPARAM(LParam));
+        if (GetCapture() == WindowHandle) ReleaseCapture();
+        return 0;
+    case WM_CAPTURECHANGED:
+        if (WindowObject && WindowObject->InputSystem.IsDragging())
+            WindowObject->InputSystem.CancelPointer();
+        return 0;
 
     // 일반 키보드 입력
     case WM_KEYDOWN:
@@ -187,7 +254,8 @@ LRESULT CALLBACK Window::WndProc(
     {
         if (WindowObject)
         {
-            WindowObject->InputSystem.Reset();
+            WindowObject->InputSystem.LoseFocus();
+            if (GetCapture() == WindowHandle) ReleaseCapture();
         }
 
         break;

@@ -160,6 +160,10 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="UI\Button.h" />
+    <ClInclude Include="UI\Slider.h" />
+    <ClInclude Include="UI\Tooltip.h" />
+    <ClInclude Include="UI\Layout.h" />
     <ClInclude Include="Core\Application.h" />
     <ClInclude Include="Core\ObjectPool.h" />
     <ClInclude Include="Core\Timer.h" />
@@ -188,6 +192,10 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClInclude Include="Core\Audio.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="UI\Button.cpp" />
+    <ClCompile Include="UI\Slider.cpp" />
+    <ClCompile Include="UI\Tooltip.cpp" />
+    <ClCompile Include="Core\ApplicationControls.cpp" />
     <ClCompile Include="Core\Application.cpp" />
     <ClCompile Include="Core\Timer.cpp" />
     <ClCompile Include="Core\Window.cpp" />

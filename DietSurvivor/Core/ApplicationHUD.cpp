@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "../UI/Layout.h"
 #include "../Graphics/EnemyRenderer.h"
 
 #include <algorithm>
@@ -12,7 +13,7 @@ void Application::DrawHealthBars(const FWorldView& View)
         GraphicsRenderer.DrawUIRect(X - Width / 2 - 2, Y - 2, Width + 4, Height + 4, 0x102031, 0.96f, 3);
         GraphicsRenderer.DrawUIRect(X - Width / 2, Y, Width * Ratio, Height, Color, 1, 2);
     };
-    if (Profile.bEnemyHP)
+    if (Profile.Settings.bEnemyHP)
     {
         for (std::size_t I = 0; I < EnemySystem.GetEnemyCount(); ++I)
         {
@@ -78,7 +79,11 @@ void Application::DrawHUD()
     swprintf_s(Text, L"%02d:%02d     처치  %zu", Seconds / 60, Seconds % 60, EnemySystem.GetKillCount());
     Canvas.DrawUIText(Text, 14, 12, 255, 46, 0xF3FCF4);
     Canvas.DrawUIRect(Width - 269, 12, 255, 46, 0x102532, 0.94f, 10);
+    const auto Pause = Layout::Pause(Canvas.GetWidth(), Canvas.GetHeight());
+    Canvas.DrawUIRect(Width - 164, 12, 150, 46, Pause.Pressed(Mouse) ? 0x306765 : 0x92E9CC,
+        Pause.Hover(Mouse) ? 0.38f : 0.1f, 10);
     Canvas.DrawSprite(ESprite::Coin, Width - 241, 35, 30);
-    swprintf_s(Text, L"%d      P  일시정지", Loot.GetRunGold());
-    Canvas.DrawUIText(Text, Width - 222, 12, 200, 46, 0xFFE188);
+    swprintf_s(Text, L"%d", Loot.GetRunGold());
+    Canvas.DrawUIText(Text, Width - 225, 12, 61, 46, 0xFFE188);
+    Canvas.DrawUIText(L"P  일시정지", Width - 164, 12, 150, 46, 0xFFE188);
 }
