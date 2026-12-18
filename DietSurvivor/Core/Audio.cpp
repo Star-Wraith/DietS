@@ -26,8 +26,45 @@ namespace
         }
     }
 
+    // 메뉴는 96 BPM, 8마디다. 긴 선율 아래에서 화음을 한 음씩 번갈아 연주한다.
+    void ComposeMenu(std::vector<short>& Music)
+    {
+        constexpr int Eighth = Rate * 60 / (96 * 2);
+        constexpr int Bass[] = { 41, 40, 38, 45, 46, 45, 43, 36 };
+        constexpr int Chords[][4] = {
+            { 57, 60, 64, 65 }, { 55, 60, 62, 64 }, { 53, 57, 60, 65 }, { 55, 57, 60, 64 },
+            { 53, 58, 62, 65 }, { 53, 57, 60, 65 }, { 55, 58, 62, 65 }, { 55, 58, 60, 64 }
+        };
+        constexpr int Pattern[] = { 0, 1, 2, 1, 3, 2, 1, 2 };
+        // 0은 앞 음을 한 칸 더 유지한다. 마디 끝에서는 소리를 감쇠해 루프 경계를 맞춘다.
+        constexpr int Melody[][8] = {
+            { 69, 0, 72, 0, 76, 0, 74, 72 }, { 67, 0, 0, 69, 72, 0, 0, 0 },
+            { 65, 0, 69, 0, 72, 0, 74, 76 }, { 72, 0, 0, 69, 67, 0, 0, 0 },
+            { 70, 0, 74, 0, 77, 0, 76, 74 }, { 72, 0, 0, 69, 65, 0, 0, 0 },
+            { 67, 0, 70, 0, 74, 0, 72, 70 }, { 67, 0, 64, 0, 67, 0, 0, 0 }
+        };
+        Music.resize(64 * Eighth);
+        for (int Bar = 0; Bar < 8; ++Bar)
+        {
+            const int Start = Bar * 8 * Eighth;
+            Note(Music, Start, 4 * Eighth, Bass[Bar], 1900);
+            Note(Music, Start + 4 * Eighth, 4 * Eighth, Bass[Bar] + 12, 1200);
+            for (int I = 0; I < 8; ++I)
+            {
+                const int At = Start + I * Eighth;
+                Note(Music, At, Eighth, Chords[Bar][Pattern[I]], 850);
+                const int Pitch = Melody[Bar][I];
+                if (!Pitch) continue;
+                int Length = 1;
+                while (I + Length < 8 && !Melody[Bar][I + Length]) ++Length;
+                Note(Music, At, Length * Eighth, Pitch, 2000);
+                Note(Music, At, Eighth / 2, Pitch + 12, 450);
+            }
+        }
+    }
+
     // 120 BPM, 8마디. 멜로디 아래에 베이스와 엇박 화음을 같은 버퍼에 섞어 반복한다.
-    void Compose(std::vector<short>& Music)
+    void ComposeStage(std::vector<short>& Music)
     {
         constexpr int Bass[] = { 48, 43, 45, 41, 48, 45, 41, 43 };
         constexpr int Lead[] = {
@@ -59,7 +96,8 @@ Audio::~Audio()
 {
     for (auto& Track : Sounds)
         if (Track.Voice) Track.Voice->DestroyVoice();
-    if (Music.Voice) Music.Voice->DestroyVoice();
+    if (MenuMusic.Voice) MenuMusic.Voice->DestroyVoice();
+    if (StageMusic.Voice) StageMusic.Voice->DestroyVoice();
     if (Master) Master->DestroyVoice();
 }
 
@@ -69,8 +107,10 @@ bool Audio::Initialize()
         return false;
 
     const WAVEFORMATEX Format{ WAVE_FORMAT_PCM, 1, Rate, Rate * 2, 2, 16, 0 };
-    if (FAILED(Engine->CreateSourceVoice(&Music.Voice, &Format))) return false;
-    Compose(Music.Samples);
+    if (FAILED(Engine->CreateSourceVoice(&MenuMusic.Voice, &Format)) ||
+        FAILED(Engine->CreateSourceVoice(&StageMusic.Voice, &Format))) return false;
+    ComposeMenu(MenuMusic.Samples);
+    ComposeStage(StageMusic.Samples);
 
     // 순서대로 발사, 명중, 수거, 강화, 승리, 패배를 표현하는 짧은 음형이다.
     const auto Build = [this](ECue Cue, int Length, std::initializer_list<int> Pitches)
@@ -95,7 +135,8 @@ bool Audio::Initialize()
     for (auto& Track : Sounds)
         if (FAILED(Engine->CreateSourceVoice(&Track.Voice, &Format))) return false;
 
-    Submit(Music, true);
+    Submit(MenuMusic, true);
+    Submit(StageMusic, true);
     bReady = true;
     SetOptions(MusicVolume, EffectsVolume);
     return true;
@@ -113,9 +154,14 @@ void Audio::Submit(FTrack& Track, bool bLoop)
 void Audio::SyncMusic()
 {
     if (!bReady) return;
-    // 음악 버퍼는 초기화 시 한 번만 제출한다. 재개할 때 멈춘 위치부터 이어서 재생한다.
-    if (MusicVolume > 0 && !bSuspended && !bResultScreen) Music.Voice->Start();
-    else Music.Voice->Stop();
+    // 버퍼를 비우지 않아 설정 미리 듣기와 일시정지 후에도 각 곡이 이어진다.
+    const bool bAudible = MusicVolume > 0 && !bSuspended;
+    const bool bMenu = bAudible && MusicScene == EMusicScene::Menu;
+    const bool bStage = bAudible && MusicScene == EMusicScene::Stage;
+    if (!bMenu) MenuMusic.Voice->Stop();
+    if (!bStage) StageMusic.Voice->Stop();
+    if (bMenu) MenuMusic.Voice->Start();
+    if (bStage) StageMusic.Voice->Start();
 }
 
 void Audio::SetOptions(int MusicPercent, int EffectsPercent)
@@ -123,16 +169,16 @@ void Audio::SetOptions(int MusicPercent, int EffectsPercent)
     MusicVolume = std::clamp(MusicPercent, 0, 100);
     EffectsVolume = std::clamp(EffectsPercent, 0, 100);
     if (!bReady) return;
-    Music.Voice->SetVolume(MusicVolume / 100.0f);
+    MenuMusic.Voice->SetVolume(MusicVolume / 100.0f);
+    StageMusic.Voice->SetVolume(MusicVolume / 100.0f);
     for (auto& Track : Sounds) Track.Voice->SetVolume(EffectsVolume / 100.0f);
     if (EffectsVolume == 0) StopEffects();
     SyncMusic();
 }
 
-void Audio::SetResultScreen(bool bVisible)
+void Audio::SetMusicScene(EMusicScene Scene)
 {
-    // 결과음과 겹치지 않게 전투음과 배경 음악을 끈다. 창을 복원해도 결과 화면에서는 음악을 재개하지 않는다.
-    bResultScreen = bVisible;
+    MusicScene = Scene;
     StopEffects();
     SyncMusic();
 }

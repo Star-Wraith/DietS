@@ -797,7 +797,7 @@ void Application::StartRun()
 {
     Menu = EMenu::None;
     Notice = nullptr;
-    Sound.SetResultScreen(false);
+    Sound.SetMusicScene(EMusicScene::Stage);
     Sound.SetPaused(false);
     bTitle = false;
     bPaused = false;

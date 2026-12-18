@@ -63,7 +63,7 @@ void Application::FinishRun()
         if (!Profile.FastestWin || Seconds < Profile.FastestWin) Profile.FastestWin = Seconds;
     }
     bSaveFailed = !Store.Save(ActiveSlot, Profile);
-    Sound.SetResultScreen(true);
+    Sound.SetMusicScene(EMusicScene::Result);
     Sound.Play(MainPlayer.IsDead() ? ECue::Defeat : ECue::Victory);
 }
 

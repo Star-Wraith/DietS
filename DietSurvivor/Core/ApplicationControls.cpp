@@ -34,7 +34,7 @@ void Application::ReturnToTitle()
     bTitle = true;
     Menu = EMenu::None;
     Notice = nullptr;
-    Sound.SetResultScreen(false);
+    Sound.SetMusicScene(EMusicScene::Menu);
     PauseGame(false);
 }
 

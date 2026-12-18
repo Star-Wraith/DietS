@@ -15,6 +15,13 @@
 enum class ECue : std::size_t { Fire, Hit, Pickup, Upgrade, Victory, Defeat, Hover, Click, Count };
 
 /**
+ * EMusicScene 열거형
+ *
+ * 메뉴와 전투에서 재생할 곡을 구분한다. 결과 화면에서는 두 곡 모두 멈춘다.
+ */
+enum class EMusicScene { Menu, Stage, Result };
+
+/**
  * Audio 클래스
  *
  * 시작할 때 음표로부터 PCM 샘플을 만들고 XAudio2로 재생한다.
@@ -31,7 +38,7 @@ public:
 
     bool Initialize();
     void SetOptions(int MusicPercent, int EffectsPercent);
-    void SetResultScreen(bool bVisible);
+    void SetMusicScene(EMusicScene Scene);
     void SetPaused(bool bPaused);
     void Play(ECue Cue);
     void StopEffects();
@@ -54,11 +61,12 @@ private:
 
     Microsoft::WRL::ComPtr<IXAudio2> Engine;
     IXAudio2MasteringVoice* Master = nullptr;
-    FTrack Music;
+    FTrack MenuMusic;
+    FTrack StageMusic;
     std::array<FTrack, static_cast<std::size_t>(ECue::Count)> Sounds;
     bool bReady = false;
     int MusicVolume = 50;
     int EffectsVolume = 70;
-    bool bResultScreen = false;
+    EMusicScene MusicScene = EMusicScene::Menu;
     bool bSuspended = false;
 };
