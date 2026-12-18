@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Collision.h"
+#include "../Graphics/SpriteAnimation.h"
 #include "UpgradeData.h"
 
 class Input;
@@ -55,6 +56,11 @@ public:
     void ApplyUpgradeBonuses(
         const FUpgradeBonuses& Bonuses
     );
+
+    // 결과창을 띄우기 전에는 전투를 멈추고 쓰러지는 동작만 재생한다.
+    void UpdateDeathAnimation(float DeltaTime);
+    bool IsDeathFinished() const { return IsDead() && Animation.IsFinished(); }
+    ESprite GetSprite() const { return Animation.GetFrame(); }
 
     // 현재 HP 외에 남아 있는 부활 횟수
     int GetExtraLives() const { return ExtraLives; }
@@ -237,11 +243,19 @@ private:
     static constexpr float RollCooldown = 1.0f;
     static constexpr float RollInvincibleTime = 0.15f;
 
+    // 피격 동작은 조작이나 무적 타이머를 중단하지 않는다.
+    static constexpr FAnimationClip IdleClip{ ESprite::IdleA, 4, 1.0f, true };
+    static constexpr FAnimationClip RunClip{ ESprite::RunA, 4, 0.32f, true };
+    static constexpr FAnimationClip RollClip{ ESprite::RollA, 4, RollDuration, false };
+    static constexpr FAnimationClip HitClip{ ESprite::HitA, 2, 0.18f, false };
+    static constexpr FAnimationClip DeathClip{ ESprite::Fall, 2, 0.64f, false };
+    SpriteAnimation Animation;
+
     // 플레이어 중심 좌표
     float X = 0.0f;
     float Y = 0.0f;
 
-    // 플레이어 이미지 크기
+    // 월드 경계에서 사용하는 논리 크기. 그림과 동작이 바뀌어도 고정한다.
     float Width = 0.0f;
     float Height = 0.0f;
 

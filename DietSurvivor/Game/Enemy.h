@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "Collision.h"
+#include "../Graphics/SpriteAnimation.h"
 #include "EnemyData.h"
 #include "World.h"
 
@@ -60,6 +61,7 @@ public:
     // 실제 데미지가 적용되면 true 반환
     bool TakeDamage(int Damage);
 
+    ESprite GetSprite() const { return Animation.GetFrame(); }
     EEnemyType GetType() const { return Type; }
     bool IsBoss() const { return Type == EEnemyType::Boss; }
     bool IsEnraged() const { return IsBoss() && HP <= MaxHP / 2; }
@@ -117,6 +119,9 @@ public:
     }
 
 private:
+    // 이번 프레임의 이동과 공격을 먼저 확정한 뒤 그 결과로 동작을 선택한다.
+    FEnemyAttack UpdateBehavior(float DeltaTime, float TargetX, float TargetY, const FWorldView& View);
+    void UpdateAnimation(float DeltaTime, EEnemyAttack Attack);
     void BeginWarning(float TargetX, float TargetY);
 
     // 목표 위치를 향한 이동 처리
@@ -126,6 +131,8 @@ private:
         float TargetY,
         float Speed
     );
+
+    SpriteAnimation Animation;   // 풀에서 꺼낼 때 Spawn이 이전 개체의 재생 위치를 지운다.
 
     // 풀 슬롯을 재사용하더라도 추적 중인 적을 구분한다.
     std::uint64_t SpawnId = 0;

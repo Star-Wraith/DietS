@@ -15,7 +15,16 @@ enum class ESprite
     Water, Watch, Bag, Experience, Coin, Tree, AppleTree, Bush,
     GrassTuft, Flowers, Stones, EnemyShot, Impact, Heart, GrassA, GrassB,
     RoadA, RoadB,
-    Count   // 사용 중인 칸 수. 마지막 행의 빈칸은 제외한다.
+
+    // 한 동작에 속한 프레임은 재생 순서대로 붙여 둔다.
+    BossStepA, BossStepB, BossReadyA, BossReadyB, BossDash, BossBarrage,
+    IdleA, IdleB, IdleC, IdleD, RunA, RunB, RunC, RunD,
+    RollA, RollB, RollC, RollD, HitA, HitB, Fall, Down,
+
+    // 일반 적은 EEnemyType 순서로 종류마다 두 칸씩 걸음 동작을 사용한다.
+    BurgerA, BurgerB, FriesA, FriesB, DumplingA, DumplingB, PizzaA, PizzaB,
+    NoodlesA, NoodlesB, ColaA, ColaB, ChickenA, ChickenB, BossSummon, BossRoar,
+    Count   // 마지막 그림 다음 번호이며 아틀라스 칸 수 검사에 사용한다.
 };
 
 /**
@@ -33,7 +42,7 @@ struct FAtlasRegion
 namespace SpriteAtlas
 {
     inline constexpr int Columns = 8;
-    inline constexpr int Rows = 6;
+    inline constexpr int Rows = 10;
     inline constexpr int Side = 96;  // 정사각형 한 칸의 가로세로 픽셀 수
     inline constexpr int Width = Columns * Side;
     inline constexpr int Height = Rows * Side;

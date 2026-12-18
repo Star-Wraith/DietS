@@ -155,6 +155,9 @@
     <FxCompile Include="Shaders\ColorVS.hlsl" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Graphics\SpriteAnimation.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="Graphics\SpriteAtlas.h">
       <Filter>Graphics</Filter>
     </ClInclude>

@@ -36,6 +36,7 @@ void Enemy::Spawn(EEnemyType InType, float StartX, float StartY,
     HP = MaxHP;
     Cooldown = 1.0f;
     bIsActive = true;
+    UpdateAnimation(0.0f, EEnemyAttack::Idle);
 }
 
 void Enemy::Despawn()
@@ -43,7 +44,7 @@ void Enemy::Despawn()
     bIsActive = false;
 }
 
-// 돌진은 예고한 끝점까지 이동한다. 도중에 플레이어가 움직여도 재조준하지 않는다.
+// 행동 함수가 어떤 경로로 반환하든 활성화된 적의 재생 시간은 한 번만 갱신한다.
 FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, const FWorldView& View)
 {
     if (!bIsActive)
@@ -51,6 +52,14 @@ FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, const 
         return {};
     }
     PreviousCircle = GetCollisionCircle();
+    const auto Attack = UpdateBehavior(DeltaTime, TargetX, TargetY, View);
+    UpdateAnimation(DeltaTime, Attack.Type);
+    return Attack;
+}
+
+// 돌진은 예고한 끝점까지 이동한다. 도중에 플레이어가 움직여도 재조준하지 않는다.
+FEnemyAttack Enemy::UpdateBehavior(float DeltaTime, float TargetX, float TargetY, const FWorldView& View)
+{
     // 플레이어가 이동 중이어도 보스가 카메라 밖에 영구히 남지 않도록 따라잡는다.
     const bool bOnScreen = View.Contains(X, Y);
     if (bEntering)
@@ -115,6 +124,58 @@ FEnemyAttack Enemy::Update(float DeltaTime, float TargetX, float TargetY, const 
     const float Speed = IsBoss() && !bOnScreen ? 550.0f : MoveSpeed;
     MoveTowardsTarget(DeltaTime, TargetX, TargetY, Speed);
     return {};
+}
+
+void Enemy::UpdateAnimation(float DeltaTime, EEnemyAttack Attack)
+{
+    if (IsBoss())
+    {
+        // 패턴이 발동한 순간에만 시작한다. 다음 프레임에 공격 정보가 비어도 포즈를 유지한다.
+        if (Attack == EEnemyAttack::Dash)
+        {
+            Animation.Play({ ESprite::BossDash, 1, DashTime, false });
+            return;
+        }
+        if (Attack == EEnemyAttack::Barrage || Attack == EEnemyAttack::Summon)
+        {
+            const auto Pose = Attack == EEnemyAttack::Barrage ? ESprite::BossBarrage : ESprite::BossSummon;
+            const int Frames = Attack == EEnemyAttack::Barrage ? 1 : 2;
+            Animation.Play({ Pose, Frames, 0.36f, false });
+            return;
+        }
+        if (Warning.Type != EEnemyAttack::Idle)
+        {
+            Animation.Play({ ESprite::BossReadyA, 2, 0.32f, true });
+            Animation.Advance(DeltaTime);
+            return;
+        }
+        if (Animation.IsPlaying(ESprite::BossDash) || Animation.IsPlaying(ESprite::BossBarrage)
+            || Animation.IsPlaying(ESprite::BossSummon))
+        {
+            Animation.Advance(DeltaTime);
+            return;
+        }
+    }
+
+    // 멈춘 짜장면과 공격 예고 중인 콜라는 제자리에서 발을 구르지 않는다.
+    static_assert(static_cast<int>(ESprite::Boss) - static_cast<int>(ESprite::Burger)
+        == static_cast<int>(EEnemyType::Boss));
+    const int Index = static_cast<int>(Type);
+    if (X == PreviousCircle.X && Y == PreviousCircle.Y)
+    {
+        const auto Still = static_cast<ESprite>(static_cast<int>(ESprite::Burger) + Index);
+        Animation.Play({ Still, 1, 1.0f, true });
+        return;
+    }
+
+    // 일반 적은 종류별로 두 칸씩 쓴다. 대략 42px마다 한 주기를 재생한다.
+    static_assert(static_cast<int>(ESprite::BossSummon) - static_cast<int>(ESprite::BurgerA)
+        == 2 * static_cast<int>(EEnemyType::Boss));
+    const auto First = IsBoss() ? ESprite::BossStepA :
+        static_cast<ESprite>(static_cast<int>(ESprite::BurgerA) + Index * 2);
+    const float Period = std::clamp(42.0f / MoveSpeed, 0.18f, 0.5f);
+    Animation.Play({ First, 2, Period, true });
+    Animation.Advance(DeltaTime);
 }
 
 void Enemy::BeginWarning(float TargetX, float TargetY)

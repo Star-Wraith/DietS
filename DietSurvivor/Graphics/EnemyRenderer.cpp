@@ -25,18 +25,13 @@ void EnemyRenderer::DrawEnemies(Renderer& Canvas, const EnemyManager& Enemies)
 
 void EnemyRenderer::DrawFood(Renderer& Canvas, const Enemy& Target)
 {
-    // 아틀라스에서 햄버거부터 보스까지는 EEnemyType의 순서와 같다.
-    static_assert(static_cast<int>(EEnemyType::Count) ==
-        static_cast<int>(ESprite::Boss) - static_cast<int>(ESprite::Burger) + 1);
-    const auto Sprite = static_cast<ESprite>(
-        static_cast<int>(ESprite::Burger) + static_cast<int>(Target.GetType()));
     const auto [X, Y, R] = Target.GetCollisionCircle();
     if (Target.IsEnraged())
     {
         Canvas.DrawCircle(X, Y, R * 1.2f, 0xFF2947, 0.55f);
     }
     Canvas.DrawUIRect(X - R * 0.8f, Y + R * 0.59f, R * 1.6f, R * 0.46f, 0x183438, 0.32f, R * 0.23f);
-    Canvas.DrawSprite(Sprite, X, Y, R * 2.3f);
+    Canvas.DrawSprite(Target.GetSprite(), X, Y, R * 2.3f);
 }
 
 void EnemyRenderer::DrawWarning(Renderer& Canvas, const Enemy& Target)

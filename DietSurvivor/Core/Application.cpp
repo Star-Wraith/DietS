@@ -898,6 +898,10 @@ void Application::Update(float DeltaTime)
     }
     if (State == EGameState::Victory || State == EGameState::GameOver)
     {
+        if (State == EGameState::GameOver)
+        {
+            MainPlayer.UpdateDeathAnimation(DeltaTime);
+        }
         if (InputSystem.IsKeyPressed('R'))
         {
             StartRun();
@@ -1140,8 +1144,8 @@ HRESULT Application::Render()
         }
 
         constexpr float PlayerSize = 66.0f;
-        SpriteDrawer.Draw(AtlasTexture, ESprite::Player, MainPlayer.GetX() - View.X,
-            MainPlayer.GetY() - View.Y, PlayerSize, PlayerSize);
+        SpriteDrawer.Draw(AtlasTexture, MainPlayer.GetSprite(), MainPlayer.GetX() - View.X,
+            MainPlayer.GetY() - View.Y, PlayerSize, PlayerSize, 0.0f, MainPlayer.GetFacingX() < 0.0f);
 
         GraphicsRenderer.BeginUI();
         GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);
@@ -1160,7 +1164,7 @@ HRESULT Application::Render()
     {
         RenderLevelUpUI();
     }
-    else
+    else if (State != EGameState::GameOver || MainPlayer.IsDeathFinished())
     {
         RenderOverlay(State);
     }

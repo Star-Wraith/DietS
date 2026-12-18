@@ -336,7 +336,8 @@ void SpriteRenderer::Draw(
     float Y,
     float Width,
     float Height,
-    float Rotation)
+    float Rotation,
+    bool bFlipX)
 {
     // 유효하지 않은 텍스처 및 크기 검사
     if (InTexture.GetSRV() == nullptr ||
@@ -394,6 +395,13 @@ void SpriteRenderer::Draw(
         Region.X / SpriteAtlas::Width, Region.Y / SpriteAtlas::Height,
         1.0f / SpriteAtlas::Columns, 1.0f / SpriteAtlas::Rows
     };
+
+    // 왼쪽을 향할 때 같은 칸의 오른쪽부터 읽는다. 사각형과 충돌 좌표는 그대로 둔다.
+    if (bFlipX)
+    {
+        BufferData.UVRect.x += BufferData.UVRect.z;
+        BufferData.UVRect.z = -BufferData.UVRect.z;
+    }
 
     // 8. Constant Buffer 갱신
     DeviceContext->UpdateSubresource(

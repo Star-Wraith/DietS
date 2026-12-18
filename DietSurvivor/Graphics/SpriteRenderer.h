@@ -78,7 +78,8 @@ public:
         float Y,
         float Width,
         float Height,
-        float Rotation = 0.0f
+        float Rotation = 0.0f,
+        bool bFlipX = false
     );
 
 private:

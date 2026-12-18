@@ -33,6 +33,9 @@ void Player::Initialize(
     Experience = 0;
     PendingUpgradeCount = 0;
 
+    Animation = {};
+    Animation.Play(IdleClip);
+
     // 이동 상태 초기화
     MovementState = EMovementState::Normal;
 
@@ -80,6 +83,7 @@ void Player::Update(float DeltaTime, const Input& InputSystem)
         }
     }
 
+    const bool bRollStep = IsRolling();
     // 이동 상태에 따른 처리
     switch (MovementState)
     {
@@ -102,6 +106,17 @@ void Player::Update(float DeltaTime, const Input& InputSystem)
     const float HalfHeight = (std::max)(Height * 0.5f, CollisionRadius);
     X = std::clamp(End.X, HalfWidth, World::Size - HalfWidth);
     Y = std::clamp(End.Y, HalfHeight, World::Size - HalfHeight);
+
+    // 구르기는 피격 포즈를 끊을 수 있다. 벽에 막히면 입력이 있어도 대기한다.
+    if (bRollStep)
+    {
+        Animation.Play(RollClip);
+    }
+    else if (!Animation.IsPlaying(ESprite::HitA))
+    {
+        Animation.Play(X != Start.X || Y != Start.Y ? RunClip : IdleClip);
+    }
+    Animation.Advance(DeltaTime);
 }
 
 // 피해를 적용한 뒤 남은 목숨을 확인한다.
@@ -131,7 +146,8 @@ bool Player::TakeDamage(int Damage)
         HP - Damage
         );
 
-    // 사망 여부 확인
+    // 부활이 남아 있으면 피격 포즈만 재생하고 전투를 이어 간다.
+    Animation.Play(HitClip);
     if (IsDead())
     {
         // 이동 상태 초기화
@@ -152,6 +168,7 @@ bool Player::TakeDamage(int Damage)
             return true;
         }
 
+        Animation.Play(DeathClip);
         OutputDebugStringW(
             L"[Player] 플레이어 사망\n"
         );
@@ -167,6 +184,14 @@ bool Player::TakeDamage(int Damage)
     );
 
     return true;
+}
+
+void Player::UpdateDeathAnimation(float DeltaTime)
+{
+    if (IsDead() && !Animation.IsFinished())
+    {
+        Animation.Advance(DeltaTime);
+    }
 }
 
 // 플레이어 경험치 획득 및 레벨업 처리

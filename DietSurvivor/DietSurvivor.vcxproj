@@ -230,6 +230,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
   <ItemGroup>
+    <ClInclude Include="Graphics\SpriteAnimation.h" />
     <ClInclude Include="Graphics\SpriteAtlas.h" />
     <Image Include="Assets\Textures\DietAtlas.png" />
   </ItemGroup>
