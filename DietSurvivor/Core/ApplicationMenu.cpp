@@ -71,6 +71,9 @@ void Application::FinishRun()
         if (!Profile.FastestWin || Seconds < Profile.FastestWin) Profile.FastestWin = Seconds;
     }
     bSaveFailed = !Store.Save(ActiveSlot, Profile);
+    // SettleRun이 허용한 최초 정산에서만 요청한다. 로컬 저장은 서버와 독립적이다.
+    Rankings.Submit(Difficulty, { Profile.Name, !MainPlayer.IsDead(), Seconds,
+        static_cast<int>(EnemySystem.GetKillCount()) });
     Sound.SetMusicScene(EMusicScene::Result);
     Sound.Play(MainPlayer.IsDead() ? ECue::Defeat : ECue::Victory);
 }
@@ -96,6 +99,7 @@ void Application::RenderOverlay(EGameState State)
     if (Menu == EMenu::Slots || Menu == EMenu::Name) DrawSlots();
     else if (Menu == EMenu::Codex) DrawCodex();
     else if (Menu == EMenu::Records) DrawRecords();
+    else if (Menu == EMenu::Ranking) DrawRanking();
     else if (Menu == EMenu::Shop) DrawShop();
     else if (Menu == EMenu::Settings) DrawSettings();
     else if (State == EGameState::Paused) DrawPause();
@@ -333,8 +337,9 @@ void Application::DrawMenu(EGameState State)
         Layout::Shop.Draw(Canvas, Mouse, L"훈련 상점", Gold, L"G");
         Layout::Options.Draw(Canvas, Mouse, L"환경 설정", 0xB1DCEF, L"O");
         Layout::Quit.Draw(Canvas, Mouse, L"게임 종료", Coral, L"ESC");
-        Layout::ChangeSlot.Draw(Canvas, Mouse, L"L  슬롯 변경", 0xAFDAE6);
-        Layout::Records.Draw(Canvas, Mouse, L"H  누적 기록", 0xAFDAE6);
+        Layout::ChangeSlot.Draw(Canvas, Mouse, L"L  슬롯", 0xAFDAE6);
+        Layout::Records.Draw(Canvas, Mouse, L"H  기록", 0xAFDAE6);
+        Layout::Rankings.Draw(Canvas, Mouse, L"K  랭킹", Gold);
         swprintf_s(Text, L"D  난이도  %s", EnemyData::Difficulties[Difficulty].Name);
         Layout::Difficulty.Draw(Canvas, Mouse, Text, Difficulty == 0 ? Mint : Gold);
         Layout::Codex.Draw(Canvas, Mouse, L"B  진화 도감", 0xD9CBFF);
@@ -440,6 +445,57 @@ void Application::DrawRecords()
     Layout::RecordsBack.Draw(Canvas, Mouse, L"돌아가기", Mint, L"ESC");
 }
 
+void Application::DrawRanking()
+{
+    auto& Canvas = GraphicsRenderer;
+    Card(Canvas, 155, 48, 970, 590);
+    Canvas.DrawUIText(L"로컬 랭킹   ·   TOP 8", 155, 59, 970, 57, Cream, true);
+    wchar_t Text[100]{};
+    const auto State = Rankings.GetState();
+    for (int I = 0; I < 3; ++I)
+    {
+        swprintf_s(Text, L"%d   %s", I + 1, EnemyData::Difficulties[I].Name);
+        Layout::RankTab(I).Draw(Canvas, Mouse, Text, I == RankDifficulty ? Gold : Soft);
+    }
+    Canvas.DrawUIText(L"클리어는 빠른 순   ·   패배는 오래 버틴 순   ·   동점은 처치 수 우선",
+        178, 171, 924, 36, Soft);
+    if (State == ERankState::Waiting)
+        Canvas.DrawUIText(L"랭킹을 불러오는 중...", 200, 320, 880, 62, Mint);
+    else if (State == ERankState::Offline)
+    {
+        Canvas.DrawUIText(L"로컬 서버에 연결할 수 없어요.", 200, 295, 880, 50, Coral);
+        Canvas.DrawUIText(L"RankingServer.exe를 실행한 뒤 F5를 눌러 주세요.", 200, 349, 880, 46, Soft);
+        Canvas.DrawUIText(L"서버 없이도 게임과 슬롯 저장은 계속 이용할 수 있어요.", 200, 402, 880, 40, Cream);
+    }
+    else if (Rankings.GetRows().empty())
+        Canvas.DrawUIText(L"아직 기록이 없어요. 이 난이도에서 한 판을 마쳐 보세요!", 180, 320, 920, 60, Mint);
+    else
+    {
+        Canvas.DrawUIText(L"순위", 188, 207, 104, 34, Soft);
+        Canvas.DrawUIText(L"닉네임", 292, 207, 300, 34, Soft);
+        Canvas.DrawUIText(L"결과", 592, 207, 155, 34, Soft);
+        Canvas.DrawUIText(L"시간", 747, 207, 155, 34, Soft);
+        Canvas.DrawUIText(L"처치", 902, 207, 190, 34, Soft);
+        int Place = 0;
+        for (const auto& Row : Rankings.GetRows())
+        {
+            const float Y = 243 + 38.0f * Place;
+            ++Place;
+            Canvas.DrawUIRect(188, Y, 904, 35, Place == 1 ? 0x375449 : Panel, 1, 8);
+            swprintf_s(Text, L"%d", Place);
+            Canvas.DrawUIText(Text, 188, Y, 104, 35, Place <= 3 ? Gold : Soft);
+            Canvas.DrawUIText(Row.Name.c_str(), 292, Y, 300, 35, Cream);
+            Canvas.DrawUIText(Row.bWon ? L"클리어" : L"패배", 592, Y, 155, 35, Row.bWon ? Mint : Coral);
+            swprintf_s(Text, L"%02d:%02d", Row.Seconds / 60, Row.Seconds % 60);
+            Canvas.DrawUIText(Text, 747, Y, 155, 35, Cream);
+            swprintf_s(Text, L"%d", Row.Kills);
+            Canvas.DrawUIText(Text, 902, Y, 190, 35, Gold);
+        }
+    }
+    Layout::RankRefresh.Draw(Canvas, Mouse, L"새로고침", State == ERankState::Waiting ? Soft : Mint, L"F5");
+    Layout::RankBack.Draw(Canvas, Mouse, L"돌아가기", 0xB1DCEF, L"ESC");
+}
+
 void Application::DrawResults()
 {
     auto& Canvas = GraphicsRenderer;
@@ -482,6 +538,10 @@ void Application::DrawResults()
         swprintf_s(Text, L"%.1f%%", Ratio * 100);
         Canvas.DrawUIText(Text, 978, Y, 110, 49, Mint);
     }
+    const auto Rank = Rankings.GetState();
+    Canvas.DrawUIText(Rank == ERankState::Ready ? L"로컬 랭킹 등록 완료" :
+        Rank == ERankState::Waiting ? L"로컬 랭킹 등록 중..." : L"오프라인 · 랭킹 등록 미확인",
+        180, 534, 920, 30, Rank == ERankState::Ready ? Mint : Soft);
     Layout::Again.Draw(Canvas, Mouse, L"다시 시작", Mint, L"R");
     Layout::Return.Draw(Canvas, Mouse, L"타이틀 복귀", 0xB1DCEF, L"T");
     Layout::Close.Draw(Canvas, Mouse, L"게임 종료", Coral, L"Q");

@@ -27,8 +27,12 @@ namespace Layout
     inline constexpr Button SaveLeave{ 275, 414, 225, 54 };
     inline constexpr Button Discard{ 526, 414, 228, 54 };
     inline constexpr Button ContinueEdit{ 780, 414, 225, 54 };
-    inline constexpr Button ChangeSlot{ 702, 533, 193, 45 };
-    inline constexpr Button Records{ 905, 533, 193, 45 };
+    inline constexpr Button ChangeSlot{ 695, 533, 130, 45 };
+    inline constexpr Button Records{ 835, 533, 130, 45 };
+    inline constexpr Button Rankings{ 975, 533, 130, 45 };
+    inline constexpr Button RankRefresh{ 276, 563, 222, 49 };
+    inline constexpr Button RankBack{ 782, 563, 222, 49 };
+    inline Button RankTab(int Index) { return { 342 + Index * 202.0f, 123, 192, 40 }; }
     inline constexpr Button SlotExit{ 516, 570, 248, 48 };
     inline constexpr Button RecordsBack{ 515, 561, 250, 52 };
     inline Button Slot(std::size_t I) { return { 112 + 359.0f * I, 176, 338, 360 }; }

@@ -4,4 +4,5 @@
     <Platform Name="x86" />
   </Configurations>
   <Project Path="DietSurvivor/DietSurvivor.vcxproj" Id="061f4c2f-5df7-4774-be9b-f41828871a32" />
+  <Project Path="RankingServer/RankingServer.vcxproj" Id="325903fe-505a-41eb-afd2-ed9928e24ab4" />
 </Solution>

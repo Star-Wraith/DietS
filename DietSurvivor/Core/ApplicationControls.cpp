@@ -58,6 +58,26 @@ bool Application::UpdateControls(float DeltaTime)
         if (Key(VK_ESCAPE) || Key('B') || Clicked(Layout::RecordsBack)) Menu = EMenu::None;
         return true;
     }
+    if (Menu == EMenu::Ranking)
+    {
+        if (Key(VK_ESCAPE) || Key('K') || Clicked(Layout::RankBack))
+        {
+            Menu = EMenu::None;
+            return true;
+        }
+        if (Rankings.GetState() == ERankState::Waiting) return true;
+        for (int I = 0; I < 3; ++I)
+        {
+            if (Key('1' + I) || Clicked(Layout::RankTab(I)))
+            {
+                RankDifficulty = I;
+                Rankings.Query(I);
+                return true;
+            }
+        }
+        if (Key(VK_F5) || Clicked(Layout::RankRefresh)) Rankings.Query(RankDifficulty);
+        return true;
+    }
     if (Menu == EMenu::Records)
     {
         if (Key(VK_ESCAPE) || Key('H') || Clicked(Layout::RecordsBack)) Menu = EMenu::None;
@@ -81,6 +101,13 @@ bool Application::UpdateControls(float DeltaTime)
             else if (Key(VK_RETURN) || Clicked(Layout::Start)) StartRun();
             else if (Key('L') || Clicked(Layout::ChangeSlot)) ShowSlots();
             else if (Key('H') || Clicked(Layout::Records)) Menu = EMenu::Records;
+            else if (Key('K') || Clicked(Layout::Rankings))
+            {
+                Notice = nullptr;
+                Menu = EMenu::Ranking;
+                RankDifficulty = Difficulty;
+                Rankings.Query(RankDifficulty);
+            }
             else if (Key('B') || Clicked(Layout::Codex)) Menu = EMenu::Codex;
             else if (Key('D') || Clicked(Layout::Difficulty))
             {

@@ -942,6 +942,7 @@ Application::EGameState Application::GetGameState() const
 void Application::Update(float DeltaTime)
 {
     Mouse = InputSystem.GetPointer(GraphicsRenderer.GetWidth(), GraphicsRenderer.GetHeight());
+    Rankings.Poll();
     if (UpdateControls(DeltaTime)) return;
 
 #ifdef _DEBUG

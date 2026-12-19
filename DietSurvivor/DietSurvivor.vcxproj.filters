@@ -123,6 +123,15 @@
     <ClInclude Include="Core\TaskPool.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="Core\RankProtocol.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\RankSocket.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\RankClient.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="Game\UpgradeManager.h">
       <Filter>Game</Filter>
     </ClInclude>
@@ -150,6 +159,12 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="Core\Application.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\RankSocket.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\RankClient.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="Core\Timer.cpp">
@@ -260,6 +275,12 @@
       <Filter>Tools</Filter>
     </None>
     <None Include="..\Tools\Package.ps1">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\RankingCheck.ps1">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\RankingCheck.inl">
       <Filter>Tools</Filter>
     </None>
   </ItemGroup>

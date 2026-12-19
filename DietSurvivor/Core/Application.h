@@ -4,6 +4,7 @@
 #include "../Game/FieldItems.h"
 #include "../UI/Button.h"
 #include "Audio.h"
+#include "RankClient.h"
 #include "../Game/Profile.h"
 #include "Window.h"
 #include "Timer.h"
@@ -80,7 +81,7 @@ private:
      * 타이틀과 일시정지 화면 위에 여는 하위 메뉴다. 닫을 때 이전 상태를 유지하고
      * 메뉴를 조작하는 동안 전투 입력과 시간이 진행되지 않게 한다.
      */
-    enum class EMenu { None, Slots, Name, Records, Codex, Shop, Settings };
+    enum class EMenu { None, Slots, Name, Records, Ranking, Codex, Shop, Settings };
 
     /**
      * EConfirm 열거형
@@ -112,6 +113,7 @@ private:
     void UpdateSlots();
     void DrawSlots();
     void DrawRecords();
+    void DrawRanking();
     void DrawResults();
     void DrawSettingsConfirm();
     void UpdateSettingsConfirm();
@@ -220,6 +222,8 @@ private:
 
     // 프로필과 오디오 장치는 판이 바뀌어도 유지된다.
     ProfileStore Store;
+    RankClient Rankings;
+    int RankDifficulty = 0; // 조회 중인 탭을 바꿔도 전투 난이도는 유지한다.
     std::array<FSaveSlot, ProfileStore::SlotCount> Slots;
     std::size_t ActiveSlot = 0;
     std::size_t TargetSlot = 0;  // 생성 또는 삭제 확인 중인 슬롯만 따로 기억한다.

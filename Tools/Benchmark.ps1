@@ -29,16 +29,18 @@ foreach ($Stage in $Stages) {
     $Src = Join-Path $Folder 'DietSurvivor'
     $Source = if ($Stage -eq 'Base') { "$Work\Original" } else { $Root }
     New-Item -ItemType Directory -Path $Src | Out-Null
-    Copy-Item "$Source\DietSurvivor.slnx" $Folder
+    # 측정용 복사본에는 게임만 포함한다.
+    Get-Content "$Source\DietSurvivor.slnx" | Where-Object { $_ -notmatch 'RankingServer/' } |
+        Set-Content "$Folder\DietSurvivor.slnx" -Encoding UTF8
     foreach ($Name in 'Assets','Game','Core','Graphics','Shaders','UI','main.cpp','DietSurvivor.vcxproj') {
         $From = $Source
         if ($Stage -eq 'Grid' -and $Name -in @('Graphics','Shaders')) { $From = "$Work\Original" }
         Copy-Item "$From\DietSurvivor\$Name" $Src -Recurse
     }
     if ($Stage -eq 'Grid') {
-        # 기존 렌더러의 동기식 로딩 선언과 구현은 같은 시점의 소스를 사용한다.
+        # 기존 렌더러에 필요한 동기식 로딩 선언만 교체하고 현재 메뉴 멤버는 유지한다.
         Copy-Item "$Work\Original\DietSurvivor\Core\Application.cpp" "$Src\Core\Application.cpp" -Force
-        Copy-Item "$Work\Original\DietSurvivor\Core\Application.h" "$Src\Core\Application.h" -Force
+        Set-TestSnippet 'Core\Application.h' 'HRESULT InitializeGraphics(int ShowCommand);' 'HRESULT LoadAtlas();'
     }
     Copy-Item "$PSScriptRoot\CombatBenchmark.inl" "$Src\Core"
     foreach ($File in 'Core\Application.h','Game\EnemyManager.h','Game\ProjectileManager.h') {
