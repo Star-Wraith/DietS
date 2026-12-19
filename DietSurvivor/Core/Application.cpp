@@ -1,6 +1,7 @@
 #include "Application.h"
 #include "TaskPool.h"
 #include "../UI/Layout.h"
+#include "../UI/Tooltip.h"
 #include "../Graphics/EnemyRenderer.h"
 #include "../Graphics/WorldRenderer.h"
 
@@ -714,7 +715,7 @@ void Application::RenderUpgradeCard(
     GraphicsRenderer.DrawUIText(
         bEvolution ? Data->EvolutionName : Data->Name,
         X,
-        Y + 62.0f,
+        Y + 53.0f,
         Width,
         60.0f,
         0xFFFFFF,
@@ -725,7 +726,7 @@ void Application::RenderUpgradeCard(
     wchar_t LevelText[64] = {};
     if (bEvolution)
     {
-        swprintf_s(LevelText, L"%ls + %ls", Data->Name, UpgradeData::Find(Data->Partner)->Name);
+        swprintf_s(LevelText, L"%ls  Lv. %d", Data->Name, CurrentLevel);
     }
     else
     {
@@ -736,7 +737,7 @@ void Application::RenderUpgradeCard(
     GraphicsRenderer.DrawUIText(
         LevelText,
         X,
-        Y + 126.0f,
+        Y + 111.0f,
         Width,
         36.0f,
         0xAAB8D0
@@ -789,7 +790,7 @@ void Application::RenderUpgradeCard(
 
         GraphicsRenderer.DrawUIRect(
             SegmentX,
-            Y + 178.0f,
+            Y + 154.0f,
             SegmentWidth,
             BarHeight,
             SegmentColor,
@@ -818,17 +819,36 @@ void Application::RenderUpgradeCard(
     }
     else
     {
-        wchar_t Passive[80]{};
-        swprintf_s(Passive, Data->Description, Data->ValuePerLevel);
-        for (const auto& Weapon : UpgradeData::UpgradeTable)
-            if (Weapon.Partner == Data->Type) swprintf_s(EffectText, L"%s\n연계  ·  %s", Passive, Weapon.Name);
+        swprintf_s(EffectText, Data->Description, Data->ValuePerLevel);
     }
-    GraphicsRenderer.DrawUIText(EffectText, X, Y + 196.0f, Width, 76.0f, 0xFFFFFF);
+    GraphicsRenderer.DrawUIText(EffectText, X, Y + 167, Width, 66, 0xFFFFFF);
+
+    // 무기와 패시브 모두 동일한 연계 칸을 사용한다. 두 줄 설명 아래에 공간을 따로 둔다.
+    if (const auto* Partner = UpgradeData::FindPartner(*Data))
+    {
+        const float IconX = X + Width * 0.5f + 32;
+        const float IconY = Y + 261;
+        const bool bOwned = UpgradeSystem.GetUpgradeLevel(Partner->Type) > 0;
+        const bool bReady = UpgradeSystem.CanEvolve(bIsWeapon ? Data->Type : Partner->Type);
+        GraphicsRenderer.DrawUIText(L"연계:", IconX - 96, IconY - 20, 68, 40, bReady ? 0xFFD166 : 0xBDD0E8);
+        GraphicsRenderer.DrawCircle(IconX, IconY, 24, 0x2A3A52);
+        GraphicsRenderer.DrawSprite(GetUpgradeSprite(Partner->Type, UpgradeSystem.IsEvolved(Partner->Type)),
+            IconX, IconY, 44, 0, bOwned ? 1.0f : 0.52f);
+        if (bReady)
+        {
+            const float Glow = 0.75f + 0.25f * std::sin(CardTime * 6.0f);
+            GraphicsRenderer.DrawRing(IconX, IconY, 24, 2, 0xFFD166, Glow);
+            GraphicsRenderer.DrawLine(IconX + 13, IconY - 17, IconX + 23, IconY - 17, 2, 0xFFEEAC, Glow);
+            GraphicsRenderer.DrawLine(IconX + 18, IconY - 23, IconX + 18, IconY - 11, 2, 0xFFEEAC, Glow);
+        }
+        if (Button{ IconX - 24, IconY - 24, 48, 48 }.Hover(Mouse))
+            Tooltip::DrawPartner(GraphicsRenderer, *Partner, UpgradeSystem);
+    }
 
     // 선택 키 배경
     GraphicsRenderer.DrawUIRect(
         X + (Width - 70.0f) * 0.5f,
-        Y + 280.0f,
+        Y + 294.0f,
         70.0f,
         48.0f,
         AccentColor,
@@ -849,7 +869,7 @@ void Application::RenderUpgradeCard(
     GraphicsRenderer.DrawUIText(
         KeyText,
         X + (Width - 70.0f) * 0.5f,
-        Y + 280.0f,
+        Y + 294.0f,
         70.0f,
         48.0f,
         0x101827,

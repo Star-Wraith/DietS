@@ -144,6 +144,15 @@ namespace UpgradeData
         return &UpgradeTable[ToIndex(Type)];
     }
 
+    // 진화 조합은 무기 행에만 정의한다. 패시브 카드에서는 그 행을 역으로 찾아 쓴다.
+    constexpr const FUpgradeData* FindPartner(const FUpgradeData& Data)
+    {
+        if (Data.Category == EUpgradeCategory::Weapon) return Find(Data.Partner);
+        for (const auto& Weapon : UpgradeTable)
+            if (Weapon.Partner == Data.Type) return &Weapon;
+        return nullptr;
+    }
+
     // 전체 강화 데이터 유효성 검사
     constexpr bool ValidateTable()
     {
