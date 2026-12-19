@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Tools">
+      <UniqueIdentifier>{81D0B726-ABF3-4057-980D-E43F80150304}</UniqueIdentifier>
+    </Filter>
     <Filter Include="UI">
       <UniqueIdentifier>{8e41851c-9a81-4b64-98ed-f6ba871cd70d}</UniqueIdentifier>
     </Filter>
@@ -94,6 +97,9 @@
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="Game\Profile.h">
+      <Filter>Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\EnemyGrid.h">
       <Filter>Game</Filter>
     </ClInclude>
     <ClInclude Include="Game\EnemyManager.h">
@@ -233,5 +239,16 @@
     <Image Include="Assets\Textures\DietAtlas.png">
       <Filter>리소스 파일</Filter>
     </Image>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Tools\Benchmark.ps1">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\CombatBenchmark.inl">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\Package.ps1">
+      <Filter>Tools</Filter>
+    </None>
   </ItemGroup>
 </Project>

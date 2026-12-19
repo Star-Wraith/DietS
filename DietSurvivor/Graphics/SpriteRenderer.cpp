@@ -1,6 +1,7 @@
 #include "SpriteRenderer.h"
 
 #include <cstdint>
+#include <cstring>
 #include <iterator>
 
 using namespace DirectX;
@@ -40,7 +41,7 @@ HRESULT SpriteRenderer::Initialize(
     }
 
     // 변환 행렬 전달용 버퍼 생성
-    Result = CreateConstantBuffer();
+    Result = CreateInstanceBuffer();
 
     if (FAILED(Result))
     {
@@ -163,31 +164,16 @@ HRESULT SpriteRenderer::CreateQuadBuffers()
     );
 }
 
-// 스프라이트 변환 행렬 전달용 버퍼 생성
-HRESULT SpriteRenderer::CreateConstantBuffer()
+// 여러 스프라이트의 변환과 UV를 한 번의 Map으로 전송한다.
+HRESULT SpriteRenderer::CreateInstanceBuffer()
 {
-    D3D11_BUFFER_DESC Desc = {};
-
-    // UpdateSubresource를 통해 갱신
-    Desc.Usage = D3D11_USAGE_DEFAULT;
-
-    // 전달할 구조체의 전체 크기
-    Desc.ByteWidth = static_cast<UINT>(
-        sizeof(FSpriteConstantBuffer)
-        );
-
-    // Constant Buffer 용도 지정
-    Desc.BindFlags =
-        D3D11_BIND_CONSTANT_BUFFER;
-
-    // CPU 직접 매핑 미사용
-    Desc.CPUAccessFlags = 0;
-
-    return Device->CreateBuffer(
-        &Desc,
-        nullptr,
-        ConstantBuffer.GetAddressOf()
-    );
+    Instances.reserve(BatchCapacity);
+    D3D11_BUFFER_DESC Desc{};
+    Desc.Usage = D3D11_USAGE_DYNAMIC;
+    Desc.ByteWidth = sizeof(FSpriteInstance) * BatchCapacity;
+    Desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    Desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    return Device->CreateBuffer(&Desc, nullptr, InstanceBuffer.GetAddressOf());
 }
 
 // 텍스처 샘플링 상태 생성
@@ -282,17 +268,11 @@ void SpriteRenderer::Begin(
     // 공통 셰이더 연결
     SpriteShader.Bind(DeviceContext.Get());
 
-    const UINT Stride = sizeof(FColorVertex);
-    const UINT Offset = 0;
-
-    // 공통 정점 버퍼 연결
-    DeviceContext->IASetVertexBuffers(
-        0,
-        1,
-        QuadVertexBuffer.GetAddressOf(),
-        &Stride,
-        &Offset
-    );
+    BatchResult = S_OK;
+    const UINT Strides[] = { sizeof(FColorVertex), sizeof(FSpriteInstance) };
+    const UINT Offsets[] = { 0, 0 };
+    ID3D11Buffer* Buffers[] = { QuadVertexBuffer.Get(), InstanceBuffer.Get() };
+    DeviceContext->IASetVertexBuffers(0, 2, Buffers, Strides, Offsets);
 
     // 공통 인덱스 버퍼 연결
     DeviceContext->IASetIndexBuffer(
@@ -304,13 +284,6 @@ void SpriteRenderer::Begin(
     // 삼각형 목록으로 도형 구성
     DeviceContext->IASetPrimitiveTopology(
         D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST
-    );
-
-    // Vertex Shader의 b0 슬롯에 연결
-    DeviceContext->VSSetConstantBuffers(
-        0,
-        1,
-        ConstantBuffer.GetAddressOf()
     );
 
     // Pixel Shader의 s0 슬롯에 연결
@@ -383,7 +356,14 @@ void SpriteRenderer::Draw(
         World * ProjectionMatrix;
 
     // 7. GPU에 전달할 데이터 구성
-    FSpriteConstantBuffer BufferData = {};
+    // 투명한 경계가 겹칠 때의 순서를 보존하기 위해 다른 텍스처를 건너뛰어 묶지 않는다.
+    if (Instances.size() == BatchCapacity || BatchTexture.Get() != InTexture.GetSRV())
+    {
+        Flush();
+        BatchTexture = InTexture.GetSRV();
+    }
+    if (FAILED(BatchResult)) return;
+    auto& BufferData = Instances.emplace_back();
 
     XMStoreFloat4x4(
         &BufferData.Transform,
@@ -404,32 +384,28 @@ void SpriteRenderer::Draw(
         BufferData.UVRect.z = -BufferData.UVRect.z;
     }
 
-    BufferData.Effects.x = HitFlash;
+    BufferData.HitFlash = HitFlash;
+}
 
-    // 8. Constant Buffer 갱신
-    DeviceContext->UpdateSubresource(
-        ConstantBuffer.Get(),
-        0,
-        nullptr,
-        &BufferData,
-        0,
-        0
-    );
+void SpriteRenderer::Flush()
+{
+    if (Instances.empty()) return;
+    const UINT Count = static_cast<UINT>(Instances.size());
+    D3D11_MAPPED_SUBRESOURCE Mapped{};
+    BatchResult = DeviceContext->Map(InstanceBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &Mapped);
+    if (SUCCEEDED(BatchResult))
+    {
+        std::memcpy(Mapped.pData, Instances.data(), Count * sizeof(FSpriteInstance));
+        DeviceContext->Unmap(InstanceBuffer.Get(), 0);
+        DeviceContext->PSSetShaderResources(0, 1, BatchTexture.GetAddressOf());
+        DeviceContext->DrawIndexedInstanced(QuadIndexCount, Count, 0, 0, 0);
+    }
+    Instances.clear();
+}
 
-    // 9. 텍스처 연결
-    ID3D11ShaderResourceView* SRV =
-        InTexture.GetSRV();
-
-    DeviceContext->PSSetShaderResources(
-        0,
-        1,
-        &SRV
-    );
-
-    // 10. 스프라이트 렌더링
-    DeviceContext->DrawIndexed(
-        QuadIndexCount,
-        0,
-        0
-    );
+HRESULT SpriteRenderer::End()
+{
+    Flush();
+    BatchTexture.Reset();
+    return BatchResult;
 }

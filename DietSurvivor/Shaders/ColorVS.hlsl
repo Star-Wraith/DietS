@@ -7,14 +7,6 @@
  * 정점 색상과 UV 좌표를 다음 단계로 전달한다.
  */
 
-// CPU에서 전달받는 변환 행렬
-cbuffer TransformBuffer : register(b0)
-{
-    row_major float4x4 Transform;
-    float4 UVRect;  // xy는 한 칸의 시작 UV, zw는 전체에서 차지하는 비율
-    float4 Effects;  // x는 피격 강조 강도
-};
-
 /**
  * FVertexInput 구조체
  *
@@ -26,6 +18,14 @@ struct FVertexInput
     float3 Position : POSITION;
     float4 Color : COLOR;
     float2 UV : TEXCOORD0;
+
+    // 슬롯 1의 FSpriteInstance 한 개를 사각형의 모든 정점이 공유한다.
+    float4 Row0 : TRANSFORM0;
+    float4 Row1 : TRANSFORM1;
+    float4 Row2 : TRANSFORM2;
+    float4 Row3 : TRANSFORM3;
+    float4 UVRect : TEXCOORD1;
+    float HitFlash : FLASH;
 };
 
 /**
@@ -56,15 +56,15 @@ FVertexOutput main(FVertexInput Input)
     // 변환 행렬을 적용하여 클립 공간으로 이동
     Output.Position = mul(
         LocalPosition,
-        Transform
+        float4x4(Input.Row0, Input.Row1, Input.Row2, Input.Row3)
     );
 
     // 정점 색상 전달
     Output.Color = Input.Color;
-    Output.HitFlash = Effects.x;
+    Output.HitFlash = Input.HitFlash;
 
     // 텍스처 좌표 전달
-    Output.UV = UVRect.xy + Input.UV * UVRect.zw;
+    Output.UV = Input.UVRect.xy + Input.UV * Input.UVRect.zw;
 
     return Output;
 }

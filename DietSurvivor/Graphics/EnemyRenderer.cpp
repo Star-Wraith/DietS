@@ -7,15 +7,18 @@
 #include <cmath>
 #include <cwchar>
 
-void EnemyRenderer::DrawWarnings(Renderer& Canvas, const EnemyManager& Enemies)
+void EnemyRenderer::DrawWarnings(Renderer& Canvas, const EnemyManager& Enemies, const FWorldView& View)
 {
+    // 화면 밖에서 시작하는 돌진과 탄막도 화면을 가로지를 수 있다.
     for (std::size_t Index = 0; Index < Enemies.GetEnemyCount(); ++Index)
     {
         DrawWarning(Canvas, Enemies.GetActiveEnemy(Index));
     }
     for (std::size_t Index = 0; Index < Enemies.GetEnemyCount(); ++Index)
     {
-        DrawShadow(Canvas, Enemies.GetActiveEnemy(Index));
+        const auto& Target = Enemies.GetActiveEnemy(Index);
+        const auto [X, Y, R] = Target.GetCollisionCircle();
+        if (View.Contains(X, Y, R * 1.2f + 22)) DrawShadow(Canvas, Target);
     }
 }
 
@@ -27,7 +30,7 @@ void EnemyRenderer::DrawEnemies(SpriteRenderer& Drawer, const Texture& Atlas,
         const auto& Target = Enemies.GetActiveEnemy(Index);
         const auto [X, Y, R] = Target.GetCollisionCircle();
         const float Size = R * 2.3f;
-        if (View.Contains(X, Y, Size * 0.5f))
+        if (View.Contains(X, Y - Target.JumpHeight(), Size * 0.5f))
         {
             Drawer.Draw(Atlas, Target.GetSprite(), X - View.X, Y - View.Y - Target.JumpHeight(),
                 Size, Size, 0.0f, false, Target.GetHitFlash());
@@ -37,6 +40,7 @@ void EnemyRenderer::DrawEnemies(SpriteRenderer& Drawer, const Texture& Atlas,
     {
         const auto& C = Shot.Circle;
         const float Size = C.Radius * 2.6f;
+        if (!View.Contains(C.X, C.Y, Size * 0.5f)) continue;
         Drawer.Draw(Atlas, ESprite::EnemyShot, C.X - View.X, C.Y - View.Y, Size, Size);
     }
 }

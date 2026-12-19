@@ -22,6 +22,7 @@ void EnemyManager::Initialize(int Difficulty)
     LastMinute = 0;
     EventTimer = FrenzyTime = 0;
     bFrozen = bDoubleDamage = false;
+    Grid.Invalidate();
     EnemyPool.Initialize(MaxEnemyCount);
     Shots.clear();
     Shots.reserve(MaxShotCount);
@@ -121,6 +122,7 @@ void EnemyManager::Initialize(int Difficulty)
 int EnemyManager::Update(float DeltaTime, double Seconds, const FCircle& PlayerStart,
     const FCircle& PlayerEnd, const FWorldView& View)
 {
+    Grid.Invalidate();
     Hits.clear();
     if (bBossDefeated)
     {
@@ -254,15 +256,12 @@ std::optional<FEnemyHit> EnemyManager::FindFirstHit(
     // 현재까지 발견한 최초 충돌 시점
     float EarliestHitTime = 1.0f;
 
-    // 활성 적 개수 획득
-    const std::size_t ActiveCount =
-        EnemyPool.GetActiveCount();
-
-    // 전체 활성 적 순회
-    for (std::size_t Index = 0;
-        Index < ActiveCount;
-        ++Index)
+    FAttackBounds Bounds(StartCircle);
+    Bounds.Include(EndCircle);
+    auto Nearby = Candidates(Bounds);
+    while (const auto Candidate = Nearby.PopFirst())
     {
+        const auto Index = *Candidate;
         const Enemy& CurrentEnemy =
             EnemyPool.GetActiveObject(Index);
 
@@ -329,6 +328,7 @@ void EnemyManager::DamageEnemyAt(std::size_t Index, int Damage, EUpgradeType Sou
             bBossDefeated = true;
             Shots.clear();
         }
+        Grid.Remove(Index, GetEnemyCount() - 1);
         EnemyPool.ReleaseAt(Index);
     }
 }
@@ -337,11 +337,12 @@ void EnemyManager::DamageArea(const FCircle& Area, int Damage, EUpgradeType Sour
     bool bEvolved, bool bSecond, unsigned int WaveId)
 {
     // 뒤에서부터 처리하면 사망한 자리에 이미 검사한 적이 들어온다.
-    for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
+    auto Nearby = Candidates(FAttackBounds(Area));
+    while (const auto Index = Nearby.PopLast())
     {
-        if (Collision::Intersects(Area, GetActiveEnemy(Index - 1).GetCollisionCircle()))
+        if (Collision::Intersects(Area, GetActiveEnemy(*Index).GetCollisionCircle()))
         {
-            auto& Target = EnemyPool.GetActiveObject(Index - 1);
+            auto& Target = EnemyPool.GetActiveObject(*Index);
             if (WaveId && !Target.MarkWave(WaveId)) continue;
             FHitContext Hit{ Target.GetX() - Area.X, Target.GetY() - Area.Y };
             if (Source == EUpgradeType::Vitamin)
@@ -356,7 +357,7 @@ void EnemyManager::DamageArea(const FCircle& Area, int Damage, EUpgradeType Sour
             }
             else if (Source == EUpgradeType::Tomato) Hit.Push = bEvolved ? 25.0f : 16.0f;
             else if (Source == EUpgradeType::Cabbage) Hit.Push = 85;
-            DamageEnemyAt(Index - 1, Damage, Source, Hit);
+            DamageEnemyAt(*Index, Damage, Source, Hit);
         }
     }
 }
@@ -364,14 +365,22 @@ void EnemyManager::DamageArea(const FCircle& Area, int Damage, EUpgradeType Sour
 void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, EUpgradeType Source,
     bool bEvolved, FCircle Origin, float Interval)
 {
-    for (std::size_t Index = GetEnemyCount(); Index > 0; --Index)
+    if (Paths.empty()) return;
+    FAttackBounds Bounds(Paths.front().Start);
+    for (const auto& Path : Paths)
     {
-        const auto Circle = GetActiveEnemy(Index - 1).GetCollisionCircle();
+        Bounds.Include(Path.Start);
+        Bounds.Include(Path.End);
+    }
+    auto Nearby = Candidates(Bounds);
+    while (const auto Index = Nearby.PopLast())
+    {
+        const auto Circle = GetActiveEnemy(*Index).GetCollisionCircle();
         for (const auto& Path : Paths)
         {
             if (Collision::SweepCircle(Path.Start, Path.End, Circle))
             {
-                if (Source == EUpgradeType::Cabbage && !EnemyPool.GetActiveObject(Index - 1).TouchLeaf(Interval)) break;
+                if (Source == EUpgradeType::Cabbage && !EnemyPool.GetActiveObject(*Index).TouchLeaf(Interval)) break;
                 FHitContext Hit{ Path.End.X - Path.Start.X, Path.End.Y - Path.Start.Y };
                 if (Source == EUpgradeType::Cabbage)
                     Hit = { Circle.X - Origin.X, Circle.Y - Origin.Y, bEvolved ? 85.0f : 55.0f };
@@ -380,7 +389,7 @@ void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, E
                     Hit.Push = bEvolved ? 30.0f : 20.0f;
                     if (bEvolved) Hit.Poison = (std::max)(1, Damage / 4);
                 }
-                DamageEnemyAt(Index - 1, Damage, Source, Hit);
+                DamageEnemyAt(*Index, Damage, Source, Hit);
                 break; // 분열 지점에 겹쳐도 한 발당 한 번만 피격
             }
         }
@@ -501,6 +510,7 @@ void EnemyManager::SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot)
     {
         return;
     }
+    Grid.Invalidate();
     Enemy* NewEnemy = EnemyPool.Acquire();
     const auto Point = World::ResolveMove({ X, Y, EnemyData::Get(Type).Radius }, X, Y);
     auto Wave = EnemyData::Waves[WaveIndex];

@@ -175,6 +175,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClInclude Include="Game\PickupManager.h" />
     <ClInclude Include="Game\FieldItems.h" />
     <ClInclude Include="Game\Profile.h" />
+    <ClInclude Include="Game\EnemyGrid.h" />
     <ClInclude Include="Game\EnemyManager.h" />
     <ClInclude Include="Game\Player.h" />
     <ClInclude Include="Game\Projectile.h" />
@@ -255,5 +256,10 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClInclude Include="Graphics\SpriteAnimation.h" />
     <ClInclude Include="Graphics\SpriteAtlas.h" />
     <Image Include="Assets\Textures\DietAtlas.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Tools\Benchmark.ps1" />
+    <None Include="..\Tools\CombatBenchmark.inl" />
+    <None Include="..\Tools\Package.ps1" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Enemy.h"
+#include "EnemyGrid.h"
 #include "UpgradeData.h"
 #include "Collision.h"
 
@@ -198,6 +199,14 @@ private:
     static constexpr std::size_t MaxEnemyCount = 1000;
     static constexpr std::size_t MaxRegularCount = MaxEnemyCount - 18;
     static constexpr std::size_t MaxShotCount = 256;
+
+    // 적의 이동과 소환이 끝난 뒤 첫 공격에서 한 번만 격자를 만든다.
+    mutable TEnemyGrid<MaxEnemyCount> Grid;
+    auto Candidates(const FAttackBounds& Bounds) const
+    {
+        if (!Grid.IsReady()) Grid.Build(EnemyPool);
+        return Grid.Query(Bounds);
+    }
 
     // 적 오브젝트 풀
     TObjectPool<Enemy> EnemyPool;

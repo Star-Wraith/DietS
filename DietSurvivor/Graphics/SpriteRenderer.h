@@ -8,29 +8,7 @@
 #include "Texture.h"
 #include "SpriteAtlas.h"
 
-/**
- * FSpriteConstantBuffer 구조체
- *
- * CPU에서 계산한 스프라이트 변환 행렬과 아틀라스 영역을
- * GPU의 Vertex Shader에 전달하기 위한 구조체.
- */
-struct alignas(16) FSpriteConstantBuffer
-{
-    // 최종 변환 행렬
-    DirectX::XMFLOAT4X4 Transform;
-
-    // ColorVS의 UVRect와 같은 순서로 시작 U, 시작 V, 너비, 높이를 보낸다.
-    DirectX::XMFLOAT4 UVRect;
-
-    // HLSL 상수 버퍼의 16바이트 정렬을 유지한다. x는 피격 시 흰색을 섞을 비율이다.
-    DirectX::XMFLOAT4 Effects;
-};
-
-// Constant Buffer 크기 검증
-static_assert(
-    sizeof(FSpriteConstantBuffer) % 16 == 0,
-    "Constant Buffer size must be a multiple of 16."
-    );
+#include <vector>
 
 /**
  * SpriteRenderer 클래스
@@ -43,7 +21,7 @@ static_assert(
  * - 셰이더 및 입력 레이아웃 관리
  * - 샘플러 및 알파 블렌딩 관리
  * - 직교 투영 행렬 생성
- * - Constant Buffer를 통한 위치 및 크기 전달
+ * - 같은 아틀라스를 사용하는 연속 스프라이트의 인스턴스 일괄 전송
  * - 텍스처 기반 스프라이트 렌더링
  */
 class SpriteRenderer
@@ -86,12 +64,16 @@ public:
         float HitFlash = 0.0f
     );
 
+    // 마지막 묶음을 전송하고 버퍼 매핑 실패를 호출자에게 알린다.
+    HRESULT End();
+
 private:
+    void Flush();
     // 공용 사각형 버퍼 생성
     HRESULT CreateQuadBuffers();
 
-    // 변환 행렬 전달용 Constant Buffer 생성
-    HRESULT CreateConstantBuffer();
+    // 공용 사각형과 별개로 매 프레임 바뀌는 인스턴스 전용 버퍼를 만든다.
+    HRESULT CreateInstanceBuffer();
 
     // 텍스처 샘플러 생성
     HRESULT CreateSamplerState();
@@ -118,9 +100,12 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer>
         QuadIndexBuffer;
 
-    // 변환 행렬 전달용 버퍼
-    Microsoft::WRL::ComPtr<ID3D11Buffer>
-        ConstantBuffer;
+    // 적 1,000개와 적 탄환 256개 및 플레이어를 한 번에 그릴 수 있는 크기다.
+    static constexpr UINT BatchCapacity = 2048;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> InstanceBuffer;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> BatchTexture;
+    std::vector<FSpriteInstance> Instances;
+    HRESULT BatchResult = S_OK;
 
     // 텍스처 필터링 상태
     Microsoft::WRL::ComPtr<ID3D11SamplerState>

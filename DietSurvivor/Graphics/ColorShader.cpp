@@ -151,7 +151,14 @@ HRESULT ColorShader::Initialize(ID3D11Device* Device)
             ),
             D3D11_INPUT_PER_VERTEX_DATA,
             0
-        }
+        },
+        // 슬롯 0의 사각형은 공유하고 슬롯 1의 인스턴스 데이터만 교체한다.
+        { "TRANSFORM", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,  D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TRANSFORM", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 16, D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TRANSFORM", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 32, D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TRANSFORM", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 48, D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TEXCOORD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, offsetof(FSpriteInstance, UVRect), D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "FLASH", 0, DXGI_FORMAT_R32_FLOAT, 1, offsetof(FSpriteInstance, HitFlash), D3D11_INPUT_PER_INSTANCE_DATA, 1 }
     };
 
     // 9. Input Layout 생성

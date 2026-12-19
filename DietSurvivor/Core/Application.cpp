@@ -1230,7 +1230,7 @@ HRESULT Application::Render()
         DrawField(View);
         GraphicsRenderer.DrawUIRect(MainPlayer.GetX() - 23, MainPlayer.GetY() + 19,
             46, 14, 0x183438, 0.34f, 7);
-        EnemyRenderer::DrawWarnings(GraphicsRenderer, EnemySystem);
+        EnemyRenderer::DrawWarnings(GraphicsRenderer, EnemySystem, View);
         for (const auto& Trail : Trails)
             if (Trail.Life > 0)
                 GraphicsRenderer.DrawSprite(Trail.Sprite, Trail.Body.X, Trail.Body.Y, 62, 0, Trail.Life * 3);
@@ -1252,6 +1252,8 @@ HRESULT Application::Render()
         SpriteDrawer.Draw(AtlasTexture, MainPlayer.GetSprite(), MainPlayer.GetX() - View.X,
             MainPlayer.GetY() - View.Y, PlayerSize, PlayerSize, 0.0f,
             MainPlayer.GetFacingX() < 0.0f, Effects.GetPlayerFlash());
+        const HRESULT Sprites = SpriteDrawer.End();
+        if (FAILED(Sprites)) return Sprites;
 
         GraphicsRenderer.BeginUI();
         GraphicsRenderer.SetUITransform(1.0f, -View.X, -View.Y);

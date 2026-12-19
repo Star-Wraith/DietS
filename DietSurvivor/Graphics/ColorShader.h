@@ -22,6 +22,17 @@ struct FColorVertex
     DirectX::XMFLOAT2 UV;
 };
 
+/// 입력 슬롯 1에서 스프라이트마다 한 번씩 전진한다. 변환 행렬의 네 행,
+/// 아틀라스 영역, 피격 강도의 순서는 ColorVS와 맞춰야 한다.
+struct FSpriteInstance
+{
+    DirectX::XMFLOAT4X4 Transform;
+    DirectX::XMFLOAT4 UVRect;
+    float HitFlash;
+};
+
+static_assert(sizeof(FSpriteInstance) == 84);
+
 /**
  * ColorShader 클래스
  *
