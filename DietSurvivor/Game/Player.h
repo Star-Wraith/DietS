@@ -225,8 +225,7 @@ private:
     // 쿨타임 및 무적 시간 갱신
     void UpdateTimers(float DeltaTime);
 
-    // 한 판에서 처음 쓰러졌을 때 한 번 부활하고 2초 동안 피해를 받지 않는다.
-    static constexpr int StartingLives = 1;
+    // 추가 목숨을 사용해 부활한 직후의 무적 시간이다.
     static constexpr float RevivalTime = 2.0f;
 
     // 기본 최대 체력
@@ -307,7 +306,7 @@ private:
     // 남은 구르기 무적 시간
     float RollInvincibleTimer = 0.0f;
 
-    int ExtraLives = StartingLives;
+    int ExtraLives = 0;
     float RevivalTimer = 0.0f;   // 부활 안내와 무적을 유지하는 남은 시간(초)
 
     // 남은 피격 무적 시간

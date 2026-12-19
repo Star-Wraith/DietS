@@ -26,7 +26,7 @@ void Player::Initialize(
 
     // 현재 체력 초기화
     HP = MaxHP;
-    ExtraLives = StartingLives + BonusLives;
+    ExtraLives = BonusLives;  // 새 판에는 이 슬롯에서 구매한 추가 목숨만 지급한다.
     RevivalTimer = 0.0f;
 
     // 성장 정보 초기화
