@@ -120,6 +120,9 @@
     <ClInclude Include="Core\ObjectPool.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="Core\TaskPool.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="Game\UpgradeManager.h">
       <Filter>Game</Filter>
     </ClInclude>
@@ -245,6 +248,9 @@
       <Filter>Tools</Filter>
     </None>
     <None Include="..\Tools\CombatBenchmark.inl">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\LoadingCheck.cpp">
       <Filter>Tools</Filter>
     </None>
     <None Include="..\Tools\Package.ps1">

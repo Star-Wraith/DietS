@@ -36,7 +36,9 @@ foreach ($Stage in $Stages) {
         Copy-Item "$From\DietSurvivor\$Name" $Src -Recurse
     }
     if ($Stage -eq 'Grid') {
+        # 기존 렌더러의 동기식 로딩 선언과 구현은 같은 시점의 소스를 사용한다.
         Copy-Item "$Work\Original\DietSurvivor\Core\Application.cpp" "$Src\Core\Application.cpp" -Force
+        Copy-Item "$Work\Original\DietSurvivor\Core\Application.h" "$Src\Core\Application.h" -Force
     }
     Copy-Item "$PSScriptRoot\CombatBenchmark.inl" "$Src\Core"
     foreach ($File in 'Core\Application.h','Game\EnemyManager.h','Game\ProjectileManager.h') {

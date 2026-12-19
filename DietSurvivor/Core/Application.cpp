@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "TaskPool.h"
 #include "../UI/Layout.h"
 #include "../Graphics/EnemyRenderer.h"
 #include "../Graphics/WorldRenderer.h"
@@ -25,13 +26,13 @@ ESprite Application::GetUpgradeSprite(EUpgradeType Type, bool bEvolved)
 namespace
 {
     // DirectX 오류 코드 출력
-    int ShowGraphicsError(HRESULT Result)
+    int ShowGraphicsError(HRESULT Result, const wchar_t* Stage = L"DirectX")
     {
         wchar_t ErrorMessage[256] = {};
 
         swprintf_s(
             ErrorMessage,
-            L"DirectX 오류가 발생했습니다.\nHRESULT : 0x%08X",
+            L"%ls 오류가 발생했습니다.\nHRESULT : 0x%08X", Stage,
             static_cast<unsigned int>(Result)
         );
 
@@ -64,35 +65,10 @@ int Application::Run(
         return -1;
     }
 
-    // 2. DirectX 초기화
-    HRESULT Result = GraphicsRenderer.Initialize(
-        MainWindow.GetHandle()
-    );
-
-    if (FAILED(Result))
-    {
-        return ShowGraphicsError(Result);
-    }
-
-    // 3. SpriteRenderer 초기화
-    Result = SpriteDrawer.Initialize(
-        GraphicsRenderer.GetDevice(),
-        GraphicsRenderer.GetDeviceContext()
-    );
-
-    if (FAILED(Result))
-    {
-        return ShowGraphicsError(Result);
-    }
-
-    // 4. 공용 스프라이트 아틀라스 로드
-    Result = LoadAtlas();
-
-    if (FAILED(Result))
-    {
-        return ShowGraphicsError(Result);
-    }
-
+    // 2~4. 그래픽 장치 준비와 이미지 디코딩을 동시에 시작한다.
+    HRESULT Result = InitializeGraphics(ShowCommand);
+    if (Result == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return 0;
+    if (FAILED(Result)) return ShowGraphicsError(Result, L"그래픽 초기화 또는 DietAtlas.png 로딩 중");
 
 #ifdef _DEBUG
 
@@ -412,8 +388,8 @@ int Application::Run(
     }
 }
 
-// 실행 파일과 함께 배포된 공용 아틀라스 로드
-HRESULT Application::LoadAtlas()
+// 창과 그래픽 장치의 수명은 메인 스레드에 두고, 작업에는 파일 경로만 복사한다.
+HRESULT Application::InitializeGraphics(int ShowCommand) try
 {
     wchar_t ExecutablePath[MAX_PATH] = {};
 
@@ -450,12 +426,91 @@ HRESULT Application::LoadAtlas()
         L"Textures" /
         L"DietAtlas.png";
 
-    const HRESULT Result = AtlasTexture.LoadFromFile(GraphicsRenderer.GetDevice(), TexturePath.c_str());
-    if (FAILED(Result))
+    // 읽을 PNG는 한 장이다. 작업 스레드는 시작 구간이 끝나면 즉시 정리한다.
+    TTaskPool<FDecodedImage> Loader(1);
+    const auto Started = GetTickCount64();
+    Loader.Submit([TexturePath](std::stop_token Stop)
     {
-        return Result;
+        return Texture::DecodeAtlas(TexturePath.c_str(), Stop);
+    });
+
+    HRESULT Result = GraphicsRenderer.Initialize(MainWindow.GetHandle());
+    if (FAILED(Result)) return Result;
+    Result = SpriteDrawer.Initialize(GraphicsRenderer.GetDevice(), GraphicsRenderer.GetDeviceContext());
+    if (FAILED(Result)) return Result;
+
+    // 짧은 로딩에는 화면을 띄우지 않는다. 작업 완료 또는 창 메시지가 오면 즉시 깨어난다.
+    constexpr DWORD Delay = 120;
+    bool bShown = false;
+    const HANDLE Ready = Loader.GetCompletionEvent();
+    for (;;)
+    {
+        MSG Message{};
+        while (PeekMessageW(&Message, nullptr, 0, 0, PM_REMOVE))
+        {
+            if (Message.message == WM_QUIT || Message.message == WM_CLOSE ||
+                (Message.message == WM_KEYDOWN && Message.wParam == VK_ESCAPE))
+                return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            TranslateMessage(&Message);
+            DispatchMessageW(&Message);
+        }
+
+        auto Completed = Loader.TryTakeCompleted();
+        if (Completed.valid())
+        {
+            // 완료 큐의 결과만 가져오므로 파일을 읽는 동안 get()에서 대기하지 않는다.
+            // 로딩 중 누른 버튼이 슬롯 선택 화면으로 이어지지 않도록 한다.
+            InputSystem.Reset();
+            const auto Image = Completed.get();
+            if (FAILED(Image.Status)) return Image.Status;
+            Result = AtlasTexture.Upload(GraphicsRenderer.GetDevice(), Image);
+            if (FAILED(Result)) return Result;
+            return GraphicsRenderer.SetAtlas(AtlasTexture);
+        }
+
+        const auto Elapsed = GetTickCount64() - Started;
+        if (Elapsed >= Delay && !bShown)
+        {
+            MainWindow.Show(ShowCommand);
+            bShown = true;
+        }
+        const bool bDraw = bShown && IsWindowVisible(MainWindow.GetHandle()) && !IsIconic(MainWindow.GetHandle());
+        if (bDraw)
+        {
+            Result = RenderLoading();
+            if (FAILED(Result)) return Result;
+        }
+        const DWORD Wait = !bShown ? Delay - static_cast<DWORD>(Elapsed) : (bDraw ? 33 : INFINITE);
+        if (MsgWaitForMultipleObjectsEx(1, &Ready, Wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_FAILED)
+            return HRESULT_FROM_WIN32(GetLastError());
     }
-    return GraphicsRenderer.SetAtlas(AtlasTexture);
+}
+catch (const std::bad_alloc&)
+{
+    return E_OUTOFMEMORY;
+}
+catch (const std::exception& Error)
+{
+    OutputDebugStringA(Error.what());
+    return E_FAIL;
+}
+
+// 텍스처가 준비되기 전에는 Direct2D의 기본 도형과 글자만 그린다.
+HRESULT Application::RenderLoading()
+{
+    auto& Canvas = GraphicsRenderer;
+    const float W = Canvas.GetWidth(), H = Canvas.GetHeight();
+    Canvas.BeginFrame();
+    Canvas.BeginUI();
+    Canvas.DrawUIRect(0, 0, W, H, 0x102532);
+    Canvas.DrawUIText(L"DietSurvivor", 0, H / 2 - 85, W, 64, 0x9CF1C5, true);
+    Canvas.DrawUIText(L"공원을 준비하고 있어요", 0, H / 2 - 14, W, 44, 0xFFFAE6);
+    for (int I = 0; I < 3; ++I)
+        Canvas.DrawCircle(W / 2 + (I - 1) * 23, H / 2 + 58, 6,
+            I == static_cast<int>(GetTickCount64() / 200 % 3) ? 0xFFD572 : 0x427178);
+    Canvas.DrawUIText(L"ESC  종료", 0, H - 76, W, 44, 0xB0CDD2);
+    const HRESULT Result = Canvas.EndUI();
+    return FAILED(Result) ? Result : Canvas.EndFrame();
 }
 
 // 레벨업 강화 선택 화면 렌더링

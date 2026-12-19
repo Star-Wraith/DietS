@@ -1,4 +1,5 @@
 #include "Texture.h"
+#include "SpriteAtlas.h"
 
 #include <Windows.h>
 #include <wincodec.h>
@@ -11,18 +12,22 @@
 
 using Microsoft::WRL::ComPtr;
 
-// 이미지 파일을 읽어 DirectX 텍스처 생성
-HRESULT Texture::LoadFromFile(
-    ID3D11Device* Device,
-    const wchar_t* FilePath)
+namespace
 {
-    // 매개변수 유효성 검사
-    if (Device == nullptr ||
-        FilePath == nullptr ||
-        FilePath[0] == L'\0')
+    /// WIC를 사용하는 스레드가 COM 초기화와 해제를 짝지어 수행한다.
+    struct FWorkerCOM
     {
-        return E_INVALIDARG;
-    }
+        HRESULT Status = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        ~FWorkerCOM() { if (SUCCEEDED(Status)) CoUninitialize(); }
+    };
+}
+
+FDecodedImage Texture::DecodeAtlas(const wchar_t* FilePath, std::stop_token Stop)
+{
+    if (!FilePath || !*FilePath) return { E_INVALIDARG };
+    if (Stop.stop_requested()) return { HRESULT_FROM_WIN32(ERROR_CANCELLED) };
+    const FWorkerCOM COM;
+    if (FAILED(COM.Status)) return { COM.Status };
 
     // ========================================
     // 1. WIC Factory 생성
@@ -39,7 +44,7 @@ HRESULT Texture::LoadFromFile(
 
     if (FAILED(Result))
     {
-        return Result;
+        return { Result };
     }
 
     // ========================================
@@ -65,13 +70,14 @@ HRESULT Texture::LoadFromFile(
         OutputDebugStringW(FilePath);
         OutputDebugStringW(L"\n");
 
-        return Result;
+        return { Result };
     }
 
     // ========================================
     // 3. 이미지 첫 번째 프레임 획득
     // ========================================
 
+    if (Stop.stop_requested()) return { HRESULT_FROM_WIN32(ERROR_CANCELLED) };
     ComPtr<IWICBitmapFrameDecode> Frame;
 
     Result = Decoder->GetFrame(
@@ -81,7 +87,7 @@ HRESULT Texture::LoadFromFile(
 
     if (FAILED(Result))
     {
-        return Result;
+        return { Result };
     }
 
     // ========================================
@@ -98,17 +104,12 @@ HRESULT Texture::LoadFromFile(
 
     if (FAILED(Result))
     {
-        return Result;
+        return { Result };
     }
 
-    // 이미지 크기 유효성 검사
-    if (ImageWidth == 0 ||
-        ImageHeight == 0 ||
-        ImageWidth > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
-        ImageHeight > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
-    {
-        return E_INVALIDARG;
-    }
+    // 잘못된 크기의 아틀라스는 픽셀 메모리를 할당하기 전에 거른다.
+    if (ImageWidth != SpriteAtlas::Width || ImageHeight != SpriteAtlas::Height)
+        return { WINCODEC_ERR_BADIMAGE };
 
     // ========================================
     // 5. 이미지 포맷 변환기 생성
@@ -122,7 +123,7 @@ HRESULT Texture::LoadFromFile(
 
     if (FAILED(Result))
     {
-        return Result;
+        return { Result };
     }
 
     // ========================================
@@ -140,7 +141,7 @@ HRESULT Texture::LoadFromFile(
 
     if (FAILED(Result))
     {
-        return Result;
+        return { Result };
     }
 
     // ========================================
@@ -161,24 +162,32 @@ HRESULT Texture::LoadFromFile(
     if (BufferSize >
         (std::numeric_limits<UINT>::max)())
     {
-        return E_INVALIDARG;
+        return { E_INVALIDARG };
     }
 
-    // 픽셀 데이터 저장 공간 생성
-    std::vector<BYTE> Pixels(BufferSize);
-
-    // 변환한 이미지 데이터를 CPU 메모리에 복사
-    Result = Converter->CopyPixels(
-        nullptr,
-        RowPitch,
-        static_cast<UINT>(BufferSize),
-        Pixels.data()
-    );
-
-    if (FAILED(Result))
+    FDecodedImage Image{ S_OK, ImageWidth, ImageHeight };
+    Image.Pixels.resize(BufferSize);
+    // WIC 호출 자체에는 취소 기능이 없으므로 행 묶음 사이마다 종료 요청을 확인한다.
+    constexpr UINT BlockRows = 64;
+    for (UINT Y = 0; Y < ImageHeight; Y += BlockRows)
     {
-        return Result;
+        if (Stop.stop_requested()) return { HRESULT_FROM_WIN32(ERROR_CANCELLED) };
+        const UINT Rows = (std::min)(BlockRows, ImageHeight - Y);
+        const WICRect Source{ 0, static_cast<INT>(Y), static_cast<INT>(ImageWidth), static_cast<INT>(Rows) };
+        Result = Converter->CopyPixels(&Source, RowPitch, Rows * RowPitch, Image.Pixels.data() + Y * RowPitch);
+        if (FAILED(Result)) return { Result };
     }
+    return Image;
+}
+
+HRESULT Texture::Upload(ID3D11Device* Device, const FDecodedImage& Image)
+{
+    if (FAILED(Image.Status)) return Image.Status;
+    if (!Device || Image.Width == 0 || Image.Height == 0 ||
+        Image.Width > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
+        Image.Height > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION) return E_INVALIDARG;
+    const UINT RowPitch = Image.Width * 4;
+    if (Image.Pixels.size() != static_cast<size_t>(RowPitch) * Image.Height) return E_INVALIDARG;
 
     // ========================================
     // 8. GPU 텍스처 설정
@@ -186,8 +195,8 @@ HRESULT Texture::LoadFromFile(
 
     D3D11_TEXTURE2D_DESC TextureDesc = {};
 
-    TextureDesc.Width = ImageWidth;
-    TextureDesc.Height = ImageHeight;
+    TextureDesc.Width = Image.Width;
+    TextureDesc.Height = Image.Height;
 
     // 현재는 Mipmap을 사용하지 않음
     TextureDesc.MipLevels = 1;
@@ -219,7 +228,7 @@ HRESULT Texture::LoadFromFile(
 
     D3D11_SUBRESOURCE_DATA InitialData = {};
 
-    InitialData.pSysMem = Pixels.data();
+    InitialData.pSysMem = Image.Pixels.data();
 
     InitialData.SysMemPitch = RowPitch;
 
@@ -229,7 +238,7 @@ HRESULT Texture::LoadFromFile(
 
     ComPtr<ID3D11Texture2D> TextureResource;
 
-    Result = Device->CreateTexture2D(
+    HRESULT Result = Device->CreateTexture2D(
         &TextureDesc,
         &InitialData,
         TextureResource.GetAddressOf()
@@ -263,8 +272,8 @@ HRESULT Texture::LoadFromFile(
 
     ShaderResourceView = std::move(NewSRV);
 
-    Width = ImageWidth;
-    Height = ImageHeight;
+    Width = Image.Width;
+    Height = Image.Height;
 
     return S_OK;
 }

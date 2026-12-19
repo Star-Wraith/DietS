@@ -22,6 +22,13 @@ public:
         for (int Count : { 500, 1000 })
         {
             App.StartRun();
+            // 기준 커밋에서는 부활 1회가 기본이었다. 비교용 메모리 슬롯의 HUD만 같은 조건으로 맞춘다.
+            if (App.MainPlayer.GetExtraLives() == 0)
+            {
+                App.Profile.Levels[static_cast<std::size_t>(ETraining::Life)] = 1;
+                App.StartRun();
+            }
+            if (App.MainPlayer.GetExtraLives() != 1) return 22;
             const auto View = App.GetView();
             const auto Body = App.MainPlayer.GetCollisionCircle();
             constexpr float Dt = 1.0f / 60;

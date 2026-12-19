@@ -145,8 +145,9 @@ private:
     void DrawHealthBars(const FWorldView& View);
     void DrawMenu(EGameState State);
 
-    // 공용 스프라이트 아틀라스 로드
-    HRESULT LoadAtlas();
+    // 아틀라스 디코딩과 그래픽 초기화를 겹쳐 실행한다.
+    HRESULT InitializeGraphics(int ShowCommand);
+    HRESULT RenderLoading();
 
     // 새 판의 전투 상태만 초기화하고 로드한 그래픽 리소스는 유지한다.
     void StartRun();

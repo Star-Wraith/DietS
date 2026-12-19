@@ -166,6 +166,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClInclude Include="UI\Layout.h" />
     <ClInclude Include="Core\Application.h" />
     <ClInclude Include="Core\ObjectPool.h" />
+    <ClInclude Include="Core\TaskPool.h" />
     <ClInclude Include="Core\Timer.h" />
     <ClInclude Include="Core\Window.h" />
     <ClInclude Include="Game\Collision.h" />
@@ -260,6 +261,7 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
   <ItemGroup>
     <None Include="..\Tools\Benchmark.ps1" />
     <None Include="..\Tools\CombatBenchmark.inl" />
+    <None Include="..\Tools\LoadingCheck.cpp" />
     <None Include="..\Tools\Package.ps1" />
   </ItemGroup>
 </Project>

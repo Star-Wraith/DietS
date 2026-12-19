@@ -2,6 +2,17 @@
 
 #include <d3d11.h>
 #include <wrl/client.h>
+#include <stop_token>
+#include <vector>
+
+/// 디코딩이 끝난 이미지의 CPU 메모리만 소유한다. COM 객체와 그래픽 장치는 넘기지 않는다.
+struct FDecodedImage
+{
+    HRESULT Status = E_FAIL;
+    UINT Width = 0;
+    UINT Height = 0;
+    std::vector<BYTE> Pixels;
+};
 
 /**
  * Texture 클래스
@@ -26,11 +37,11 @@ public:
     Texture(const Texture&) = delete;
     Texture& operator=(const Texture&) = delete;
 
-    // 이미지 파일을 읽어 GPU 텍스처 생성
-    HRESULT LoadFromFile(
-        ID3D11Device* Device,
-        const wchar_t* FilePath
-    );
+    // 작업 스레드에서 파일을 읽고 PBGRA 픽셀로 변환한다.
+    static FDecodedImage DecodeAtlas(const wchar_t* FilePath, std::stop_token Stop);
+
+    // 그래픽 장치를 소유한 메인 스레드에서만 호출한다.
+    HRESULT Upload(ID3D11Device* Device, const FDecodedImage& Image);
 
     // 셰이더에서 사용할 SRV 반환
     ID3D11ShaderResourceView* GetSRV() const
