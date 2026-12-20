@@ -1,5 +1,5 @@
 ﻿# Release x64 빌드 후 실행한다. 배포 파일 누락이나 기존 폴더 덮어쓰기를 방지한다.
-param([string] $Name = 'DietSurvivor-Day14-1-x64')
+param([string] $Name = 'DietSurvivor-Day14-2-x64')
 $ErrorActionPreference = 'Stop'
 if ($Name -notmatch '^[A-Za-z0-9_-]+$') { throw 'Use a simple release name.' }
 $Root = Split-Path $PSScriptRoot

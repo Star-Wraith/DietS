@@ -93,8 +93,11 @@ void CombatEffects::DrawPickups(Renderer& Canvas, const PickupManager& Loot, con
         const auto [X, Y, R] = Item.Body;
         if (!View.Contains(X, Y, R * 2)) continue;
         const bool bGold = Item.Type == EPickupType::Gold;
-        Canvas.DrawUIRect(X - R, Y + R * 0.6f, R * 2, 5, 0x122531, 0.30f, 2);
-        Canvas.DrawSprite(bGold ? ESprite::Coin : ESprite::Experience, X, Y, R * 2.6f);
+        // 바닥에 쌓인 경험치와 골드는 작게, 자석에 끌려오는 순간부터는 원래 크기로 표시한다.
+        if (Item.bAttracted)
+            Canvas.DrawUIRect(X - R, Y + R * 0.6f, R * 2, 5, 0x122531, 0.30f, 2);
+        Canvas.DrawSprite(bGold ? ESprite::Coin : ESprite::Experience, X, Y,
+            R * (Item.bAttracted ? 2.6f : 2.0f), 0, Item.bAttracted ? 1.0f : 0.8f);
     }
 }
 

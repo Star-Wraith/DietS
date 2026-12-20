@@ -103,7 +103,7 @@ void EnemyRenderer::DrawStatus(Renderer& Canvas, const EnemyManager& Enemies, do
     wchar_t Text[96]{};
     const float BarWidth = (std::min)(Width * 0.8f, 520.0f);
     const float Left = (Width - BarWidth) * 0.5f;
-    Canvas.DrawUIRect(Left, 12, BarWidth, 44, 0x0C1526, 0.86f, 10);
+    Canvas.DrawUIRect(Left, 12, BarWidth, 44, 0x0C1526, 0.96f, 10);
     if (const auto* Boss = Enemies.GetBoss())
     {
         swprintf_s(Text, L"대형 햄버거   ·   %d페이즈     %d / %d",

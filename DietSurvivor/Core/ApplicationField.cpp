@@ -132,19 +132,39 @@ void Application::DrawField(const FWorldView& View)
             else C.DrawUIRect(X, Y, W, 5, Color, 1 - T);
         }
     }
+    // 바닥 아이콘만 플레이어와의 거리에 따라 축소한다. 충돌 원과 HUD 배지는 그대로 둔다.
+    constexpr float NearDistance = 120.0f;
+    constexpr float FarDistance = 300.0f;
+    constexpr float MinScale = 0.62f;
+    const float Glint = 10 + 5 * std::sin(Time * 7);
     for (const auto& Item : Field.GetDrops())
     {
+        const auto [X, Y, R] = Item.Body;
+        if (Item.Type == EFieldItem::Chest || !View.Contains(X, Y, R + 25)) continue;
+        const float Distance = std::hypot(X - MainPlayer.GetX(), Y - MainPlayer.GetY());
+        const float Nearness = std::clamp((FarDistance - Distance) / (FarDistance - NearDistance), 0.0f, 1.0f);
+        const float Scale = MinScale + (1 - MinScale) * Nearness;
+
+        // 아이콘 중심을 기준으로 외곽선과 그림을 함께 줄이고 먼 곳의 반짝임을 없앤다.
+        C.SetUITransform(Scale, X - View.X, Y - View.Y);
+        const float Top = -6 + 4 * Nearness * std::sin(Time * 4 + X);
+        C.DrawUIRect(-18, 13, 36, 8, 0x102935, 0.18f + 0.2f * Nearness, 4);
+        Badge(C, Item.Type, 0, Top);
+        if (Nearness > 0) C.DrawSprite(ESprite::Impact, 17, Top - 17, Glint, 0, Nearness);
+    }
+    C.SetUITransform(1.0f, -View.X, -View.Y);
+
+    // 생성 순서와 무관하게 보물상자는 일반 아이템 위에 원래 크기로 그린다.
+    for (const auto& Item : Field.GetDrops())
+    {
+        if (Item.Type != EFieldItem::Chest) continue;
         const auto [X, Y, R] = Item.Body;
         if (!View.Contains(X, Y, R + 25)) continue;
         const float Top = Y - 6 + 4 * std::sin(Time * 4 + X);
         C.DrawUIRect(X - 20, Y + 14, 40, 10, 0x102935, 0.4f, 5);
-        if (Item.Type == EFieldItem::Chest)
-        {
-            C.DrawRing(X, Y, 30 + std::sin(Time * 6) * 3, 3, 0xFFF38C, 0.8f);
-            Box(C, X, Top, 2.5f, 0xFFD664);
-        }
-        else Badge(C, Item.Type, X, Top);
-        C.DrawSprite(ESprite::Impact, X + 17, Top - 17, 10 + 5 * std::sin(Time * 7));
+        C.DrawRing(X, Y, 30 + std::sin(Time * 6) * 3, 3, 0xFFF38C, 0.8f);
+        Box(C, X, Top, 2.5f, 0xFFD664);
+        C.DrawSprite(ESprite::Impact, X + 17, Top - 17, Glint);
     }
 }
 

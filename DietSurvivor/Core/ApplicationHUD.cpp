@@ -98,7 +98,7 @@ void Application::DrawHUD()
             Combo >= 30 ? L"GREAT!" : Combo >= 10 ? L"NICE!" : L"";
         const UINT32 Tint = Combo >= 100 ? 0xFF916F : Combo >= 30 ? 0xFFDC67 : 0x88F5D8;
         const float X = Width - 246;
-        Canvas.DrawUIRect(X, 81, 232, Combo >= 10 ? 98.0f : 61.0f, 0x0A2031, 0.89f, 12);
+        Canvas.DrawUIRect(X, 81, 232, Combo >= 10 ? 98.0f : 61.0f, 0x0A2031, 0.96f, 12);
         swprintf_s(Text, L"%d COMBO", Combo);
         Canvas.DrawUIText(Text, X, 83, 232, 44, 0xFFFFFF);
         Canvas.DrawUIRect(X + 16, 129, 200 * ComboTime / 3, 5, Tint, 1, 2);
