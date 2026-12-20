@@ -274,6 +274,12 @@
     <None Include="..\Tools\BalanceCheck.inl">
       <Filter>Tools</Filter>
     </None>
+    <None Include="..\Tools\PlayCheck.ps1">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\PlayCheck.inl">
+      <Filter>Tools</Filter>
+    </None>
     <None Include="..\Tools\CombatBenchmark.inl">
       <Filter>Tools</Filter>
     </None>

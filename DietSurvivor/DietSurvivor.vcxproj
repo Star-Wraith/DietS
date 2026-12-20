@@ -269,6 +269,8 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <None Include="..\Tools\Benchmark.ps1" />
     <None Include="..\Tools\BalanceCheck.ps1" />
     <None Include="..\Tools\BalanceCheck.inl" />
+    <None Include="..\Tools\PlayCheck.ps1" />
+    <None Include="..\Tools\PlayCheck.inl" />
     <None Include="..\Tools\CombatBenchmark.inl" />
     <None Include="..\Tools\EnemyParallelCheck.cpp" />
     <None Include="..\Tools\EnemyParallelCheck.ps1" />

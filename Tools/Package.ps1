@@ -1,5 +1,5 @@
 ﻿# Release x64 빌드 후 실행한다. 배포 파일 누락이나 기존 폴더 덮어쓰기를 방지한다.
-param([string] $Name = 'DietSurvivor-Day13-4-x64')
+param([string] $Name = 'DietSurvivor-Day14-1-x64')
 $ErrorActionPreference = 'Stop'
 if ($Name -notmatch '^[A-Za-z0-9_-]+$') { throw 'Use a simple release name.' }
 $Root = Split-Path $PSScriptRoot
@@ -15,7 +15,8 @@ foreach ($File in $Files) {
     Copy-Item -LiteralPath (Join-Path $Source $File) -Destination (Join-Path $Output $File)
 }
 $Guide = @"
-DietSurvivor · DAY 13-4 밸런스 테스트 빌드
+DietSurvivor · Release x64
+빌드 이름  $Name
 
 압축을 모두 풀고 DietSurvivor.exe를 실행하세요. Assets 폴더와 두 셰이더 파일을 함께 두세요.
 Windows x64, DirectX 11과 Shader Model 5.0 지원 장치, Microsoft Visual C++ v14 x64 런타임이 필요합니다.
