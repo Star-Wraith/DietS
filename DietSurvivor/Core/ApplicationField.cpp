@@ -253,3 +253,46 @@ void Application::DrawChest()
     C.DrawUIText(L"엘리트 보물상자", 340, 88, 600, 65, Tint, true);
     C.DrawUIText(L"SPACE 또는 클릭으로 건너뛰기", 325, 610, 630, 52, 0xFFFFFF);
 }
+
+// 전투 중 기물 파괴와 바닥 아이템 수거를 한 번씩 처리한다.
+void Application::UpdateField(const FCircle& Start, const FCircle& End)
+{
+    const auto Strike = [this](const FCircle& Area)
+    {
+        if (Area.Radius > 0) Field.Strike(Area, Area);
+    };
+    Strike(WeaponSystem.GetPulse());
+    for (const auto& Leaf : WeaponSystem.GetLeaves()) Field.Strike(Leaf.Start, Leaf.End);
+    Strike(WeaponSystem.GetWave());
+    if (WeaponSystem.DidStartWave()) Sound.Play(ECue::Typhoon);
+    for (const auto& Area : ProjectileSystem.GetAreas()) if (Area.Damage > 0) Strike(Area.Circle);
+    for (const auto& Path : WeaponSystem.GetPaths()) Field.Strike(Path.Start, Path.End);
+
+    Field.ConsumeBreaks([this](const FPropBreak& Event)
+    {
+        Loot.DropGold(Event.Body, Event.Gold);
+        Sound.Play(ECue::Break);
+    });
+
+    // 한 프레임에 상자를 두 개 열어 선택 횟수를 덮어쓰지 않는다.
+    while (!EnemySystem.IsBossDefeated())
+    {
+        const auto Type = Field.Collect(Start, End, MainPlayer.GetHP() >= MainPlayer.GetMaxHP());
+        if (Type == EFieldItem::Count) break;
+        PickupText[static_cast<std::size_t>(Type)] = 1.35f;
+        if (Type == EFieldItem::Chest)
+        {
+            ChestTotal = ChestRemaining = Field.RollChest();
+            Opening = 1.05f;
+            Sound.Play(ECue::Chest);
+            break;
+        }
+        Sound.Play(ECue::Pickup);
+        if (Type == EFieldItem::Magnet) Loot.Magnetize();
+        if (Type == EFieldItem::Bomb) EnemySystem.Detonate();
+        if (Type == EFieldItem::Heal) MainPlayer.Heal(MainPlayer.GetMaxHP() * 30 / 100);
+        if (Type == EFieldItem::Freeze)
+            EnemySystem.SetBuffs(true, Field.Time(EFieldItem::Power) > 0);
+    }
+    Loot.SetGoldRush(Field.Time(EFieldItem::Gold) > 0);
+}

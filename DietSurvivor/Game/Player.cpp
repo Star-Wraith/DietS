@@ -171,9 +171,9 @@ bool Player::TakeDamage(int Damage)
         }
 
         Animation.Play(DeathClip);
-        OutputDebugStringW(
-            L"[Player] 플레이어 사망\n"
-        );
+#ifdef _DEBUG
+        OutputDebugStringW(L"[Player] 플레이어 사망\n");
+#endif
 
         return true;
     }
@@ -181,9 +181,9 @@ bool Player::TakeDamage(int Damage)
     // 피격 무적 시작
     HitInvincibleTimer = HitInvincibleTime;
 
-    OutputDebugStringW(
-        L"[Player] 데미지 적용\n"
-    );
+#ifdef _DEBUG
+    OutputDebugStringW(L"[Player] 데미지 적용\n");
+#endif
 
     return true;
 }

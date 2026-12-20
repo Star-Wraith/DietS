@@ -67,6 +67,8 @@ public:
     FUpgradeBonuses CalculateBonuses() const;
 
 private:
+    void LimitChoices();
+
     // 한 번에 제공할 최대 강화 선택지 개수
     static constexpr std::size_t MaxChoiceCount = 3;
 

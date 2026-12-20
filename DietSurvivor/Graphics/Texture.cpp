@@ -63,12 +63,12 @@ FDecodedImage Texture::DecodeAtlas(const wchar_t* FilePath, std::stop_token Stop
 
     if (FAILED(Result))
     {
-        OutputDebugStringW(
-            L"이미지 파일 로드 실패 : "
-        );
+#ifdef _DEBUG
+        OutputDebugStringW(L"이미지 파일 로드 실패 : ");
 
         OutputDebugStringW(FilePath);
         OutputDebugStringW(L"\n");
+#endif
 
         return { Result };
     }

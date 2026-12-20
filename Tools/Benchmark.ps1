@@ -27,20 +27,19 @@ if ($Stages -contains 'Base' -or $Stages -contains 'Grid') {
 foreach ($Stage in $Stages) {
     $Folder = Join-Path $Work $Stage
     $Src = Join-Path $Folder 'DietSurvivor'
-    $Source = if ($Stage -eq 'Base') { "$Work\Original" } else { $Root }
+    $Source = if ($Stage -in @('Base','Grid')) { "$Work\Original" } else { $Root }
     New-Item -ItemType Directory -Path $Src | Out-Null
     # 측정용 복사본에는 게임만 포함한다.
     Get-Content "$Source\DietSurvivor.slnx" | Where-Object { $_ -notmatch 'RankingServer/' } |
         Set-Content "$Folder\DietSurvivor.slnx" -Encoding UTF8
     foreach ($Name in 'Assets','Game','Core','Graphics','Shaders','UI','main.cpp','DietSurvivor.vcxproj') {
-        $From = $Source
-        if ($Stage -eq 'Grid' -and $Name -in @('Graphics','Shaders')) { $From = "$Work\Original" }
-        Copy-Item "$From\DietSurvivor\$Name" $Src -Recurse
+        Copy-Item "$Source\DietSurvivor\$Name" $Src -Recurse
     }
     if ($Stage -eq 'Grid') {
-        # 기존 렌더러에 필요한 동기식 로딩 선언만 교체하고 현재 메뉴 멤버는 유지한다.
-        Copy-Item "$Work\Original\DietSurvivor\Core\Application.cpp" "$Src\Core\Application.cpp" -Force
-        Set-TestSnippet 'Core\Application.h' 'HRESULT InitializeGraphics(int ShowCommand);' 'HRESULT LoadAtlas();'
+        # 기준 버전의 화면과 실행 코드를 유지하고 충돌 격자 관련 파일만 교체한다.
+        foreach ($Name in 'EnemyManager.h','EnemyManager.cpp','EnemyGrid.h') {
+            Copy-Item "$Root\DietSurvivor\Game\$Name" "$Src\Game" -Force
+        }
     }
     Copy-Item "$PSScriptRoot\CombatBenchmark.inl" "$Src\Core"
     foreach ($File in 'Core\Application.h','Game\EnemyManager.h','Game\ProjectileManager.h') {

@@ -224,6 +224,7 @@ private:
     float FrenzyTime = 0;
     int LastMinute = 0;
     int DifficultyIndex = 0;
+    EnemyData::FDifficulty SpawnDifficulty = EnemyData::Difficulties[0];
     bool bFrozen = false;
     bool bDoubleDamage = false;
     float SpawnTimer = 0.0f;

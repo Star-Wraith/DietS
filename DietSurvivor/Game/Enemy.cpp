@@ -33,7 +33,7 @@ void Enemy::Spawn(EEnemyType InType, float StartX, float StartY,
     CollisionRadius = Data.Radius;
     PreviousCircle = GetCollisionCircle();
     MoveSpeed = IsBoss() ? Data.Speed : Data.Speed * Wave.SpeedPercent / 100.0f;
-    MaxHP = IsBoss() ? Data.HP : Data.HP * Wave.HPPercent / 100;
+    MaxHP = Data.HP * Wave.HPPercent / 100;
     HP = MaxHP;
     Cooldown = 1.0f;
     bIsActive = true;

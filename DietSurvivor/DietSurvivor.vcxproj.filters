@@ -161,6 +161,12 @@
     <ClCompile Include="Core\Application.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Core\ApplicationDebug.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\ApplicationUpgrades.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="Core\RankSocket.cpp">
       <Filter>Core</Filter>
     </ClCompile>
@@ -260,6 +266,12 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\Tools\Benchmark.ps1">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\BalanceCheck.ps1">
+      <Filter>Tools</Filter>
+    </None>
+    <None Include="..\Tools\BalanceCheck.inl">
       <Filter>Tools</Filter>
     </None>
     <None Include="..\Tools\CombatBenchmark.inl">

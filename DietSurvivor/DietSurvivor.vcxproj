@@ -205,6 +205,8 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <ClCompile Include="Core\ApplicationSlots.cpp" />
     <ClCompile Include="Core\ApplicationField.cpp" />
     <ClCompile Include="Core\Application.cpp" />
+    <ClCompile Include="Core\ApplicationDebug.cpp" />
+    <ClCompile Include="Core\ApplicationUpgrades.cpp" />
     <ClCompile Include="Core\RankSocket.cpp" />
     <ClCompile Include="Core\RankClient.cpp" />
     <ClCompile Include="Core\Timer.cpp" />
@@ -265,6 +267,8 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
   </ItemGroup>
   <ItemGroup>
     <None Include="..\Tools\Benchmark.ps1" />
+    <None Include="..\Tools\BalanceCheck.ps1" />
+    <None Include="..\Tools\BalanceCheck.inl" />
     <None Include="..\Tools\CombatBenchmark.inl" />
     <None Include="..\Tools\EnemyParallelCheck.cpp" />
     <None Include="..\Tools\EnemyParallelCheck.ps1" />

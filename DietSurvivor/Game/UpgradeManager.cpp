@@ -1,6 +1,7 @@
 #include "UpgradeManager.h"
 
 #include <algorithm>
+#include <numeric>
 
 // 강화 시스템 초기화
 void UpgradeManager::Initialize(const FUpgradeBonuses& Training)
@@ -113,11 +114,22 @@ void UpgradeManager::GenerateChoices(bool bChest)
     std::stable_partition(Choices.begin(), Choices.end(),
         [this](EUpgradeType Type) { return CanEvolve(Type); });
 
-    // 최대 선택지 개수만 유지
-    if (Choices.size() > MaxChoiceCount)
+    LimitChoices();
+}
+
+// 시작 무기 1단계를 포함해 총 5단계까지는 일반 선택과 리롤에 무기 한 장을 확보한다.
+// 상자는 진화 우선순위를 유지하고 리롤은 이전에 없던 후보를 먼저 사용한다.
+void UpgradeManager::LimitChoices()
+{
+    if (Choices.size() <= MaxChoiceCount) return;
+    if (!bChestChoices && std::accumulate(UpgradeLevels.begin(), UpgradeLevels.end(), 0) <= 5)
     {
-        Choices.resize(MaxChoiceCount);
+        const auto IsWeapon = [](EUpgradeType Type) { return UpgradeData::ToIndex(Type) < UpgradeData::WeaponCount; };
+        const auto FirstWeapon = std::find_if(Choices.begin(), Choices.end(), IsWeapon);
+        if (FirstWeapon != Choices.end() && FirstWeapon >= Choices.begin() + MaxChoiceCount)
+            std::iter_swap(Choices.begin() + MaxChoiceCount - 1, FirstWeapon);
     }
+    Choices.resize(MaxChoiceCount);
 }
 
 // 지정한 선택지의 강화 데이터 반환
@@ -221,6 +233,6 @@ bool UpgradeManager::Reroll()
         Choices.push_back(Previous.back());
         Previous.pop_back();
     }
-    if (Choices.size() > MaxChoiceCount) Choices.resize(MaxChoiceCount);
+    LimitChoices();
     return true;
 }

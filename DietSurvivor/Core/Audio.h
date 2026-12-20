@@ -4,6 +4,7 @@
 #include <xaudio2.h>
 #include <wrl/client.h>
 #include <array>
+#include <memory>
 #include <vector>
 
 /**
@@ -32,7 +33,7 @@ class Audio
 {
 public:
     Audio() = default;
-    ~Audio();
+    ~Audio() = default;
     Audio(const Audio&) = delete;
     Audio& operator=(const Audio&) = delete;
 
@@ -44,6 +45,12 @@ public:
     void StopEffects();
 
 private:
+    /// XAudio2 채널은 DestroyVoice로 해제한다. 초기화 도중 반환해도 생성된 채널은 소유자가 정리한다.
+    struct FVoiceDeleter
+    {
+        void operator()(IXAudio2Voice* Voice) const noexcept { Voice->DestroyVoice(); }
+    };
+
     /**
      * FTrack 구조체
      *
@@ -53,14 +60,15 @@ private:
     struct FTrack
     {
         std::vector<short> Samples;
-        IXAudio2SourceVoice* Voice = nullptr;
+        // 멤버는 선언 역순으로 파괴되므로 샘플을 참조하는 채널을 먼저 해제한다.
+        std::unique_ptr<IXAudio2SourceVoice, FVoiceDeleter> Voice;
     };
 
     void SyncMusic();
     static void Submit(FTrack& Track, bool bLoop);
 
     Microsoft::WRL::ComPtr<IXAudio2> Engine;
-    IXAudio2MasteringVoice* Master = nullptr;
+    std::unique_ptr<IXAudio2MasteringVoice, FVoiceDeleter> Master;
     FTrack MenuMusic;
     FTrack StageMusic;
     FTrack BossMusic;

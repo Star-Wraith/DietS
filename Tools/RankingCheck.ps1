@@ -25,6 +25,7 @@ $Probe.Start()
 $Port = $Probe.LocalEndpoint.Port
 $Probe.Stop()
 Set-RankingSnippet 'RankProtocol.h' 'Port = 39215;' "Port = $Port;"
+Set-RankingSnippet 'Application.cpp' '#include "Application.h"' ('#include "Application.h"' + [Environment]::NewLine + '#include "../UI/Layout.h"')
 Set-RankingSnippet 'Application.cpp' 'LoadProfile(ProfileStore::DefaultPath());' '#include "RankingCheck.inl"'
 & $MSBuild "$Work\DietSurvivor.slnx" /p:Platform=x64 /p:Configuration=Release /p:TrackFileAccess=false /m /nologo /v:quiet
 if ($LASTEXITCODE) { throw 'Test build failed' }

@@ -186,6 +186,11 @@ private:
 
 #ifdef _DEBUG
 
+    static void RunStartupChecks();
+    void HandleDebugInput();
+    void UpdateDebugTitle();
+    const wchar_t* GetGameStateText() const;
+
     // 오브젝트 풀 사용 통계 출력
     void PrintObjectPoolStats() const;
 
@@ -197,9 +202,6 @@ private:
 
     // 현재 게임 진행 상태 반환
     EGameState GetGameState() const;
-
-    // 현재 게임 상태에 해당하는 문자열 반환
-    const wchar_t* GetGameStateText() const;
 
     // 키보드 입력 상태 관리
     Input InputSystem;
@@ -248,7 +250,6 @@ private:
     bool bSaveFailed = false;
     bool bAudioReady = false;
 
-    // 실제 게임이 진행된 누적 시간
     /// 구르던 위치와 당시의 애니메이션 프레임을 짧게 보관하는 잔상이다.
     struct FRollTrail
     {

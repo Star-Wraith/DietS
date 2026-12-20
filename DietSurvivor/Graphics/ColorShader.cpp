@@ -63,9 +63,9 @@ HRESULT ColorShader::Initialize(ID3D11Device* Device)
 
     if (FAILED(Result))
     {
-        OutputDebugStringW(
-            L"ColorVS.cso 로드 실패\n"
-        );
+#ifdef _DEBUG
+        OutputDebugStringW(L"ColorVS.cso 로드 실패\n");
+#endif
 
         return Result;
     }
@@ -78,9 +78,9 @@ HRESULT ColorShader::Initialize(ID3D11Device* Device)
 
     if (FAILED(Result))
     {
-        OutputDebugStringW(
-            L"ColorPS.cso 로드 실패\n"
-        );
+#ifdef _DEBUG
+        OutputDebugStringW(L"ColorPS.cso 로드 실패\n");
+#endif
 
         return Result;
     }

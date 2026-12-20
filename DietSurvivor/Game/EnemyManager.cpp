@@ -19,6 +19,7 @@ namespace
 void EnemyManager::Initialize(int Difficulty)
 {
     DifficultyIndex = std::clamp(Difficulty, 0, 2);
+    SpawnDifficulty = EnemyData::Difficulties[DifficultyIndex];
     LastMinute = 0;
     EventTimer = FrenzyTime = 0;
     bFrozen = bDoubleDamage = false;
@@ -400,6 +401,14 @@ void EnemyManager::DamagePaths(std::span<const FAttackPath> Paths, int Damage, E
 // 일반 생성과 대량 등장은 서로 다른 타이머를 사용한다.
 void EnemyManager::UpdateWave(float DeltaTime, double Seconds, const FWorldView& View)
 {
+    // 시작 토마토로 두 발에 처치할 시간을 주고 첫 정예 전에 난이도 배율을 전부 적용한다.
+    const auto& Mode = EnemyData::Difficulties[DifficultyIndex];
+    const float Progress = std::clamp(static_cast<float>(Seconds) / 90.0f, 0.0f, 1.0f);
+    const float HealthProgress = std::clamp((static_cast<float>(Seconds) - 20.0f) / 70.0f, 0.0f, 1.0f);
+    SpawnDifficulty.Frequency = std::lerp(1.0f, Mode.Frequency, 0.25f + 0.75f * Progress);
+    SpawnDifficulty.Speed = 100 + static_cast<int>((Mode.Speed - 100) * Progress);
+    SpawnDifficulty.Health = 100 + static_cast<int>((Mode.Health - 100) * HealthProgress);
+
     EventTimer -= DeltaTime;
     FrenzyTime -= DeltaTime;
     if (bBossSpawned)
@@ -437,7 +446,7 @@ void EnemyManager::UpdateWave(float DeltaTime, double Seconds, const FWorldView&
     }
     // 첫 45초는 토마토 한 자루로도 강화 재료를 얻을 수 있게 점진적으로 가속한다.
     const float Ramp = std::clamp(0.6f + static_cast<float>(Seconds) / 112.5f, 0.6f, 1.0f);
-    SpawnTimer += DeltaTime * Ramp * EnemyData::Difficulties[DifficultyIndex].Frequency * (FrenzyTime > 0 ? 2 : 1);
+    SpawnTimer += DeltaTime * Ramp * SpawnDifficulty.Frequency * (FrenzyTime > 0 ? 2 : 1);
     while (SpawnTimer >= Wave.SpawnInterval)
     {
         SpawnTimer -= Wave.SpawnInterval;
@@ -514,9 +523,10 @@ void EnemyManager::SpawnAt(EEnemyType Type, float X, float Y, int FormationSlot)
     Enemy* NewEnemy = EnemyPool.Acquire();
     const auto Point = World::ResolveMove({ X, Y, EnemyData::Get(Type).Radius }, X, Y);
     auto Wave = EnemyData::Waves[WaveIndex];
-    const auto& Mode = EnemyData::Difficulties[DifficultyIndex];
-    Wave.HPPercent = Wave.HPPercent * Mode.Health / 100;
-    Wave.SpeedPercent = Wave.SpeedPercent * Mode.Speed / 100;
+    // 보스의 기본 체력은 최종 웨이브 일반 적의 체력 보정과 별도로 설계한다.
+    Wave.HPPercent = Type == EEnemyType::Boss ? SpawnDifficulty.Health :
+        Wave.HPPercent * SpawnDifficulty.Health / 100;
+    Wave.SpeedPercent = Wave.SpeedPercent * SpawnDifficulty.Speed / 100;
     NewEnemy->Spawn(Type, Point.X, Point.Y, Wave, NextSpawnId++, FormationSlot);
 }
 

@@ -109,25 +109,23 @@ namespace
     }
 }
 
-Audio::~Audio()
-{
-    for (auto& Track : Sounds)
-        if (Track.Voice) Track.Voice->DestroyVoice();
-    if (MenuMusic.Voice) MenuMusic.Voice->DestroyVoice();
-    if (BossMusic.Voice) BossMusic.Voice->DestroyVoice();
-    if (StageMusic.Voice) StageMusic.Voice->DestroyVoice();
-    if (Master) Master->DestroyVoice();
-}
-
 bool Audio::Initialize()
 {
-    if (FAILED(XAudio2Create(Engine.GetAddressOf())) || FAILED(Engine->CreateMasteringVoice(&Master)))
+    if (Engine) return bReady;
+    IXAudio2MasteringVoice* Output = nullptr;
+    if (FAILED(XAudio2Create(Engine.GetAddressOf())) || FAILED(Engine->CreateMasteringVoice(&Output)))
         return false;
+    Master.reset(Output);
 
     const WAVEFORMATEX Format{ WAVE_FORMAT_PCM, 1, Rate, Rate * 2, 2, 16, 0 };
-    if (FAILED(Engine->CreateSourceVoice(&MenuMusic.Voice, &Format)) ||
-        FAILED(Engine->CreateSourceVoice(&BossMusic.Voice, &Format)) ||
-        FAILED(Engine->CreateSourceVoice(&StageMusic.Voice, &Format))) return false;
+    const auto CreateTrack = [this, &Format](FTrack& Track)
+    {
+        IXAudio2SourceVoice* Source = nullptr;
+        if (FAILED(Engine->CreateSourceVoice(&Source, &Format))) return false;
+        Track.Voice.reset(Source);
+        return true;
+    };
+    if (!CreateTrack(MenuMusic) || !CreateTrack(BossMusic) || !CreateTrack(StageMusic)) return false;
     ComposeMenu(MenuMusic.Samples);
     ComposeStage(StageMusic.Samples);
     ComposeBoss(BossMusic.Samples);
@@ -159,7 +157,7 @@ bool Audio::Initialize()
     Build(ECue::Hover, Rate / 25, { 69 });
     Build(ECue::Click, Rate / 24, { 74, 81 });
     for (auto& Track : Sounds)
-        if (FAILED(Engine->CreateSourceVoice(&Track.Voice, &Format))) return false;
+        if (!CreateTrack(Track)) return false;
 
     Submit(BossMusic, true);
     Submit(MenuMusic, true);
