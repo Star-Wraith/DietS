@@ -266,6 +266,11 @@ copy /Y "$(ProjectDir)Assets\Textures\DietAtlas.png" "$(OutDir)Assets\Textures\D
     <Image Include="Assets\Textures\DietAtlas.png" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\README.md" />
+    <None Include="..\ROADMAP.md" />
+    <None Include="..\CODING_CONVENTIONS.md" />
+    <None Include="..\Docs\TechnicalNotes.md" />
+    <None Include="..\Docs\Day143Benchmark.csv" />
     <None Include="..\Tools\Benchmark.ps1" />
     <None Include="..\Tools\BalanceCheck.ps1" />
     <None Include="..\Tools\BalanceCheck.inl" />

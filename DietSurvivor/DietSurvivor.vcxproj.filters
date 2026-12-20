@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Docs">
+      <UniqueIdentifier>{6D1FE3A7-DF99-4F0F-A9C3-2290186AE02C}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Tools">
       <UniqueIdentifier>{81D0B726-ABF3-4057-980D-E43F80150304}</UniqueIdentifier>
     </Filter>
@@ -265,6 +268,21 @@
     </Image>
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\README.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="..\ROADMAP.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="..\CODING_CONVENTIONS.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="..\Docs\TechnicalNotes.md">
+      <Filter>Docs</Filter>
+    </None>
+    <None Include="..\Docs\Day143Benchmark.csv">
+      <Filter>Docs</Filter>
+    </None>
     <None Include="..\Tools\Benchmark.ps1">
       <Filter>Tools</Filter>
     </None>

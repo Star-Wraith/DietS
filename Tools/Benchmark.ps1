@@ -52,6 +52,8 @@ foreach ($Stage in $Stages) {
     $Sprite = 'Graphics\SpriteRenderer.cpp'
     Set-TestSnippet $Sprite '#include "SpriteRenderer.h"' "#include `"SpriteRenderer.h`"`nunsigned long long TestDraws = 0;"
     if ($Stage -in @('Grid','Base')) {
+        # DAY 14-2의 웨이브 패널 불투명도를 구버전 복사본에도 적용해 같은 화면을 비교한다.
+        Set-TestSnippet 'Graphics\EnemyRenderer.cpp' '0x0C1526, 0.86f, 10' '0x0C1526, 0.96f, 10'
         Set-TestSnippet $Sprite 'DeviceContext->DrawIndexed(' "++TestDraws;`n    DeviceContext->DrawIndexed("
     } else {
         $Call = 'DeviceContext->DrawIndexedInstanced(QuadIndexCount, Count, 0, 0, 0);'
