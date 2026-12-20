@@ -277,6 +277,9 @@
     <None Include="..\CODING_CONVENTIONS.md">
       <Filter>Docs</Filter>
     </None>
+    <None Include="..\Docs\DietSurvivor.gif">
+      <Filter>Docs</Filter>
+    </None>
     <None Include="..\Docs\TechnicalNotes.md">
       <Filter>Docs</Filter>
     </None>

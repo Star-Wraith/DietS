@@ -6,7 +6,9 @@
 
 [바로 실행](#실행) · [조작법](#조작법) · [소스 빌드](#소스-빌드) · [기술 문서](Docs/TechnicalNotes.md) · [개발 기록](ROADMAP.md)
 
-![7번째 웨이브에서 회전 무기로 적을 상대하는 14분 30초 전투 화면](Docs/Day142FieldAfter.png)
+![대형 햄버거의 공격을 피하며 자석으로 경험치와 골드를 모으는 보스전](Docs/DietSurvivor.gif)
+
+보스전 15분 03초부터 4초간의 게임 화면입니다. 자동 입력으로 진행한 Release 빌드에서 캡처했습니다. [7웨이브 전투 원본](Docs/Day142FieldAfter.png) · [승리 화면](Docs/Day14Victory.png)
 
 ## 구현 하이라이트
 
@@ -65,10 +67,10 @@ MSBuild.exe .\DietSurvivor.slnx /p:Configuration=Release /p:Platform=x64 /m
 배포본을 만들 때는 게임과 서버가 모두 빌드된 상태에서 아래 명령을 실행합니다.
 
 ```powershell
-.\Tools\Package.ps1 -Name DietSurvivor-Release-x64
+.\Tools\Package.ps1
 ```
 
-[Package.ps1](Tools/Package.ps1)은 `out\DietSurvivor-Release-x64.zip`을 만듭니다. 같은 이름의 폴더나 ZIP이 이미 있으면 새 이름을 지정합니다. 실행 파일 옆에 `ColorVS.cso`, `ColorPS.cso`, `Assets\Textures\DietAtlas.png`가 있어야 합니다. 음원은 실행 시 합성합니다.
+[Package.ps1](Tools/Package.ps1)은 `out\DietSurvivor-Windows-x64.zip`을 만듭니다. ZIP에 포함된 `Readme.txt`에서 첫 플레이, 조작, 저장, 로컬 랭킹과 실행 문제 해결 방법을 확인할 수 있습니다. 같은 이름의 폴더나 ZIP이 이미 있으면 `-Name`으로 새 이름을 지정합니다. 실행 파일 옆에 `ColorVS.cso`, `ColorPS.cso`, `Assets\Textures\DietAtlas.png`가 있어야 합니다. 음원은 실행 시 합성합니다.
 
 ## 검증 범위와 한계
 
